@@ -27,6 +27,8 @@ public abstract class WebSocketClient {
     private static final String WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final int CONNECT_TIMEOUT_MS   = 10_000; // TCP 연결 + 핸드셰이크 응답 한도
     private static final int MAX_FRAME_BYTES      = 16 * 1024 * 1024;
+    /** 한 메시지(조각을 이은 것) 최대 크기 — 서버가 보내는 가장 큰 것(방 목록 스냅샷)보다 넉넉하다. */
+    private static final int MAX_MESSAGE_BYTES = 1 << 20;
     /** 서버는 연결마다 9초 간격으로 ping을 보낸다 — 이보다 훨씬 오래(3회분 이상) 아무
      * 프레임도 안 오면 TCP만 살아 있고 실제로는 끊긴(NAT 매핑 만료·회선 전환 등) 연결이다. */
     static final int LIVENESS_TIMEOUT_MS = 30_000;
@@ -107,7 +109,17 @@ public abstract class WebSocketClient {
 
             String statusLine = readHeaderLine(in);
             if (statusLine == null || !statusLine.startsWith("HTTP/1.1 101")) {
-                throw new IOException("handshake failed: " + statusLine);
+                // 서버가 거절 사유를 헤더로 알려 준다(X-Reject, X-Reject-Until) — 사용자에게 이유를 보여 주려고 메시지에 싣는다(Reject).
+                String reject = null, until = null, hl;
+                for (int i = 0; i < 40 && (hl = readHeaderLine(in)) != null && !hl.isEmpty(); i++) {
+                    int c = hl.indexOf(':');
+                    if (c <= 0) continue;
+                    String name = hl.substring(0, c).trim(), value = hl.substring(c + 1).trim();
+                    if (name.equalsIgnoreCase("X-Reject")) reject = value;
+                    else if (name.equalsIgnoreCase("X-Reject-Until")) until = value;
+                }
+                throw new IOException("handshake failed: " + statusLine
+                        + (reject != null ? " reject=" + reject : "") + (until != null ? " until=" + until : ""));
             }
             String accept = null;
             String line;
@@ -186,6 +198,7 @@ public abstract class WebSocketClient {
                     }
                 } else if (opcode == 0x1 || opcode == 0x2 || opcode == 0x0) {
                     fragment.write(payload);
+                    if (fragment.size() > MAX_MESSAGE_BYTES) throw new IOException("message too large"); // 조각을 계속 이어 붙여 메모리를 채우지 못하게
                     if (fin) {
                         String msg = fragment.toString(StandardCharsets.UTF_8);
                         fragment.reset();

@@ -243,6 +243,16 @@ public final class MojangAuth {
         return CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    /** 지금 로그인한 계정의 UUID(없으면 null) — 동의 기록을 계정별로 구분하는 데 쓴다. */
+    public static String currentUuidOrNull() {
+        try {
+            UUID u = sessionUuid();
+            return u == null ? null : u.toString();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }

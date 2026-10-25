@@ -70,7 +70,7 @@ public final class QuicClient {
      */
     private static final long CLOSE_AFTER_MS = 2_000;
     /** 2차(중계 허용) 한도 — 예전 구현과 같은 30초. */
-    private static final long RELAY_ATTEMPT_MS = 30_000;
+    private static final long RELAY_ATTEMPT_MS = 15_000;
     /** 페어 세션을 열어 둘 시간의 기준 — 두 단계가 다 끝날 때까지 트리클을 받아야 한다. */
     private static final long PUNCH_MS = DIRECT_ATTEMPT_MS + RELAY_ATTEMPT_MS;
 
@@ -90,10 +90,15 @@ public final class QuicClient {
     private volatile QuicIce.Candidate path;
     /** 열려 있는 랑데부 연결 — 중계 폴백에서 후보를 추가로 흘려보낼 때 쓴다. */
     private volatile WebSocketClient pairSession;
+    /** 서버 접속 기록용 버전 정보(QuicBridge.clientInfo) — 이미 URL 인코딩돼 있다. */
+    volatile String info = "";
     /** 방장이 협상 때 준 접속 표 — 모든 스트림 맨 앞에 싣는다(QuicHost.tickets 주석). */
     private volatile byte[] ticket;
     /** 정품 토큰(있으면) — 랑데부 접속에 실어 서버의 접속 기록에 검증된 UUID 가 남게 한다(없어도 접속은 된다). */
     volatile String authToken;
+
+    /** 접속하려는(접속한) 방 코드 — 신고가 어느 방 일인지 알리는 데 쓴다. */
+    public String roomId() { return roomId; }
 
     /** URL 을 넘겨받는 이유는 {@link QuicHost} 생성자 주석과 같다(게임 밖에서도 돌아야 한다). */
     public QuicClient(String roomId, int localPort, String signalingUrl, String stunUrl,
@@ -289,14 +294,23 @@ public final class QuicClient {
     private QuicClientConnection connectToHost() throws Exception {
         QuicIce prev = ice;
         if (prev != null) prev.close(); // 앞 시도(연결이 끊겼거나 실패한)의 자리를 남기지 않는다
+        dropPairSession(); // 앞 시도의 랑데부 연결도 — 남겨 두면 방장이 이 접속자를 향한 협상을 계속 붙들고 있다
         QuicIce agent = new QuicIce(stunUrl, relayOnly);
         ice = agent;
         try {
             return connectWith(agent);
         } catch (Exception e) {
             agent.close();
+            dropPairSession(); // 실패한 시도의 랑데부 연결을 바로 닫는다 → 서버가 방장에게 leave 를 보내 협상 자리(동시 4명)를 돌려준다
             throw e;
         }
+    }
+
+    /** 지금 열려 있는 랑데부 연결을 닫는다. 실패한 시도가 68초 동안 방장의 협상 자리를 붙잡고 있어, 재시도하면 자리가 차서 방장이 받아 주지 않던 원인이다. */
+    private void dropPairSession() {
+        WebSocketClient ps = pairSession;
+        pairSession = null;
+        if (ps != null) ps.close();
     }
 
     private QuicClientConnection connectWith(QuicIce agent) throws Exception {
@@ -329,7 +343,7 @@ public final class QuicClient {
         QuicIce.Candidate picked = null;
         if (!skipDirect) {
             picked = agent.punchDirectOnly(DIRECT_ATTEMPT_MS, true);
-            if (picked == null) LOG.debug("[quic-client] 1차 직결 {}ms 안에 안 됨 — 중계 포함으로 넘어간다", DIRECT_ATTEMPT_MS);
+            if (picked == null) LOG.info("[quic-client] 1차 직결 {}ms 안에 안 됨 (상대 후보 {}) — 중계 포함으로 넘어간다", DIRECT_ATTEMPT_MS, agent.remoteSummary());
         }
 
         if (picked == null) {
@@ -350,6 +364,7 @@ public final class QuicClient {
                 }
             }
             picked = agent.punch(RELAY_ATTEMPT_MS, true);
+            if (picked == null) LOG.info("[quic-client] 2차(중계 허용) {}ms 안에도 안 됨 (상대 후보 {}, 중계 계정 {})", RELAY_ATTEMPT_MS, agent.remoteSummary(), turnUrl != null ? "있음" : "없음");
         }
 
         if (picked == null) {
@@ -392,7 +407,11 @@ public final class QuicClient {
                         tDone - tPunch, tDone - t0);
                 // 붙었으면 랑데부는 더 쓸 일이 없다 — 바로 닫아 서버의 방당 동시 접속 자리를 돌려준다.
                 WebSocketClient ps = pairSession;
-                if (ps != null) ps.close();
+                if (ps != null) {
+                    // 서버에 "접속했다"고 직접 알린다 — 방장이 접속 확인을 안 해 줘도(방장 모드를 고친 경우) 같은 방에 있었다는 기록이 남아, 그 방장을 신고할 수 있다.
+                    ps.send("{\"up\":true}");
+                    ps.close();
+                }
                 return conn;
             } catch (IOException e) {
                 last = e;
@@ -401,7 +420,7 @@ public final class QuicClient {
             }
         }
         agent.close();
-        throw last != null ? last : new IOException("QUIC 핸드셰이크 실패");
+        throw last != null ? last : new IOException(kfc.udp.client.signaling.L10n.t("err.handshake"));
     }
 
     /**
@@ -441,7 +460,7 @@ public final class QuicClient {
         String actual = chain.isEmpty() ? "" : QuicCert.fingerprint(chain.get(0));
         if (!expectedFp.equals(actual)) {
             conn.close();
-            throw new IOException("인증서 지문 불일치 — 중간자 의심");
+            throw new IOException(kfc.udp.client.signaling.L10n.t("err.fingerprint"));
         }
         startPing(conn);
         return conn;
@@ -462,7 +481,8 @@ public final class QuicClient {
         // relay=1 이면 방장이 곧장 중계로 간다(QuicHost.onJoin 주석).
         WebSocketClient pair = new WebSocketClient(
                 signalingUrl + "/rv/" + roomId + "/join?relay=" + (relayOnly ? 1 : 0)
-                        + (authToken != null ? "&token=" + java.net.URLEncoder.encode(authToken, java.nio.charset.StandardCharsets.UTF_8) : "")) {
+                        + (authToken != null ? "&token=" + java.net.URLEncoder.encode(authToken, java.nio.charset.StandardCharsets.UTF_8) : "")
+                        + (info.isEmpty() ? "" : "&" + info)) {
             // 서버가 방장에게 join 을 먼저 알린 뒤 우리 메시지를 넘기므로 바로 보내도 된다.
             @Override public void onConnected() {
                 for (QuicIce.Candidate c : mine) send(VillasMsg.candidate(c.line(), "0"));
@@ -472,9 +492,9 @@ public final class QuicClient {
                 String error = VillasMsg.field(json, "error");
                 if (error != null) {
                     // no-host: 방이 없다(닫혔거나 코드가 틀림) — 예전엔 15초를 다 기다린 뒤에야 알았다.
-                    hostFp.completeExceptionally(new IOException("no-host".equals(error)
-                            ? "방장이 시그널링에 나타나지 않았습니다 (방이 닫혔거나 코드가 틀렸을 수 있습니다)"
-                            : "방장이 방을 닫았습니다"));
+                    hostFp.completeExceptionally(new IOException(kfc.udp.client.signaling.L10n.t("no-host".equals(error)
+                            ? "err.no_host"
+                            : "err.host_closed")));
                     return;
                 }
                 if (VillasMsg.has(json, "description")) {
@@ -482,6 +502,8 @@ public final class QuicClient {
                     String t = desc != null ? VillasMsg.field(desc, "type") : null;
                     if (QuicHost.MSG_ANSWER.equals(t)) {
                         hostFp.complete(VillasMsg.field(desc, "spd"));
+                    } else if (QuicHost.MSG_BUSY.equals(t)) {
+                        hostFp.completeExceptionally(new IOException(kfc.udp.client.signaling.L10n.t("err.host_busy")));
                     } else if (QuicHost.MSG_NO_RELAY.equals(t)) {
                         hostFp.completeExceptionally(new IOException(
                                 "방장이 중계 통신 강제인데 중계 서버를 쓸 수 없는 상태입니다 (방장이 정품 인증을 받았는지 확인하세요)"));
@@ -505,7 +527,12 @@ public final class QuicClient {
                 pair.connect();
             } catch (IOException e) {
                 // 서버가 이 계정·IP 를 밴했다(403) — "handshake failed: HTTP/1.1 403" 대신 이유를 알려 준다.
-                if (String.valueOf(e.getMessage()).contains(" 403")) throw new IOException("이 계정 또는 네트워크는 차단되어 접속할 수 없습니다");
+                String why = kfc.udp.client.signaling.Reject.message(e.getMessage()); // 서버가 사유 코드를 붙였으면 그 사유(제재 기간 포함)
+                if (why != null) throw new IOException(why);
+                if (String.valueOf(e.getMessage()).contains(" 426")) throw new IOException(kfc.udp.client.signaling.L10n.t("err.mod_outdated"));
+                if (String.valueOf(e.getMessage()).contains(" 403")) throw new IOException(kfc.udp.client.signaling.L10n.t("err.refused"));
+                // 토큰이 없거나 틀렸다(401) — 정품 계정으로 로그인해야 접속할 수 있다.
+                if (String.valueOf(e.getMessage()).contains(" 401")) throw new IOException(kfc.udp.client.signaling.L10n.t("err.not_premium"));
                 throw e;
             }
             String fp;
@@ -516,16 +543,16 @@ public final class QuicClient {
             } catch (java.util.concurrent.TimeoutException e) {
                 // 방장은 있는데 답이 없다 — 방장 쪽 협상 자리가 꽉 찼거나(동시 4명) 방장이 멈췄다.
                 // TimeoutException 은 메시지가 null 이라 그대로 올리면 "연결 실패: null" 만 남는다.
-                throw new IOException("방장이 응답하지 않습니다 (잠시 뒤 다시 시도해 보세요)");
+                throw new IOException(kfc.udp.client.signaling.L10n.t("err.host_silent"));
             }
-            if (fp == null || fp.isEmpty()) throw new IOException("방장 지문을 받지 못했습니다");
+            if (fp == null || fp.isEmpty()) throw new IOException(kfc.udp.client.signaling.L10n.t("err.no_fingerprint"));
             // "<지문> <접속 표>" — 표는 방장이 이 접속자에게만 준 일회용 값이다.
             String[] parts = fp.split(" ");
             try {
-                if (parts.length != 2 || parts[1].length() != QuicHost.TICKET_BYTES * 2) throw new IllegalArgumentException();
+                if (parts.length != 2 || parts[0].isEmpty() || parts[1].length() != QuicHost.TICKET_BYTES * 2) throw new IllegalArgumentException();
                 ticket = java.util.HexFormat.of().parseHex(parts[1]);
             } catch (IllegalArgumentException e) {
-                throw new IOException("방장 접속 표를 받지 못했습니다 (방장이 옛 버전일 수 있습니다)");
+                throw new IOException(kfc.udp.client.signaling.L10n.t("err.no_ticket"));
             }
             return parts[0];
         } finally {
@@ -533,7 +560,7 @@ public final class QuicClient {
             Thread t = new Thread(() -> {
                 // 중계 폴백까지 도는 동안 열려 있어야 한다 — 닫히면 폴백 후보를 못 보낸다.
                 try { Thread.sleep(PUNCH_MS * 2 + 2_000); } catch (InterruptedException ignored) {}
-                pairSession = null;
+                if (pairSession == pair) pairSession = null; // 그 사이 시작된 새 시도의 연결 참조를 지우면 안 된다
                 pair.close();
             }, "quic-client-pair-close");
             t.setDaemon(true);

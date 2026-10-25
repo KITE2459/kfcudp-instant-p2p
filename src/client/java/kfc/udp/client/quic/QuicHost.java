@@ -10,6 +10,7 @@ import tech.kwik.core.QuicStream;
 import tech.kwik.core.server.ApplicationProtocolConnection;
 import tech.kwik.core.server.ApplicationProtocolConnectionFactory;
 import tech.kwik.core.server.ServerConnection;
+import tech.kwik.core.server.ServerConnectionConfig;
 import tech.kwik.core.server.ServerConnector;
 
 import java.io.IOException;
@@ -47,6 +48,10 @@ public final class QuicHost {
     static final String MSG_OFFER = "quic-offer";
     /** 방장이 「중계 통신 강제」인데 중계 계정이 없다 — 알릴 후보가 없으니 접속자가 30초 기다리지 않게 바로 알린다. */
     static final String MSG_NO_RELAY = "quic-no-relay";
+    /** 방장이 동시 협상 자리가 다 차서 바로 받지 못했다 — 접속자가 15초를 기다리다 영문 모르는 실패를 보지 않게 바로 알린다. */
+    static final String MSG_BUSY = "quic-busy";
+    /** 협상 자리가 찼을 때 자리가 나기를 기다리는 한도. 정상 협상은 1초 안에 끝나 자리를 돌려준다. */
+    private static final long NEGOTIATE_WAIT_MS = 4_000;
 
     private static final int DIAL_TIMEOUT_MS = 5_000;
     /** 접속자의 2단계 시도(직결 2초 + 중계 30초)보다 길어야 방장이 먼저 포기하지 않는다. */
@@ -73,6 +78,7 @@ public final class QuicHost {
     private volatile String fingerprint;
     private volatile List<QuicIce.Candidate> candidates = List.of();
     private volatile long backoffMs = INITIAL_BACKOFF_MS;
+    private volatile long lobbyUpSince;
 
     /**
      * 지금 붙어 있는 접속자 연결. 방을 닫을 때 <b>우리가 먼저 닫아</b> kwik 의 종료 대기를 비운다
@@ -110,6 +116,24 @@ public final class QuicHost {
      * 첫 스트림에서 {@link #TICKET_WAIT_MS} 안에 연결째 끊긴다.
      */
     private final Map<String, Long> tickets = new ConcurrentHashMap<>();
+    /**
+     * 터널로 트래픽을 퍼부은 접속자의 실제 IP → 이 시각까지 받지 않는다. IP 는 이 맵 안에서만 쓰고 로그·화면에 내지 않는다.
+     * 접속자는 방장에게 이동·채팅 같은 작은 패킷만 보내므로, 한도({@link #UP_RATE})를 계속 넘는 건 정상 플레이가 아니다.
+     */
+    private final Map<String, Long> denied = new ConcurrentHashMap<>();
+    /** 같은 IP 에서 동시에 붙을 수 있는 연결 수 — 한 집·한 학교에서 여럿이 들어와도 되는 값. 한 사람이 연결을 수십 개 열어 늘리는 걸 막는다. */
+    private static final int MAX_CONN_PER_IP = 6;
+    private final Map<String, Integer> connsPerIp = new ConcurrentHashMap<>();
+    private static final double UP_RATE = 1_000_000;       // 접속자→방장 초당 바이트(연결 하나, 모든 스트림 합)
+    private static final double UP_BURST = 2_000_000;
+    private static final long UP_MAX_BLOCKED_MS = 20_000;  // 1분 중 이만큼 넘게 막히면 퍼붓는 것으로 본다
+    private static final long DENY_MS = 10 * 60_000L;
+    private final Map<QuicConnection, QuicPump.Throttle> throttles = new ConcurrentHashMap<>();
+    /** 표(hex) → 그 표를 받은 접속자의 sid. 표가 확인되면 연결이 어느 sid 인지 알 수 있어, 서버 로그에 입·퇴장을 남길 수 있다. */
+    private final Map<String, String> ticketSid = new ConcurrentHashMap<>();
+    /** 지금 붙어 있는(표를 확인받은) 접속자 연결 → sid, 그리고 그 연결의 중계 여부. */
+    private final Map<QuicConnection, String> connSid = new ConcurrentHashMap<>();
+    private final Map<QuicConnection, Boolean> connRelay = new ConcurrentHashMap<>();
     static final int TICKET_BYTES = 16;
     /** 표 유효 시간 — 접속자가 핸드셰이크를 몇 번 시도해도 넉넉하되 오래 두지는 않는다. */
     private static final long TICKET_TTL_MS = 120_000;
@@ -117,6 +141,9 @@ public final class QuicHost {
     private static final long TICKET_WAIT_MS = 3_000;
     /** 표를 아직 못 낸(확인 중인) 연결의 동시 상한 — 표 없는 연결이 몰려도 스레드가 무한히 늘지 않게. */
     private final java.util.concurrent.Semaphore unauth = new java.util.concurrent.Semaphore(32);
+    /** 표를 아직 못 낸 연결의 주소별 동시 상한 — 한 곳이 전체 풀(32)을 다 차지해 정상 접속자를 막지 못하게. */
+    private final Map<String, Integer> unauthPerIp = new ConcurrentHashMap<>();
+    private static final int MAX_UNAUTH_PER_IP = 3;
     private final java.util.concurrent.ScheduledExecutorService watchdog =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "quic-host-watchdog");
@@ -125,6 +152,10 @@ public final class QuicHost {
             });
     private static final java.security.SecureRandom RNG = new java.security.SecureRandom();
     private volatile long lastRogueLog;
+    private final java.util.concurrent.atomic.AtomicInteger chatAnswers = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile long chatAnswerWindow;
+    private final java.util.concurrent.atomic.AtomicInteger signAnswers = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile long signAnswerWindow;
 
     private final ExecutorService worker = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "quic-host-worker");
@@ -173,22 +204,62 @@ public final class QuicHost {
         // 방을 연 시점의 값을 박으면 방을 연 채 설정을 바꿨을 때 직결이 통째로 막힌다.
         QuicIce agent = new QuicIce(stunUrl, false);
         ice = agent;
+        agent.onFlood = hooks::onFloodDefense;
         // TURN 은 후보 수집보다 먼저 — allocation 이 relay 후보의 재료다. 실패하면 홀펀칭만 쓴다.
         agent.enableTurn(turnUrl, turnUser, turnPass);
+        // 중계 자리를 못 잡았으면(서버가 그 순간 응답을 못 했다 등) 짧게 두 번 더 해 본다 — 한 번 실패하면 이 방은 하루 종일 중계 후보가 없어, 직결이 안 되는 접속자는 계속 못 들어온다.
+        // 커넥터가 수신 루프를 가져가기 전이라 지금만 안전하게 할 수 있다.
+        for (int i = 0; i < 2 && turnUser != null && turnUrl != null && !agent.hasTurn(); i++) {
+            try {
+                Thread.sleep(700);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            agent.enableTurn(turnUrl, turnUser, turnPass);
+        }
         candidates = agent.gather();
 
         server = ServerConnector.builder()
                 .withSocket(agent.socket())
                 .withKeyStore(id.keyStore(), QuicCert.ALIAS, QuicCert.PASSWORD)
                 .withSupportedVersion(QuicConnection.QuicVersion.V1)
+                // Retry 필수 — 첫 패킷(Initial)에 서버가 보낸 토큰이 돌아오기 전에는 연결 객체(스레드 2~3개 + 암호 계산)를 만들지 않는다.
+                // 이게 없으면 Initial 패킷만 보내고 끝내는 연결(출발지 위조 포함)을 수백 개만 보내도 방장 PC 의 스레드·CPU 가 바닥나고,
+                // 위조한 주소로 ServerHello 를 증폭해 쏘게 된다. 접속자(kwik 클라이언트)는 Retry 를 자동으로 처리한다(왕복 1번 추가).
+                // 주의: withConfiguration 은 kwik 의 기본 설정을 <b>통째로 바꾼다</b> — 아래 값은 kwik 기본값을 그대로 적은 것이다(스트림 수를 안 적으면 0 으로 합쳐져
+                // 접속자가 스트림을 못 연다). 달라지는 건 retryRequired 하나.
+                .withConfiguration(ServerConnectionConfig.builder()
+                        .maxIdleTimeoutInSeconds(30)
+                        .maxUnidirectionalStreamBufferSize(1_000_000)
+                        .maxBidirectionalStreamBufferSize(1_000_000)
+                        .maxConnectionBufferSize(10_000_000)
+                        .maxOpenPeerInitiatedUnidirectionalStreams(10)
+                        .maxOpenPeerInitiatedBidirectionalStreams(100)
+                        .retryRequired(true)
+                        .connectionIdLength(8)
+                        .build())
                 .withLogger(KwikLog.quiet())   // 필수(기본값 없음). NullLogger 로 두면 kwik 경고를 다 버린다
                 .build();
         server.registerApplicationProtocol(ALPN, new TunnelFactory());
         server.start();
 
         LOG.info("[quic-host] listening port={} target={}:{}", agent.localPort(), targetHost, targetPort);
+        // 공인 주소가 바뀌었는지 30초마다 확인한다 — 방을 열 때 알아낸 주소가 죽은 주소가 되면 새 접속자만 못 들어온다(QuicIce 의 같은 이름 주석).
+        agent.startReflexRefresh(30_000, this::onReflexive);
 
         openLobby();
+    }
+
+    /** STUN 이 알려 준 지금 공인 주소 — 후보가 달라졌으면(주소 변경·로컬 주소 변경·처음엔 실패했던 STUN 이 이제 됨) 후보를 새로 만든다. 이후 협상부터 새 후보가 나간다. */
+    private void onReflexive(java.net.InetSocketAddress mapped) {
+        QuicIce agent = ice;
+        if (agent == null || !running.get()) return;
+        List<QuicIce.Candidate> fresh = agent.regather(mapped);
+        List<QuicIce.Candidate> cur = agent.withCurrentRelay(candidates);
+        if (new java.util.HashSet<>(fresh).equals(new java.util.HashSet<>(cur))) return;
+        candidates = fresh;
+        LOG.info("[quic-host] 공인/로컬 주소가 바뀌어 후보를 새로 만들었다 — 이후 접속자부터 새 주소를 쓴다");
     }
 
     /**
@@ -209,7 +280,10 @@ public final class QuicHost {
 
         Thread t = new Thread(() -> {
             long t0 = System.currentTimeMillis();
-            if (l != null) l.close();
+            if (l != null) {
+                l.send("{\"bye\":true}"); // 방을 닫는다고 서버에 알린다 — 접속자 기록이 "진행 중"으로 남지 않게
+                l.close();
+            }
             long tLobby = System.currentTimeMillis();
             // 연결을 먼저 우리가 닫는다(기다리지 않는 close). 이러면 아래 server.close() 의
             // waitForAllConnectionsToClose 가 기다릴 대상이 없어 바로 지나간다.
@@ -243,17 +317,31 @@ public final class QuicHost {
         // 토큰은 붙을 때마다 다시 받는다 — 방이 토큰 수명(12시간)보다 오래 열려 있어도 재접속이 막히지 않게
         // (ensureToken 은 남은 시간이 넉넉하면 네트워크 없이 그대로 준다).
         String token = hooks.authToken();
+        String info = hooks.clientInfo();
         WebSocketClient ws = new WebSocketClient(signalingUrl + "/rv/" + roomId + "/host?key=" + hostKey
-                + (token != null ? "&token=" + java.net.URLEncoder.encode(token, java.nio.charset.StandardCharsets.UTF_8) : "")) {
+                + (token != null ? "&token=" + java.net.URLEncoder.encode(token, java.nio.charset.StandardCharsets.UTF_8) : "")
+                + (info.isEmpty() ? "" : "&" + info)) {
             @Override public void onConnected() {
-                backoffMs = INITIAL_BACKOFF_MS; // 붙었으니 다음 끊김은 다시 짧게 재시도
+                lobbyUpSince = System.currentTimeMillis(); // 백오프는 여기서 되돌리지 않는다 — 붙자마자 서버가 끊는 경우(제한·거절)에 1초 간격 재접속이 반복되지 않게
+                if (signalingDown) { // 끊겼다고 알린 뒤 다시 붙었다
+                    signalingDown = false;
+                    hooks.onSignaling(true, null);
+                }
+                pushRoomInfo();   // 서버가 재시작됐거나 다시 붙은 경우를 위해 방 설정과 지금 접속자를 다시 알린다
+                pushPeers();
                 LOG.debug("[quic-host] 랑데부 연결됨");
             }
             @Override public void onMessage(String type, String json) {
                 handleRendezvous(json);
             }
             @Override public void onDisconnected() {
+                if (lobbyUpSince != 0 && System.currentTimeMillis() - lobbyUpSince >= 20_000) backoffMs = INITIAL_BACKOFF_MS; // 한참 붙어 있다 끊긴 것만 다시 짧게
+                lobbyUpSince = 0;
                 scheduleLobbyReconnect();
+            }
+            /** 서버가 9초마다 ping 을 보낸다 — 30초 동안 아무것도 안 오면 TCP 만 살아 있는 끊긴 연결(와이파이 전환·절전 복귀 등)이다. 끊어서 다시 붙는다. */
+            @Override protected int readIdleTimeoutMs() {
+                return 30_000;
             }
         };
         lobby = ws;
@@ -265,6 +353,18 @@ public final class QuicHost {
      * 멈춰</b> 방장은 방이 열려 있다고 믿는데 아무도 못 들어오는 상태가 된다(예전 WebRTC 호스트도
      * 같은 이유로 백오프 재접속을 갖고 있었다).
      */
+    private volatile boolean signalingDown;
+
+    /** 재접속이 실패했다 — 방장에게 한 번만 알린다. 서버가 거절한 경우(401·403·426)는 이유를 같이 준다. */
+    private void notifySignalingDown(String message) {
+        if (signalingDown) return;
+        signalingDown = true;
+        String code = kfc.udp.client.signaling.Reject.code(message);
+        String reason = code != null ? "reject:" + code + ":" + kfc.udp.client.signaling.Reject.untilSec(message) // 서버가 사유를 알려 줬다(제재·정책 위반)
+                : message.contains(" 426") ? "426" : message.contains(" 403") ? "403" : message.contains(" 401") ? "401" : "net";
+        hooks.onSignaling(false, reason);
+    }
+
     private void scheduleLobbyReconnect() {
         if (!running.get()) return;
         long delay = backoffMs;
@@ -277,13 +377,119 @@ public final class QuicHost {
                 openLobby();
             } catch (Exception e) {
                 LOG.warn("[quic-host] 랑데부 재접속 실패: {}", e.getMessage());
+                notifySignalingDown(String.valueOf(e.getMessage())); // 첫 재접속이 실패하면 방장에게 알린다(잠깐 끊겼다 바로 붙는 경우는 조용히)
                 scheduleLobbyReconnect();
             }
         });
     }
 
+    /** 방 설정을 서버의 호스트 로그에 알린다 — 열 때, 설정이 바뀔 때, 랑데부에 다시 붙을 때. 값이 같으면 서버가 무시한다. */
+    // ── 방장 기록 — 사건마다 앞 기록의 해시를 이은 체인으로 일어나는 즉시 보낸다(HostEventLog). 서버에 도착한 기록은 나중에 고칠 수 없고, 빠지거나 끼면 체인이 끊긴다.
+    private final Object hostLogLock = new Object();
+    private final String hostLogSession = Long.toHexString(new java.security.SecureRandom().nextLong() & 0xffffffffffffL);
+    private long hostLogSeq = 0;
+    private String hostLogPrev = "";
+    private final java.util.ArrayDeque<String> hostLogPending = new java.util.ArrayDeque<>(); // 연결이 끊긴 동안 쌓아 두는 이미 이어 붙인 메시지(최대 200)
+
+    private static String sha256Hex(String s) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte x : d) hex.append(String.format("%02x", x));
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public void sendHostLog(String evJson) {
+        if (evJson == null || evJson.length() > 4096) return;
+        String msg;
+        synchronized (hostLogLock) {
+            long n = ++hostLogSeq;
+            String h = sha256Hex(hostLogPrev + "|" + n + "|" + evJson);
+            com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+            m.addProperty("s", hostLogSession);
+            m.addProperty("n", n);
+            m.addProperty("p", hostLogPrev);
+            m.addProperty("e", evJson); // 문자열 그대로 — 서버가 같은 바이트로 해시를 다시 계산한다
+            m.addProperty("h", h);
+            hostLogPrev = h;
+            com.google.gson.JsonObject wrap = new com.google.gson.JsonObject();
+            wrap.add("hostlog", m);
+            msg = wrap.toString();
+            WebSocketClient ws = lobby;
+            if (ws == null) {
+                if (hostLogPending.size() >= 200) hostLogPending.pollFirst();
+                hostLogPending.addLast(msg);
+                return;
+            }
+            flushHostLogLocked(ws);
+            ws.send(msg);
+        }
+    }
+
+    private void flushHostLogLocked(WebSocketClient ws) {
+        String q;
+        while ((q = hostLogPending.pollFirst()) != null) ws.send(q);
+    }
+
+    public void pushRoomInfo() {
+        String info = hooks.roomInfo();
+        WebSocketClient ws = lobby;
+        synchronized (hostLogLock) {
+            if (ws != null) flushHostLogLocked(ws); // 끊긴 동안 쌓인 기록을 (다시 붙으면) 순서대로 보낸다
+        }
+        if (ws != null && !info.isEmpty()) ws.send("{\"room\":" + info + "}");
+        pushAcl(); // 서버가 재시작됐거나 다시 붙었을 때도 밴·허용 목록을 다시 알린다
+    }
+
+    /** 방장의 밴·허용 목록을 서버에 알린다 — 서버가 밴당한 계정에게 방장 주소를 아예 보여 주지 않는다. */
+    public void pushAcl() {
+        String acl = hooks.roomAcl();
+        WebSocketClient ws = lobby;
+        if (ws != null && !acl.isEmpty()) ws.send("{\"acl\":" + acl + "}");
+    }
+
+    private void sendPeer(String sid, boolean up, boolean relay) {
+        WebSocketClient ws = lobby;
+        if (ws != null) ws.send("{\"peer\":{\"sid\":\"" + sid + "\",\"up\":" + up + ",\"relay\":" + relay + "}}");
+    }
+
+    /** 랑데부에 (다시) 붙으면 지금 접속해 있는 사람 전원을 알린다 — 끊긴 사이의 입·퇴장을 서버가 놓쳤을 수 있다. */
+    private void pushPeers() {
+        WebSocketClient ws = lobby;
+        if (ws == null || connSid.isEmpty()) return;
+        StringBuilder sb = new StringBuilder("{\"peers\":[");
+        for (Map.Entry<QuicConnection, String> e : connSid.entrySet()) {
+            if (sb.charAt(sb.length() - 1) != '[') sb.append(',');
+            sb.append("{\"sid\":\"").append(e.getValue()).append("\",\"relay\":")
+                    .append(Boolean.TRUE.equals(connRelay.get(e.getKey()))).append('}');
+        }
+        ws.send(sb.append("]}").toString());
+    }
+
     /** 서버가 보낸 것: join(새 접속자) / leave(접속자가 떠남) / sid 가 붙은 후보. */
     private void handleRendezvous(String json) {
+        if (json.startsWith("{\"notice\":")) { // 서버가 직접 만든 안내 — 접속자가 보낸 문자열 안에 같은 키가 섞여도 속지 않게 맨 앞만 본다
+            hooks.onServerNotice(VillasMsg.field(json, "notice"));
+            return;
+        }
+        String cq = VillasMsg.object(json, "chatquery");
+        if (cq != null) {
+            answerChatQuery(cq);
+            return;
+        }
+        String sq = VillasMsg.object(json, "signquery");
+        if (sq != null) {
+            answerSignQuery(sq, false);
+            return;
+        }
+        String bq = VillasMsg.object(json, "bookquery");
+        if (bq != null) {
+            answerSignQuery(bq, true);
+            return;
+        }
         String join = VillasMsg.object(json, "join");
         if (join != null) {
             onJoin(join);
@@ -313,6 +519,71 @@ public final class QuicHost {
         }
     }
 
+    /**
+     * 서버가 신고 교차 확인으로 같은 시간대 채팅을 묻는다 — 신고자가 보낸 채팅과 맞춰 보려는 것이다. 평소엔 아무것도 안 보내고,
+     * 신고가 접수된 그 방·그 시간대만 답한다. 시간대는 최대 10분으로 자른다.
+     */
+    private void answerChatQuery(String cq) {
+        String id = VillasMsg.field(cq, "id");
+        if (id == null || !id.matches("[0-9a-z]{1,32}")) return;
+        long from, to;
+        try {
+            from = Long.parseLong(VillasMsg.field(cq, "from"));
+            to = Long.parseLong(VillasMsg.field(cq, "to"));
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (to < from || to - from > 10 * 60_000L) return;
+        long now = System.currentTimeMillis();
+        if (now - chatAnswerWindow > 60_000) {
+            chatAnswerWindow = now;
+            chatAnswers.set(0);
+        }
+        if (chatAnswers.incrementAndGet() > 6) return; // 서버가 분당 몇 번이고 물어 채팅을 퍼 가지 못하게
+        worker.execute(() -> {
+            String lines = hooks.chatWindow(from, to, roomId); // 이 방에서 받은 채팅만
+            WebSocketClient ws = lobby;
+            if (ws != null) ws.send("{\"chatreply\":{\"id\":\"" + id + "\",\"lines\":" + lines + "}}");
+        });
+    }
+
+    /**
+     * 서버가 신고 교차 확인으로 간판 위치를 물어 온다 — 신고자가 올린 간판 글과 이 PC의 월드를 맞춰 보려는 것이다. 평소엔 아무것도 안 보내고, 신고가 접수된 그 방만 답한다.
+     * 분당 6번까지, 위치는 200개까지, 로드된 청크만 읽는다(청크를 새로 불러오지 않는다).
+     */
+    private void answerSignQuery(String sq, boolean books) {
+        com.google.gson.JsonObject o;
+        String id;
+        com.google.gson.JsonArray items;
+        try {
+            o = com.google.gson.JsonParser.parseString(sq).getAsJsonObject();
+            id = o.get("id").getAsString();
+            items = o.getAsJsonArray("items");
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (id == null || !id.matches("[0-9a-z]{1,32}") || items == null || items.size() == 0 || items.size() > 200) return;
+        long now = System.currentTimeMillis();
+        if (now - signAnswerWindow > 60_000) {
+            signAnswerWindow = now;
+            signAnswers.set(0);
+        }
+        if (signAnswers.incrementAndGet() > 6) return;
+        final String qid = id;
+        worker.execute(() -> {
+            com.google.gson.JsonArray ans = books ? hooks.bookHashes(items) : hooks.signTexts(items);
+            WebSocketClient ws = lobby;
+            if (ws != null) {
+                com.google.gson.JsonObject reply = new com.google.gson.JsonObject();
+                reply.addProperty("id", qid);
+                reply.add("items", ans);
+                com.google.gson.JsonObject msg = new com.google.gson.JsonObject();
+                msg.add(books ? "bookreply" : "signreply", reply);
+                ws.send(msg.toString());
+            }
+        });
+    }
+
     private void onJoin(String join) {
         String sid = VillasMsg.field(join, "sid");
         // sid 는 서버가 만들지만 우리 쪽 맵 키로 쓰므로 형식은 확인한다(16 hex).
@@ -332,20 +603,29 @@ public final class QuicHost {
         // 동시 협상 상한 — 협상 하나가 최대 PUNCH_MS 동안 체크를 보내므로, 가짜 접속을 잔뜩 만들면
         // 그 수만큼 증폭된다(서버도 방·IP 단위로 막지만 한 겹 더). 성공한 협상은 1초 안에 끝나
         // 자리를 돌려준다. 넘치면 접속자가 재시도하면 된다.
-        if (!negotiating.tryAcquire()) {
-            LOG.warn("[quic-host] 동시 협상이 너무 많다 — sid={} 는 건너뛴다", sid);
-            return;
-        }
         // 후보 목록은 <b>지금</b> 만든다 — 이 접속자의 후보가 바로 뒤이어 같은 연결로 들어온다.
         List<QuicIce.Candidate> theirs = new java.util.concurrent.CopyOnWriteArrayList<>();
         joiners.put(sid, theirs);
+        // 협상 자리는 일하는 스레드에서 얻는다(이 메서드는 랑데부 수신 스레드다 — 여기서 기다리면 다른 메시지가 막힌다). 자리가 다 찼어도 몇 초는 기다린다:
+        // 예전엔 곧바로 버려서 접속자가 15초 뒤에 이유 모를 "방장이 응답하지 않습니다"만 봤다.
         negotiations.put(sid, worker.submit(() -> {
+            boolean got = false;
             try {
+                got = negotiating.tryAcquire(NEGOTIATE_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (!got) {
+                    LOG.warn("[quic-host] 동시 협상이 너무 많다 — sid={} 에게 바쁘다고 알린다", sid);
+                    send(sid, VillasMsg.description(MSG_BUSY, ""));
+                    return;
+                }
                 negotiate(sid, clientRelayForced, theirs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             } finally {
+                QuicIce agent = ice;
+                if (agent != null) agent.removeRemote(theirs); // 후보 목록이 접속이 쌓일수록 불어나 체크가 끝없이 늘지 않게
                 joiners.remove(sid);
                 negotiations.remove(sid);
-                negotiating.release();
+                if (got) negotiating.release();
             }
         }));
     }
@@ -385,7 +665,7 @@ public final class QuicHost {
         try {
             // 지문 뒤에 표를 붙여 보낸다 — 이 접속자에게만 간다(서버가 sid 로 라우팅). 접속자는 지문으로 방장
             // 인증서를, 표로 자기가 협상한 사람임을 보인다.
-            send(sid, VillasMsg.description(MSG_ANSWER, fingerprint + " " + newTicket()));
+            send(sid, VillasMsg.description(MSG_ANSWER, fingerprint + " " + newTicket(sid)));
             // 중계 강제면 relay 후보만 알려줘 접속자가 우리 실주소를 아예 모르게 한다.
             for (QuicIce.Candidate c : mine) {
                 send(sid, VillasMsg.candidate(c.line(), "0"));
@@ -432,12 +712,82 @@ public final class QuicHost {
         @Override public ApplicationProtocolConnection createConnection(String protocol, QuicConnection conn) {
             // 상대 주소는 여기서만 얻을 수 있다. QuicConnection 자체에는 접근자가 없고
             // ServerConnection 이 그걸 가지고 있다 — kwik 이 넘겨주는 객체가 그 구현이다.
-            live.add(conn);
-            conn.setConnectionListener(event -> live.remove(conn));
-
             final java.net.InetSocketAddress peerAddr = (conn instanceof ServerConnection sc)
                     ? sc.getInitialRemoteAddress() : null;
             final String peerIp = peerAddr != null ? peerAddr.getAddress().getHostAddress() : null;
+            // 이 접속자의 출처가 우리 중계(TURN) 서버 주소인가 — 접속자가 자기 allocation 으로 붙으면 방장에게는 전원이 같은 중계 주소로 보인다.
+            final boolean relaySource = peerIp != null && isRelayAddress(peerIp);
+            // 주소별 제한의 키. 중계 출처는 한 주소에 여러 명이 묶이므로 상대 포트까지 넣고(안 그러면 한 명의 폭주가 중계 접속자 전원을 막고
+            // IP 밴이 중계 접속자 전체를 밴한다), IPv6 는 /64 로 묶는다(한 사람이 /64 안의 주소를 바꿔 가며 상한을 피하지 못하게).
+            final String capKey = peerAddr == null ? null : capKey(peerAddr, relaySource);
+            // 퍼붓다 끊긴 주소는 한동안 받지 않고, 한 주소의 동시 연결 수도 제한한다 — 둘 다 조용히 끊는다(IP 는 로그에 안 남긴다).
+            if (capKey != null) {
+                long nowMs = System.currentTimeMillis();
+                denied.values().removeIf(exp -> exp < nowMs);
+                if (denied.containsKey(capKey)) {
+                    LOG.debug("[quic-host] 거절: 퍼붓다 끊긴 주소");
+                    conn.close();
+                    return new ApplicationProtocolConnection() {};
+                }
+                if (connsPerIp.merge(capKey, 1, Integer::sum) > MAX_CONN_PER_IP) {
+                    decrement(connsPerIp, capKey); // 이 연결은 세지 않는다
+                    LOG.debug("[quic-host] 거절: 한 주소의 동시 연결 상한");
+                    conn.close();
+                    return new ApplicationProtocolConnection() {};
+                }
+            }
+            final java.util.concurrent.atomic.AtomicBoolean counted = new java.util.concurrent.atomic.AtomicBoolean(capKey != null);
+            // 표를 낼 때까지의 "인증 전 슬롯" — <b>연결 하나가 하나</b>(스트림마다 잡으면 스트림 16개를 열어 두는 것만으로 전체 32개를 막을 수 있었다)이고,
+            // 3초 안에 표를 못 내면 연결째 끊는다. 슬롯은 표를 내거나 연결이 닫히면 바로 돌려준다.
+            boolean slot = unauth.tryAcquire();
+            if (slot && capKey != null && unauthPerIp.merge(capKey, 1, Integer::sum) > MAX_UNAUTH_PER_IP) {
+                decrement(unauthPerIp, capKey);
+                unauth.release();
+                slot = false;
+            }
+            if (!slot) {
+                if (counted.compareAndSet(true, false)) decrement(connsPerIp, capKey);
+                LOG.debug("[quic-host] 거절: 인증 전 연결 슬롯이 없다");
+                conn.close();
+                return new ApplicationProtocolConnection() {};
+            }
+            // 이 연결이 확인받은 표(hex) — 첫 스트림이 정한다. 이후 스트림은 같은 표로 시작해야 한다.
+            final java.util.concurrent.atomic.AtomicReference<String> authed = new java.util.concurrent.atomic.AtomicReference<>();
+            final java.util.concurrent.atomic.AtomicBoolean unauthHeld = new java.util.concurrent.atomic.AtomicBoolean(true);
+            final Runnable releaseUnauth = () -> {
+                if (unauthHeld.compareAndSet(true, false)) {
+                    unauth.release();
+                    if (capKey != null) decrement(unauthPerIp, capKey);
+                }
+            };
+            java.util.concurrent.ScheduledFuture<?> killTimer;
+            try {
+                killTimer = watchdog.schedule(() -> {
+                    if (authed.get() == null) conn.close(); // 표를 못 냈다 — kwik 스트림 읽기엔 시간 제한이 없어 연결을 닫아 깨운다
+                    releaseUnauth.run();
+                }, TICKET_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.RejectedExecutionException e) { // 방을 닫는 중
+                releaseUnauth.run();
+                if (counted.compareAndSet(true, false)) decrement(connsPerIp, capKey);
+                conn.close();
+                return new ApplicationProtocolConnection() {};
+            }
+            final java.util.concurrent.ScheduledFuture<?> kill = killTimer;
+            final Runnable onAuthed = () -> {
+                kill.cancel(false);
+                releaseUnauth.run();
+            };
+            live.add(conn);
+            conn.setConnectionListener(event -> {
+                live.remove(conn);
+                connRelay.remove(conn);
+                throttles.remove(conn);
+                kill.cancel(false);
+                releaseUnauth.run();
+                if (counted.compareAndSet(true, false)) decrement(connsPerIp, capKey);
+                String sid = connSid.remove(conn);
+                if (sid != null) sendPeer(sid, false, false);
+            });
             if (peerIp == null) {
                 LOG.warn("[quic-host] 상대 주소를 못 잡았다 — 이 세션엔 IP 밴이 적용되지 않는다");
             } else {
@@ -453,6 +803,8 @@ public final class QuicHost {
                 boolean relayed = isRelayAddress(peerIp)
                         || (agent != null && agent.sendsViaRelayTo(peerAddr));
                 hooks.registerConnectionType(peerIp, relayed);
+                connRelay.put(conn, relayed);
+                dropIfGone(conn);
 
                 // 2초 뒤 한 번 다시 본다. 우리 쪽 채널 바인딩은 punch 와 나란히 돌아서 연결이
                 // 먼저 성립할 수 있고, 그러면 위에서 직결로 읽힌다. 예전 WebRTC 구현도 같은
@@ -464,35 +816,60 @@ public final class QuicHost {
                         if (a2 != null && a2.sendsViaRelayTo(peerAddr)) {
                             LOG.debug("[quic-host] 통신방식 정정: 직결 → 중계");
                             hooks.registerConnectionType(peerIp, true);
+                            connRelay.put(conn, true);
+                            dropIfGone(conn);
+                            String sid = connSid.get(conn);
+                            if (sid != null) sendPeer(sid, true, true);
                         }
                     });
                 }
             }
-            // 이 연결이 확인받은 표(hex) — 첫 스트림이 정한다. 이후 스트림은 같은 표로 시작해야 한다.
-            final java.util.concurrent.atomic.AtomicReference<String> authed = new java.util.concurrent.atomic.AtomicReference<>();
             // acceptPeerInitiatedStream 이 default 메서드라 함수형 인터페이스가 아니다 — 익명 클래스로.
             return new ApplicationProtocolConnection() {
                 @Override public void acceptPeerInitiatedStream(QuicStream stream) {
-                    worker.execute(() -> bridge(stream, peerIp, conn, authed));
+                    worker.execute(() -> bridge(stream, peerIp, capKey, relaySource, conn, authed, onAuthed));
                 }
             };
         }
     }
 
-    private String newTicket() {
+    /** 주소별 제한의 키 — {@code relaySource} 면 "주소:포트", 아니면 IPv4 는 주소 그대로, IPv6 는 앞 64비트(/64). */
+    private static String capKey(InetSocketAddress a, boolean relaySource) {
+        byte[] b = a.getAddress().getAddress();
+        String ip = b.length == 16 ? java.util.HexFormat.of().formatHex(b, 0, 8) : a.getAddress().getHostAddress();
+        return relaySource ? ip + ":" + a.getPort() : ip;
+    }
+
+    private static void decrement(Map<String, Integer> m, String key) {
+        if (key != null) m.compute(key, (k, v) -> v == null || v <= 1 ? null : v - 1);
+    }
+
+    /** 연결이 이미 닫혔는데 뒤늦게 맵에 넣었으면(리스너가 먼저 지나갔다) 바로 뺀다 — 안 그러면 QuicConnection 참조가 영영 남는다. */
+    private void dropIfGone(QuicConnection conn) {
+        if (!live.contains(conn)) {
+            connSid.remove(conn);
+            connRelay.remove(conn);
+            throttles.remove(conn);
+        }
+    }
+
+    private String newTicket(String sid) {
         long now = System.currentTimeMillis();
         tickets.values().removeIf(exp -> exp < now); // 만료된 표를 치운다
+        ticketSid.keySet().retainAll(tickets.keySet());
         byte[] b = new byte[TICKET_BYTES];
         RNG.nextBytes(b);
         String hex = java.util.HexFormat.of().formatHex(b);
         tickets.put(hex, now + TICKET_TTL_MS);
+        ticketSid.put(hex, sid);
         return hex;
     }
 
-    /** 표를 <b>한 번만</b> 쓰게 꺼낸다 — 있고 만료 전이면 true. */
-    private boolean takeTicket(String hex) {
+    /** 표를 <b>한 번만</b> 쓰게 꺼낸다 — 있고 만료 전이면 그 표를 받은 접속자의 sid, 아니면 null. */
+    private String takeTicket(String hex) {
         Long exp = tickets.remove(hex);
-        return exp != null && exp >= System.currentTimeMillis();
+        String sid = ticketSid.remove(hex);
+        return exp != null && exp >= System.currentTimeMillis() ? sid : null;
     }
 
     /**
@@ -501,23 +878,23 @@ public final class QuicHost {
      *
      * @return 통과하면 true — 이때 스트림 입력은 표 16바이트를 소비한 상태다
      */
-    private boolean admit(QuicStream stream, QuicConnection conn, java.util.concurrent.atomic.AtomicReference<String> authed) {
-        final boolean first = authed.get() == null;
-        if (first && !unauth.tryAcquire()) {
-            conn.close(); // 표를 못 낸 연결이 이미 너무 많다
-            return false;
-        }
-        java.util.concurrent.ScheduledFuture<?> kill = first
-                ? watchdog.schedule(() -> conn.close(), TICKET_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) : null;
+    private boolean admit(QuicStream stream, QuicConnection conn, java.util.concurrent.atomic.AtomicReference<String> authed, Runnable onAuthed) {
         try {
             byte[] t = stream.getInputStream().readNBytes(TICKET_BYTES);
             boolean ok = false;
+            String sid = null;
             if (t.length == TICKET_BYTES) {
                 String hex = java.util.HexFormat.of().formatHex(t);
                 synchronized (authed) { // 첫 스트림 둘이 동시에 와도 한 번만 소진한다
                     String cur = authed.get();
-                    ok = cur != null ? cur.equals(hex) : takeTicket(hex) && authed.compareAndSet(null, hex);
+                    ok = cur != null ? cur.equals(hex) : (sid = takeTicket(hex)) != null && authed.compareAndSet(null, hex);
                 }
+            }
+            if (ok && sid != null) { // 이 연결의 첫 스트림 — 이제 어느 접속자인지 안다
+                onAuthed.run(); // 인증 전 슬롯을 돌려주고 3초 감시를 끈다
+                connSid.put(conn, sid);
+                dropIfGone(conn);
+                sendPeer(sid, true, Boolean.TRUE.equals(connRelay.get(conn)));
             }
             if (!ok) {
                 // 불청객이 로그를 도배하지 못하게 10초에 한 번만. 상대 주소는 남기지 않는다.
@@ -530,16 +907,19 @@ public final class QuicHost {
             }
             return ok;
         } catch (IOException e) {
+            LOG.debug("[quic-host] 표를 읽다 연결이 닫혔다: {}", e.getMessage());
             return false; // 시간 안에 표가 안 와서 연결이 닫혔다
-        } finally {
-            if (kill != null) kill.cancel(false);
-            if (first) unauth.release();
         }
     }
 
-    private void bridge(QuicStream stream, String peerIp, QuicConnection conn,
-                        java.util.concurrent.atomic.AtomicReference<String> authed) {
-        if (!admit(stream, conn, authed)) return;
+    private void bridge(QuicStream stream, String peerIp, String capKey, boolean relaySource, QuicConnection conn,
+                        java.util.concurrent.atomic.AtomicReference<String> authed, Runnable onAuthed) {
+        LOG.debug("[quic-host] 스트림이 왔다 — 표를 확인한다");
+        if (!admit(stream, conn, authed, onAuthed)) {
+            LOG.debug("[quic-host] 표 확인 실패");
+            return;
+        }
+        if (peerIp != null && !relaySource && ice != null) ice.markKnown(peerIp); // 표를 낸 진짜 접속자 — 홍수 방어 중에도 받는다
         try {
             Socket tcp = new Socket();
             tcp.setTcpNoDelay(true);
@@ -547,9 +927,19 @@ public final class QuicHost {
             // 터널을 지나면 모든 접속자가 127.0.0.1 로 보이므로, IP 밴이 먹으려면 이 매핑이 필요하다
             // (P2PBanManager 클래스 주석). 포트는 통합 서버 쪽에서 보이는 그 포트다.
             int tunnelPort = tcp.getLocalPort();
-            if (peerIp != null) hooks.registerTunnelPort(tunnelPort, peerIp);
+            // 중계 출처(전원이 우리 TURN 서버 주소로 보인다)는 매핑하지 않는다 — 그 주소로 IP 밴을 걸면 중계 접속자 전체가 밴되고,
+            // 반대로 밴된 사람이 중계로 붙어 피해 간다. 그런 접속자는 UUID 밴으로 다룬다.
+            if (peerIp != null && !relaySource) hooks.registerTunnelPort(tunnelPort, peerIp);
+            hooks.registerTunnelType(tunnelPort, () -> connRelay.get(conn)); // 중계 출처도 통신 방식은 표시한다(IP 매핑과 별개)
+            // 접속자 → 방장 방향에 속도 상한을 건다(QuicPump.Throttle). 연결 하나의 스트림이 한 상한을 같이 쓴다.
+            QuicPump.Throttle up = throttles.computeIfAbsent(conn, c -> new QuicPump.Throttle(UP_RATE, UP_BURST, UP_MAX_BLOCKED_MS, () -> {
+                if (capKey != null) denied.put(capKey, System.currentTimeMillis() + DENY_MS);
+                LOG.warn("[quic-host] 접속자가 터널로 트래픽을 퍼붓는다 — 연결을 끊고 {}분간 그 주소를 받지 않는다", DENY_MS / 60_000);
+                conn.close();
+            }));
+            dropIfGone(conn);
             QuicPump.wire(tcp, stream.getInputStream(), stream.getOutputStream(), "host",
-                    peerIp != null ? () -> hooks.unregisterTunnelPort(tunnelPort) : null);
+                    () -> hooks.unregisterTunnelPort(tunnelPort), up);
         } catch (IOException e) {
             LOG.warn("[quic-host] target dial 실패 {}:{} — {}", targetHost, targetPort, e.getMessage());
             try { stream.getOutputStream().close(); } catch (IOException ignored) {}

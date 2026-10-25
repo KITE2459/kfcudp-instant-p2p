@@ -37,11 +37,23 @@ public final class QuicBridge {
     private static final HostHooks GAME_HOOKS = new HostHooks() {
         @Override public boolean relayOnlyNow() { return P2PConfig.isRelayOnly(); }
         @Override public String authToken() { return MojangAuth.ensureToken(); }
+        @Override public String clientInfo() { return QuicBridge.clientInfo(); }
+        @Override public String roomInfo() { return kfc.udp.client.KfcudpClient.roomInfoJson(); }
+        @Override public String roomAcl() { return P2PBanManager.aclJson(); }
+        @Override public void onSignaling(boolean up, String reason) { kfc.udp.client.KfcudpClient.onSignalingState(up, reason); }
+        @Override public void onFloodDefense(boolean on) { kfc.udp.client.KfcudpClient.onFloodDefense(on); }
+        @Override public void onServerNotice(String notice) { kfc.udp.client.KfcudpClient.onServerNotice(notice); }
+        @Override public String chatWindow(long fromMs, long toMs, String room) { return QuicBridge.chatWindowJson(fromMs, toMs, room); }
+        @Override public com.google.gson.JsonArray signTexts(com.google.gson.JsonArray items) { return kfc.udp.client.signaling.SignSnapshot.hostAnswer(items); }
+        @Override public com.google.gson.JsonArray bookHashes(com.google.gson.JsonArray items) { return kfc.udp.client.signaling.BookSnapshot.hostAnswer(items); }
         @Override public void registerTunnelPort(int localPort, String realIp) {
             P2PBanManager.registerTunnelPort(localPort, realIp);
         }
         @Override public void unregisterTunnelPort(int localPort) {
             P2PBanManager.unregisterTunnelPort(localPort);
+        }
+        @Override public void registerTunnelType(int localPort, java.util.function.Supplier<Boolean> relayed) {
+            P2PBanManager.registerTunnelType(localPort, relayed);
         }
         @Override public void registerConnectionType(String realIp, boolean usesRelay) {
             P2PBanManager.registerConnectionType(realIp, usesRelay);
@@ -86,16 +98,32 @@ public final class QuicBridge {
     /** @return 마크 클라이언트가 접속할 로컬 포트 */
     public static int start(String roomId) throws Exception {
         stop();
+        kfc.udp.client.signaling.Roles.refreshAsync(); // 역할 배지·접속 안내가 접속 직후 바로 맞도록 미리 받아 둔다 (1.4 에서 빠졌던 호출)
         int port = findFreePort();
         LOG.debug("[QUIC] starting client port={}", port);
         String[] turn = MojangAuth.turnCredentials(); // 보통 미리 받아 둔 값이라 바로 온다
         QuicClient c = new QuicClient(roomId, port, P2PConfig.SIGNALING_URL, P2PConfig.STUN_URL,
                 turn != null ? P2PConfig.TURN_URL : null, turn != null ? turn[0] : null, turn != null ? turn[1] : null,
                 P2PConfig.isRelayOnly());   // 「중계 통신 강제」 체크박스 값
-        c.authToken = MojangAuth.tokenOrNull(); // 위 turnCredentials 가 토큰을 이미 받아 둔다
+        c.info = clientInfo();
+        c.authToken = MojangAuth.ensureToken(); // 서버가 접속자에게도 토큰을 요구한다 — 남아 있으면 네트워크 없이 그대로 준다
         client = c;
         c.start();
         return port;
+    }
+
+    /** 서버 접속 기록용 버전 정보 — 모드·마크 버전(관리 화면에서 어떤 버전이 쓰이는지 보려고). */
+    static String clientInfo() {
+        return "v=" + java.net.URLEncoder.encode(P2PConfig.MOD_VERSION, java.nio.charset.StandardCharsets.UTF_8)
+                + "&mc=" + java.net.URLEncoder.encode(P2PConfig.MC_VERSION, java.nio.charset.StandardCharsets.UTF_8)
+                + "&j=" + java.net.URLEncoder.encode(Runtime.version().toString(), java.nio.charset.StandardCharsets.UTF_8) // 내 Java 버전 — 서버가 최소 버전(-min-java)과 대조한다
+                + "&b=" + kfc.udp.client.signaling.BuildProof.sha256(); // 내 jar 해시 — 공식 빌드 대조용 신호(BuildProof)
+    }
+
+    /** 지금 접속해 있는 방(접속자 쪽)의 코드, 없으면 null. */
+    public static String joinedRoomCode() {
+        QuicClient c = client;
+        return c != null ? c.roomId() : null;
     }
 
     public static void stop() {
@@ -106,8 +134,15 @@ public final class QuicBridge {
         }
     }
 
+    /** 방장 기록(HostEventLog) 한 건을 서버로 — 열린 방이 없으면 버린다. */
+    public static void hostLog(String eventJson) {
+        QuicHost h = host;
+        if (h != null) h.sendHostLog(eventJson);
+    }
+
     public static void startHost(String roomId, String target) throws Exception {
         stopHost();
+        kfc.udp.client.signaling.Roles.refreshAsync(); // 역할 배지·접속 안내가 접속 직후 바로 맞도록 미리 받아 둔다 (1.4 에서 빠졌던 호출)
         LOG.debug("[QUIC] starting host target={}", target);
         String[] turn = MojangAuth.turnCredentials();
         // TURN 주소는 계정이 없어도 넘긴다 — 들어온 연결이 중계를 거쳤는지 주소로 판정하는 데 쓴다
@@ -124,6 +159,33 @@ public final class QuicBridge {
             h.close();
             throw e;
         }
+    }
+
+    /** 신고 교차 확인 — 서버가 물은 시간대의 채팅(최근 150줄, 한 줄 200자까지 — 서버의 메시지 한도 안에 들게). */
+    static String chatWindowJson(long fromMs, long toMs, String room) {
+        java.util.List<kfc.udp.client.signaling.ChatContext.Line> lines = kfc.udp.client.signaling.ChatContext.window(fromMs, toMs, room);
+        if (lines.size() > 150) lines = lines.subList(lines.size() - 150, lines.size());
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        for (kfc.udp.client.signaling.ChatContext.Line l : lines) {
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            o.addProperty("t", l.t());
+            o.addProperty("from", l.from());
+            o.addProperty("line", l.text().length() > 200 ? l.text().substring(0, 200) : l.text());
+            arr.add(o);
+        }
+        return arr.toString();
+    }
+
+    /** 방 설정이 바뀌었다 — 서버의 호스트 로그에 새 구간을 남기도록 알린다. 방이 안 열려 있으면 아무 일도 없다. */
+    public static void roomInfoChanged() {
+        QuicHost h = host;
+        if (h != null) h.pushRoomInfo();
+    }
+
+    /** 방장의 밴·허용 목록이 바뀌었다 — 서버에 다시 알린다. */
+    public static void aclChanged() {
+        QuicHost h = host;
+        if (h != null) h.pushAcl();
     }
 
     public static void stopHost() {

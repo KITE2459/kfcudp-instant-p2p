@@ -310,7 +310,7 @@ public class ChzzkLinkScreen extends Screen {
         if (me == null) return;
         this.statusText.setMessage(OPENING_TEXT); // 요청 끝날 때까지(최대 몇 초) 아무 반응도 없어 보이는 것 방지
         ChzzkLink.requestAuthUrl(me).thenAccept(url -> runOnClientThread(() -> {
-            if (url == null) {
+            if (url == null || !ChzzkLink.isSafeAuthUrl(url)) {
                 this.statusText.setMessage(OPEN_FAILED_TEXT);
                 return;
             }
@@ -353,6 +353,7 @@ public class ChzzkLinkScreen extends Screen {
             // 연동됨 — 아이콘이 들어갈 자리만큼 텍스트를 오른쪽으로 밀고, 그 앞자리에 플랫폼
             // 아이콘을 그린다(render/extractRenderState의 this.linked 분기).
             this.linked = true;
+            kfc.udp.client.signaling.StreamerRelay.refreshAndCheck(); // 연동으로 방송인 권한이 생겼으면 중계 통신 강제를 한 번 켠다
             this.unlinkButton.visible = true;
             this.statusText.setX(this.panelX() + STATUS_ICON_SIZE + STATUS_ICON_GAP);
             //? if >=26.1 {

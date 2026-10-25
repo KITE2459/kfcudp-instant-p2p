@@ -1,4 +1,5 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
+import java.security.MessageDigest
 
 plugins {
     id("dev.kikugie.stonecutter")
@@ -74,6 +75,16 @@ val mergeJars by tasks.registering {
             .inheritIO().start()
         check(p.waitFor() == 0) { "통합 jar 병합 실패" }
         println("통합 jar: ${out.absolutePath}")
+        // 서버 client-policy.json 의 builds 에 넣는 값 — 배포할 바로 이 파일의 SHA-256 (BuildProof 가 같은 값을 계산해 보낸다)
+        val sha = MessageDigest.getInstance("SHA-256").digest(out.readBytes()).joinToString("") { "%02x".format(it) }
+        println("SHA-256: $sha  ${out.name}")
+        println("  → 서버 client-policy.json 의 \"builds\" 에 위 값을 추가하세요(배포할 이 파일 그대로여야 합니다).")
+        // 배포할 때 jar 와 같이 올리는 SHA256SUMS.txt — 받은 사람이 `sha256sum -c SHA256SUMS.txt` 로 공식 파일인지 확인할 수 있다(가짜 jar 구별).
+        // 같은 파일 이름의 옛 줄은 바꾸고 다른 버전 줄은 남긴다.
+        val sums = out.parentFile.resolve("SHA256SUMS.txt")
+        val kept = if (sums.exists()) sums.readLines().filter { it.isNotBlank() && !it.endsWith("  ${out.name}") } else emptyList()
+        sums.writeText((kept + "$sha  ${out.name}").sorted().joinToString("\n", postfix = "\n"))
+        println("SHA256SUMS: ${sums.absolutePath}")
     }
 }
 

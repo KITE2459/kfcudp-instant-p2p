@@ -1,5 +1,9 @@
 package kfc.udp.client.signaling;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,8 +59,52 @@ public final class VillasMsg {  // QUIC 전송도 같은 시그널링을 쓴다 
                 + "}}";
     }
 
+    // ── 받은 JSON 읽기 ─────────────────────────────────────────────────────────────
+    // 예전에는 글자를 직접 훑어(중괄호를 세고 "키"를 문자열 검색) 읽었다. 그러면 <b>남이 정한 값 안의 글자</b>가 구조로 읽힌다 — 예를 들어 공개 방 로비에 붙은 누구든
+    // User-Agent 에 "}}" 를 넣으면 모든 방 목록 시청자의 peer 목록 해석이 틀어져 방들이 사라졌고(서버도 이제 그 값을 보내지 않는다), 값이 역슬래시로 끝나면 다음 필드가
+    // 그 값으로 읽혔다. 이제 진짜 JSON 파서로 읽고, 키는 <b>키로 선언된 것만</b> 찾는다(값 안의 글자는 구조가 아니다).
+
+    private static String lastSrc;
+    private static JsonElement lastTree;
+
+    /** 같은 메시지를 필드마다 다시 파싱하지 않게 하나만 기억한다. 못 읽으면 null. */
+    private static synchronized JsonElement tree(String json) {
+        if (json == null) return null;
+        if (json.equals(lastSrc)) return lastTree;
+        JsonElement t;
+        try {
+            t = JsonParser.parseString(json);
+        } catch (RuntimeException e) {
+            t = null;
+        }
+        lastSrc = json;
+        lastTree = t;
+        return t;
+    }
+
+    /** 문서 순서대로 처음 나오는 이 이름의 <b>멤버 값</b> — 객체·배열 안쪽도 찾지만 문자열 값 안은 보지 않는다. 없으면 null. */
+    private static JsonElement find(JsonElement e, String key) {
+        if (e == null) return null;
+        if (e.isJsonObject()) {
+            JsonObject o = e.getAsJsonObject();
+            if (o.has(key)) return o.get(key);
+            for (var m : o.entrySet()) {
+                JsonElement r = find(m.getValue(), key);
+                if (r != null) return r;
+            }
+        } else if (e.isJsonArray()) {
+            for (JsonElement x : e.getAsJsonArray()) {
+                JsonElement r = find(x, key);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    /** 메시지의 <b>맨 위 키</b>로 이 이름이 있는지 — 메시지 종류를 가릴 때 쓴다. */
     public static boolean has(String json, String key) {
-        return json.contains("\"" + key + "\"");
+        JsonElement t = tree(json);
+        return t != null && t.isJsonObject() && t.getAsJsonObject().has(key);
     }
 
     /** control.peers 배열 → [name, remote(연결 안 됐으면 null)] 목록 */
@@ -72,21 +120,10 @@ public final class VillasMsg {  // QUIC 전송도 같은 시그널링을 쓴다 
     /** delta.left 배열 → 이름 목록(문자열 배열, 객체가 아니다). */
     static List<String> left(String json) {
         List<String> out = new ArrayList<>();
-        int k = json.indexOf("\"left\"");
-        if (k < 0) return out;
-        int lb = json.indexOf('[', k);
-        if (lb < 0) return out;
-        int i = lb + 1;
-        while (i < json.length()) {
-            char ch = json.charAt(i);
-            if (ch == ']') break;
-            if (ch == '"') {
-                int start = i + 1, end = start;
-                while (end < json.length() && (json.charAt(end) != '"' || json.charAt(end - 1) == '\\')) end++;
-                out.add(json.substring(start, end).replace("\\\"", "\"").replace("\\\\", "\\"));
-                i = end + 1;
-            } else {
-                i++;
+        JsonElement arr = find(tree(json), "left");
+        if (arr != null && arr.isJsonArray()) {
+            for (JsonElement e : arr.getAsJsonArray()) {
+                if (e.isJsonPrimitive()) out.add(e.getAsString());
             }
         }
         return out;
@@ -100,93 +137,42 @@ public final class VillasMsg {  // QUIC 전송도 같은 시그널링을 쓴다 
 
     /** {key: [ {..}, {..} ]} 형태의 오브젝트 배열 → [name, remote] 목록. peers/joined가 공유. */
     private static List<String[]> peerObjects(String json, String key) {
-        List<String[]> out = new ArrayList<>();
-        int k = json.indexOf("\"" + key + "\"");
-        if (k < 0) return out;
-        int lb = json.indexOf('[', k);
-        if (lb < 0) return out;
-        int depth = 0, objStart = -1;
-        for (int i = lb + 1; i < json.length(); i++) {
-            char ch = json.charAt(i);
-            if (ch == '{') {
-                if (depth++ == 0) objStart = i;
-            } else if (ch == '}') {
-                if (--depth == 0) {
-                    String obj = json.substring(objStart, i + 1);
-                    out.add(new String[]{ field(obj, "name"), field(obj, "remote") });
-                }
-            } else if (ch == ']' && depth == 0) {
-                break;
-            }
-        }
-        return out;
+        return objectsOf(json, key, "name", "remote");
     }
 
     /** servers 배열 → [url, user, pass] 목록 */
     static List<String[]> servers(String json) {
+        return objectsOf(json, "servers", "url", "user", "pass");
+    }
+
+    /** 배열 멤버 key 의 각 객체에서 fields 를 꺼낸다(없는 값은 null). */
+    private static List<String[]> objectsOf(String json, String key, String... fields) {
         List<String[]> out = new ArrayList<>();
-        int k = json.indexOf("\"servers\"");
-        if (k < 0) return out;
-        int lb = json.indexOf('[', k);
-        if (lb < 0) return out;
-        int depth = 0, objStart = -1;
-        for (int i = lb + 1; i < json.length(); i++) {
-            char ch = json.charAt(i);
-            if (ch == '{') {
-                if (depth++ == 0) objStart = i;
-            } else if (ch == '}') {
-                if (--depth == 0) {
-                    String obj = json.substring(objStart, i + 1);
-                    out.add(new String[]{ field(obj, "url"), field(obj, "user"), field(obj, "pass") });
-                }
-            } else if (ch == ']' && depth == 0) {
-                break;
-            }
+        JsonElement arr = find(tree(json), key);
+        if (arr == null || !arr.isJsonArray()) return out;
+        for (JsonElement e : arr.getAsJsonArray()) {
+            if (!e.isJsonObject()) continue;
+            JsonObject o = e.getAsJsonObject();
+            String[] row = new String[fields.length];
+            for (int i = 0; i < fields.length; i++) row[i] = primitive(o.get(fields[i]));
+            out.add(row);
         }
         return out;
     }
 
-    /** {"key":{...}} 내부 오브젝트 추출 */
+    /** {"key":{...}} 내부 오브젝트 추출 — 값이 객체가 아니면 null. */
     public static String object(String json, String key) {
-        String k = "\"" + key + "\"";
-        int idx = json.indexOf(k);
-        if (idx < 0) return null;
-        int brace = json.indexOf('{', idx + k.length());
-        if (brace < 0) return null;
-        int depth = 0, end = brace;
-        while (end < json.length()) {
-            char c = json.charAt(end);
-            if (c == '{') depth++;
-            else if (c == '}') { if (--depth == 0) { end++; break; } }
-            end++;
-        }
-        return json.substring(brace, end);
+        JsonElement e = find(tree(json), key);
+        return e != null && e.isJsonObject() ? e.toString() : null;
     }
 
-    /** 문자열/숫자 필드 추출 (+ 이스케이프 해제) */
+    /** 문자열/숫자/불리언 필드 추출 — 값이 없거나 null 이거나 객체·배열이면 null. */
     public static String field(String json, String key) {
-        String k = "\"" + key + "\"";
-        int idx = json.indexOf(k);
-        if (idx < 0) return null;
-        int colon = json.indexOf(':', idx + k.length());
-        if (colon < 0) return null;
-        int vs = colon + 1;
-        while (vs < json.length() && json.charAt(vs) == ' ') vs++;
-        if (vs < json.length() && json.charAt(vs) != '"') {
-            int e = vs;
-            while (e < json.length() && ",}]".indexOf(json.charAt(e)) < 0) e++;
-            return json.substring(vs, e).trim();
-        }
-        int start = json.indexOf('"', colon + 1);
-        if (start < 0) return null;
-        int end = start + 1;
-        while (end < json.length()) {
-            if (json.charAt(end) == '"' && json.charAt(end - 1) != '\\') break;
-            end++;
-        }
-        return json.substring(start + 1, end)
-                .replace("\\n", "\n").replace("\\r", "\r")
-                .replace("\\\"", "\"").replace("\\\\", "\\");
+        return primitive(find(tree(json), key));
+    }
+
+    private static String primitive(JsonElement e) {
+        return e != null && e.isJsonPrimitive() ? e.getAsString() : null;
     }
 
     static String escape(String s) {

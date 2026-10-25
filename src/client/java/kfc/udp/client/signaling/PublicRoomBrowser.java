@@ -136,7 +136,8 @@ public final class PublicRoomBrowser {
 
     /** 서버가 공방을 열어 두고 있는지. */
     public static boolean publicRoomsEnabled() {
-        return "on".equals(serverMode);
+        // roles: 역할이 있는 사람만 방을 열 수 있을 뿐 목록은 열려 있다 — 방이 없어도 "닫혀 있다"가 아니라 "방이 없다"
+        return "on".equals(serverMode) || "roles".equals(serverMode);
     }
 
     /** 서버가 함께 내려준 안내(비어 있을 수 있다). */
@@ -321,6 +322,28 @@ public final class PublicRoomBrowser {
         this.recombine(s);
     }
 
+    /** 바깥(다른 플레이어)에서 온 글자를 화면에 올리기 전에 거른다 — 마인크래프트 서식 코드(§)와 제어 문자를 빼고 길이를 자른다
+     * (색·가림(§k) 서식으로 목록을 어지럽히거나, 아주 긴 글자열을 매 프레임 그리게 하지 못하게). */
+    static String clean(String s, int max) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder(Math.min(s.length(), max));
+        for (int i = 0; i < s.length() && b.length() < max; i++) {
+            char c = s.charAt(i);
+            if (c >= 0x20 && c != 0x7f && c != '\u00a7') b.append(c);
+        }
+        return b.toString();
+    }
+
+    /** 호스트 UUID 를 표준 표기로 — 차단 목록과 문자열로 비교하므로, 하이픈이 없거나 대문자인 값으로 차단을 피하지 못하게. 이상하면 빈 값. */
+    static String canonicalUuid(String s) {
+        try {
+            return s == null || s.isEmpty() ? "" : java.util.UUID.fromString(s.length() == 32
+                    ? s.replaceFirst("(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}+)", "$1-$2-$3-$4-$5") : s).toString();
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+    }
+
     /** room_update 메시지 — 코드 하나의 정보를 갱신한다. code는 본문에 직접 실려 있다(릴레이엔
      * 보낸 peer 이름이 안 실리므로 — PublicRoomAnnouncer 클래스 주석 참고). */
     private void updateFromRoomUpdate(Session s, String json) {
@@ -334,10 +357,10 @@ public final class PublicRoomBrowser {
         long openedAt = parseLong(VillasMsg.field(obj, "opened_at_ms"), Long.MAX_VALUE);
         boolean channelAnd = "true".equals(VillasMsg.field(obj, "channel_and"));
         s.infoByCode.put(code, new RoomEntry(code,
-                nullToEmpty(VillasMsg.field(obj, "title")), nullToEmpty(VillasMsg.field(obj, "nickname")),
-                nullToEmpty(VillasMsg.field(obj, "channel")), channelAnd, current, max,
-                nullToEmpty(VillasMsg.field(obj, "version")),
-                nullToEmpty(VillasMsg.field(obj, "host_uuid")),
+                clean(VillasMsg.field(obj, "title"), 100), clean(VillasMsg.field(obj, "nickname"), 40),
+                clean(VillasMsg.field(obj, "channel"), 200), channelAnd, current, max,
+                clean(VillasMsg.field(obj, "version"), 24),
+                canonicalUuid(VillasMsg.field(obj, "host_uuid")),
                 nullToEmpty(VillasMsg.field(obj, "banned_hashes")), hostRtt, openedAt));
         this.recombine(s);
     }

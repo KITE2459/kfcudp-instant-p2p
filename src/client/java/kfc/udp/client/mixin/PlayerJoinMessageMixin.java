@@ -39,6 +39,11 @@ public abstract class PlayerJoinMessageMixin {
         Boolean relay = P2PBanManager.connectionTypeOf(player.getUUID());
         Component out = relay == null ? message : message.copy().append(" ").append(Component.translatable(
                 relay ? "instant-p2p.msg.join_suffix_relay" : "instant-p2p.msg.join_suffix_direct"));
+        // 관전 대기(AdmitGate)로 들어갈 사람이면 참여 안내를 방장에게만 단추와 함께 보낸다 — 허용하면 그때 모두에게 알린다.
+        if (kfc.udp.client.signaling.AdmitGate.shouldHold(instance.getServer(), player.getUUID(), P2PBanManager.profileName(player.getGameProfile()))) {
+            kfc.udp.client.signaling.AdmitGate.announceHold(instance.getServer(), player.getUUID(), P2PBanManager.profileName(player.getGameProfile()), out);
+            return;
+        }
         instance.broadcastSystemMessage(out, overlay);
     }
     *///?} else {
@@ -51,6 +56,11 @@ public abstract class PlayerJoinMessageMixin {
         Boolean relay = P2PBanManager.connectionTypeOf(player.getUuid());
         Text out = relay == null ? message : message.copy().append(" ").append(Text.translatable(
                 relay ? "instant-p2p.msg.join_suffix_relay" : "instant-p2p.msg.join_suffix_direct"));
+        // 관전 대기(AdmitGate)로 들어갈 사람이면 참여 안내를 방장에게만 단추와 함께 보낸다 — 허용하면 그때 모두에게 알린다.
+        if (kfc.udp.client.signaling.AdmitGate.shouldHold(instance.getServer(), player.getUuid(), P2PBanManager.profileName(player.getGameProfile()))) {
+            kfc.udp.client.signaling.AdmitGate.announceHold(instance.getServer(), player.getUuid(), P2PBanManager.profileName(player.getGameProfile()), out);
+            return;
+        }
         instance.broadcast(out, overlay);
     }
     //?}

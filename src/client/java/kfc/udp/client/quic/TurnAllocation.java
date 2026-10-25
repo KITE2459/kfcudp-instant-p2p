@@ -92,6 +92,8 @@ final class TurnAllocation {
 
     /** 권한을 건 상대 — 채널이 없어도 갱신해야 한다(권한 수명 300초, RFC 5766 §8). */
     private final java.util.Set<String> permitted = ConcurrentHashMap.newKeySet();
+    /** 권한·채널 개수 상한 — 접속이 쌓일수록 2분마다 다시 보낼 목록이 끝없이 불어나 중계 서버에 요청이 늘고, 채널 번호(약 16000개)도 바닥난다. */
+    private static final int MAX_PERMITTED = 128, MAX_CHANNELS = 64;
 
     /** 상대 → 배정된 채널 번호. */
     private final Map<String, Integer> channels = new ConcurrentHashMap<>();
@@ -277,6 +279,14 @@ final class TurnAllocation {
      */
     boolean createPermission(InetSocketAddress peer) {
         if (cred == null || relayed == null) return false;
+        if (permitted.size() >= MAX_PERMITTED && !permitted.contains(key(peer))) {
+            // 가득 찼다 — 채널 없이 권한만 걸어 둔 오래된 것부터 몇 개 치운다(그 상대가 다시 오면 권한을 다시 건다)
+            int drop = MAX_PERMITTED / 4;
+            for (String k : permitted) {
+                if (drop-- <= 0) break;
+                if (!channels.containsKey(k)) { permitted.remove(k); addresses.remove(k); }
+            }
+        }
         addresses.put(key(peer), peer);
         permitted.add(key(peer));
         byte[] r = signed((tx, c) -> Turn.createPermission(tx, c, peer));
@@ -309,6 +319,7 @@ final class TurnAllocation {
         if (cred == null || relayed == null) return -1;
         Integer existing = channels.get(key(peer));
         if (existing != null) return existing;
+        if (channels.size() >= MAX_CHANNELS) return -1; // 채널이 너무 많다 — Data indication 으로 계속 전달된다
         int channel = nextChannel.getAndIncrement();
         if (channel > Turn.CHANNEL_MAX) {
             LOG.warn("[turn] 채널 번호가 고갈됐다");
@@ -319,6 +330,7 @@ final class TurnAllocation {
         boolean ok = r != null && Turn.isSuccess(r, 0);
         if (!ok) {
             LOG.info("[turn] channelBind 실패 code={}", code(r));
+            nextChannel.compareAndSet(channel + 1, channel); // 실패한 번호는 돌려준다(synchronized 라 그 사이에 다른 번호가 나가지 않았다)
             return -1;
         }
         LOG.debug("[turn] channelBind 성공 — 이후 4바이트 헤더로 중계");

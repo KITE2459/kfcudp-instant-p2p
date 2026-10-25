@@ -32,7 +32,9 @@ public class ServerAddressMixin {
 
         String realAddress = null;
         if (entry.ip.startsWith("quic.")) {
-            realAddress = entry.ip.substring("quic.".length());
+            // 초대 코드는 비밀이다 — 호스트 이름처럼 DNS 로 조회하지 않는다(핑을 하지 않는다)
+            ci.cancel();
+            return;
         } else if (entry.ip.startsWith("kcp.")) {
             realAddress = entry.ip.substring("kcp.".length());
         }
@@ -71,7 +73,9 @@ public class ServerAddressMixin {
 
         String realAddress = null;
         if (entry.address.startsWith("quic.")) {
-            realAddress = entry.address.substring("quic.".length());
+            // 초대 코드는 비밀이다 — 호스트 이름처럼 DNS 로 조회하지 않는다(핑을 하지 않는다)
+            ci.cancel();
+            return;
         } else if (entry.address.startsWith("kcp.")) {
             realAddress = entry.address.substring("kcp.".length());
         }
@@ -109,7 +113,9 @@ public class ServerAddressMixin {
 
         String realAddress = null;
         if (entry.address.startsWith("quic.")) {
-            realAddress = entry.address.substring("quic.".length());
+            // 초대 코드는 비밀이다 — 호스트 이름처럼 DNS 로 조회하지 않는다(핑을 하지 않는다)
+            ci.cancel();
+            return;
         } else if (entry.address.startsWith("kcp.")) {
             realAddress = entry.address.substring("kcp.".length());
         }

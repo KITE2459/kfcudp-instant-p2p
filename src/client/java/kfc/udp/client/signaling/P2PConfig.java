@@ -55,6 +55,12 @@ public final class P2PConfig {
             .orElse("unknown");
 
     /**
+     * 이 빌드가 기본으로 붙는 시그널링 — 운영 서버. 테스트 서버(포트 444)는
+     * {@code -Dkfcudp.signaling=wss://kite-private-cloud.kro.kr:444} 로 붙는다(이 값이 항상 우선한다).
+     */
+    private static final String DEFAULT_SIGNALING = "wss://kite-private-cloud.kro.kr";
+
+    /**
      * mc-signaling 주소 — <b>TLS(wss)</b>. 같은 서버의 Caddy 가 443 에서 받아 127.0.0.1:8090 으로 넘긴다
      * ({@code signaling thing/deploy-caddy.sh}).
      * <p>
@@ -63,7 +69,7 @@ public final class P2PConfig {
      * 인증서의 도메인까지 확인한다. 평문 8090 은 밖에 열지 않는다(1.3 부터 구버전과 호환하지 않는다).
      */
     public static final String SIGNALING_URL =
-            System.getProperty("kfcudp.signaling", "wss://kite-private-cloud.kro.kr");
+            System.getProperty("kfcudp.signaling", DEFAULT_SIGNALING);
 
     /** SIGNALING_URL의 HTTP 버전 — mc-signaling의 REST API(/api/v1/roles 등, WS 업그레이드가
      * 아닌 일반 GET)를 부를 때 쓴다. ws→http, wss→https만 바꾸고 호스트:포트는 그대로다(같은
@@ -120,10 +126,34 @@ public final class P2PConfig {
         updateSettingsFile(o -> o.addProperty("relayOnly", value));
     }
 
+    /** 방송인 권한이 확인돼 중계 통신 강제를 자동으로 한 번 처리했는지(StreamerRelay) — 한 번 처리하면 사용자가 나중에 꺼도 다시 켜지 않는다. */
+    private static volatile boolean streamerRelayDone = loadStreamerRelayDone();
+
+    public static boolean isStreamerRelayDone() {
+        return streamerRelayDone;
+    }
+
+    public static void setStreamerRelayDone(boolean value) {
+        if (streamerRelayDone == value) return;
+        streamerRelayDone = value;
+        updateSettingsFile(o -> o.addProperty("streamerRelayDone", value));
+    }
+
+    private static boolean loadStreamerRelayDone() {
+        JsonObject o = readSettingsFile();
+        return o != null && o.has("streamerRelayDone") && o.get("streamerRelayDone").getAsBoolean();
+    }
+
     private static boolean loadRelayOnly() {
         JsonObject o = readSettingsFile();
         return o != null && o.has("relayOnly") && o.get("relayOnly").getAsBoolean();
     }
+
+    /**
+     * 안전 경고 문구의 개정 번호 — 문구를 크게 바꿀 때 올리면, 이미 "다시 보지 않기"를 누른 사람에게도 새 문구가
+     * 한 번 다시 뜬다. (1 = 개정 번호가 없던 첫 문구, 2 = 개인정보·기록 보관 안내 추가)
+     */
+    private static final int SAFETY_WARNING_REV = 5;
 
     /** 커스텀 방 생성·접속 전에 뜨는 안전 경고 팝업의 "다시 보지 않기" — 기본은 매번 뜬다. */
     private static volatile boolean safetyWarningDismissed = loadSafetyWarningDismissed();
@@ -135,12 +165,17 @@ public final class P2PConfig {
     public static void setSafetyWarningDismissed(boolean value) {
         if (safetyWarningDismissed == value) return;
         safetyWarningDismissed = value;
-        updateSettingsFile(o -> o.addProperty("safetyWarningDismissed", value));
+        updateSettingsFile(o -> {
+            o.addProperty("safetyWarningDismissed", value);
+            o.addProperty("safetyWarningRev", SAFETY_WARNING_REV); // 어느 문구를 보고 껐는지
+        });
     }
 
     private static boolean loadSafetyWarningDismissed() {
         JsonObject o = readSettingsFile();
-        return o != null && o.has("safetyWarningDismissed") && o.get("safetyWarningDismissed").getAsBoolean();
+        // 개정 번호가 없거나 낮으면(옛 문구를 보고 끈 사람) 새 문구를 한 번 다시 보여 준다.
+        return o != null && o.has("safetyWarningDismissed") && o.get("safetyWarningDismissed").getAsBoolean()
+                && o.has("safetyWarningRev") && o.get("safetyWarningRev").getAsInt() >= SAFETY_WARNING_REV;
     }
 
     /** 방송 비허용 방에 접속하려 할 때 뜨는 확인 팝업의 "다시 보지 않기" — 기본은 매번 뜬다.
@@ -244,6 +279,26 @@ public final class P2PConfig {
      * "방송 허용" 여부가 추가로 드러날 뿐, 못 보던 사람이 새로 보이게 되는 건 아니다. 기본값은 꺼짐
      * (노출에 동의하는 사람만 켠다).
      */
+    /**
+     * 새 접속자는 관전으로 시작하고 방장이 허용하면 입장한다(AdmitGate) — 방장이 켜는 방 설정. 설정 파일에 저장돼 세션을 넘어 유지된다. 기본 꺼짐.
+     */
+    private static volatile boolean approvalGate = loadApprovalGate();
+
+    public static boolean isApprovalGate() {
+        return approvalGate;
+    }
+
+    public static void setApprovalGate(boolean value) {
+        if (approvalGate == value) return;
+        approvalGate = value;
+        updateSettingsFile(o -> o.addProperty("approvalGate", value));
+    }
+
+    private static boolean loadApprovalGate() {
+        JsonObject o = readSettingsFile();
+        return o != null && o.has("approvalGate") && o.get("approvalGate").getAsBoolean();
+    }
+
     private static volatile boolean allowBroadcast = loadAllowBroadcast();
 
     public static boolean isAllowBroadcast() {

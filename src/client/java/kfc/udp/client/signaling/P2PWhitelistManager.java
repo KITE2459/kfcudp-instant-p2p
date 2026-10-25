@@ -61,6 +61,7 @@ public class P2PWhitelistManager {
     /*private static final SuggestionProvider<CommandSourceStack> ONLINE_PLAYERS =
             (ctx, builder) -> {
                 for (ServerPlayer sp : ctx.getSource().getServer().getPlayerList().getPlayers()) {
+                    if (whitelist.containsKey(P2PBanManager.profileId(sp.getGameProfile()).toString())) continue; // 이미 화이트리스트에 있는 사람은 후보에서 뺀다
                     builder.suggest(P2PBanManager.profileName(sp.getGameProfile()));
                 }
                 return builder.buildFuture();
@@ -77,6 +78,7 @@ public class P2PWhitelistManager {
     private static final SuggestionProvider<ServerCommandSource> ONLINE_PLAYERS =
             (ctx, builder) -> {
                 for (ServerPlayerEntity sp : ctx.getSource().getServer().getPlayerManager().getPlayerList()) {
+                    if (whitelist.containsKey(P2PBanManager.profileId(sp.getGameProfile()).toString())) continue; // 이미 화이트리스트에 있는 사람은 후보에서 뺀다
                     builder.suggest(P2PBanManager.profileName(sp.getGameProfile()));
                 }
                 return builder.buildFuture();
@@ -98,31 +100,22 @@ public class P2PWhitelistManager {
     public static void load() {
         whitelist.clear();
         enabled = false;
-        if (!Files.exists(WHITELIST_FILE)) return;
-        try (Reader r = new FileReader(WHITELIST_FILE.toFile())) {
-            JsonArray arr = GSON.fromJson(r, JsonArray.class);
-            if (arr != null) {
-                for (JsonElement e : arr) {
-                    JsonObject o = e.getAsJsonObject();
-                    if (o.has("uuid")) whitelist.put(o.get("uuid").getAsString(), o);
-                }
+        JsonArray arr = JsonFiles.readArray(WHITELIST_FILE);
+        if (arr == null) return;
+        for (JsonElement e : arr) {
+            try {
+                JsonObject o = e.getAsJsonObject();
+                if (o.has("uuid")) whitelist.put(o.get("uuid").getAsString(), o);
+            } catch (Exception ex) {
+                LOG.warn("[instant-p2p] skipped a bad whitelist entry");
             }
-        } catch (Exception e) {
-            LOG.warn("[instant-p2p] whitelist load failed: {}", e.getMessage());
         }
     }
 
     private static void saveWhitelist() {
-        try {
-            Files.createDirectories(CONFIG_DIR);
-            JsonArray arr = new JsonArray();
-            whitelist.values().forEach(arr::add);
-            try (Writer w = new FileWriter(WHITELIST_FILE.toFile())) {
-                GSON.toJson(arr, w);
-            }
-        } catch (Exception e) {
-            LOG.warn("[instant-p2p] whitelist save failed: {}", e.getMessage());
-        }
+        JsonArray arr = new JsonArray();
+        whitelist.values().forEach(arr::add);
+        JsonFiles.writeAtomic(WHITELIST_FILE, arr);
     }
 
     // -------------------------------------------------------------------------
@@ -135,17 +128,32 @@ public class P2PWhitelistManager {
         o.addProperty("name", name);
         whitelist.put(uuid, o);
         saveWhitelist();
+        kfc.udp.client.quic.QuicBridge.aclChanged();
     }
 
     public static boolean removePlayer(String name) {
         boolean removed = whitelist.entrySet().removeIf(e ->
                 e.getValue().get("name").getAsString().equalsIgnoreCase(name));
-        if (removed) saveWhitelist();
+        if (removed) {
+            saveWhitelist();
+            kfc.udp.client.quic.QuicBridge.aclChanged();
+        }
         return removed;
     }
 
     public static void setEnabled(boolean value) {
         enabled = value;
+        kfc.udp.client.quic.QuicBridge.aclChanged();
+    }
+
+    /** 서버에 알릴 허용 목록(UUID) — 화이트리스트가 꺼져 있으면 null(서버가 허용 목록을 쓰지 않는다). */
+    public static java.util.List<String> allowListOrNull() {
+        return enabled ? new java.util.ArrayList<>(whitelist.keySet()) : null;
+    }
+
+    /** 화이트리스트가 켜져 있고 이 사람이 그 안에 있는가(꺼져 있으면 false) — 관전 대기(AdmitGate)에서 "믿는 사람"을 가릴 때 쓴다. */
+    public static boolean isWhitelisted(String uuid) {
+        return enabled && whitelist.containsKey(uuid);
     }
 
     /** {@link P2PBanManager#checkCanJoin}에서 호출 — 화이트리스트가 꺼져 있으면 항상 통과. */
@@ -209,15 +217,15 @@ public class P2PWhitelistManager {
     //? if >=26.1 {
     /*private static int executeSetEnabled(CommandSourceStack src, boolean value) {
         setEnabled(value);
-        src.sendSuccess(() -> Component.literal(value
-                ? "§aWhitelist is now enabled."
-                : "§aWhitelist is now disabled."), false);
+        src.sendSuccess(() -> value
+                ? P2PBanManager.msgFb("cmd.wl_on", "§aWhitelist is now enabled.")
+                : P2PBanManager.msgFb("cmd.wl_off", "§aWhitelist is now disabled."), false);
         return 1;
     }
 
     private static int executeList(CommandSourceStack src) {
         if (whitelist.isEmpty()) {
-            src.sendSuccess(() -> Component.literal("§7There are no whitelisted players."), false);
+            src.sendSuccess(() -> P2PBanManager.msgFb("cmd.wl_none", "§7There are no whitelisted players."), false);
             return 0;
         }
         StringBuilder names = new StringBuilder();
@@ -225,8 +233,7 @@ public class P2PWhitelistManager {
             if (names.length() > 0) names.append(", ");
             names.append(o.get("name").getAsString());
         }
-        src.sendSuccess(() -> Component.literal(
-                "§7There are " + whitelist.size() + " whitelisted player(s): " + names), false);
+        src.sendSuccess(() -> P2PBanManager.msgFb("cmd.wl_list", "§7There are %s whitelisted player(s): %s", String.valueOf(whitelist.size()), names.toString()), false);
         return whitelist.size();
     }
 
@@ -235,37 +242,41 @@ public class P2PWhitelistManager {
         // 접속 중이 아니어도 Mojang API/usercache로 조회 (바닐라 whitelist add와 동일)
         P2PBanManager.ProfileLookup lookup = P2PBanManager.lookupProfile(server, name);
         if (lookup == null) {
-            src.sendSuccess(() -> Component.literal("§cCould not find a player named " + name), false);
+            src.sendSuccess(() -> P2PBanManager.msgFb("cmd.player_not_found", "§cCould not find a player named %s", name), false);
             return 0;
         }
 
+        if (whitelist.containsKey(lookup.id().toString())) {
+            src.sendSuccess(() -> P2PBanManager.msgFb("cmd.wl_already", "§cPlayer is already whitelisted"), false);
+            return 0;
+        }
         addPlayer(lookup.id().toString(), lookup.name());
-        src.sendSuccess(() -> Component.literal("§aAdded " + lookup.name() + " to the whitelist"), false);
+        src.sendSuccess(() -> P2PBanManager.msgFb("cmd.wl_added", "§aAdded %s to the whitelist", lookup.name()), false);
         return 1;
     }
 
     private static int executeRemove(CommandSourceStack src, String name) {
         boolean removed = removePlayer(name);
         if (removed) {
-            src.sendSuccess(() -> Component.literal("§aRemoved " + name + " from the whitelist"), false);
+            src.sendSuccess(() -> P2PBanManager.msgFb("cmd.wl_removed", "§aRemoved %s from the whitelist", name), false);
             return 1;
         } else {
-            src.sendSuccess(() -> Component.literal("§cPlayer is not whitelisted: " + name), false);
+            src.sendSuccess(() -> P2PBanManager.msgFb("cmd.wl_not", "§cPlayer is not whitelisted: %s", name), false);
             return 0;
         }
     }
     *///?} else {
     private static int executeSetEnabled(ServerCommandSource src, boolean value) {
         setEnabled(value);
-        src.sendFeedback(() -> Text.literal(value
-                ? "§aWhitelist is now enabled."
-                : "§aWhitelist is now disabled."), false);
+        src.sendFeedback(() -> value
+                ? P2PBanManager.msgFb("cmd.wl_on", "§aWhitelist is now enabled.")
+                : P2PBanManager.msgFb("cmd.wl_off", "§aWhitelist is now disabled."), false);
         return 1;
     }
 
     private static int executeList(ServerCommandSource src) {
         if (whitelist.isEmpty()) {
-            src.sendFeedback(() -> Text.literal("§7There are no whitelisted players."), false);
+            src.sendFeedback(() -> P2PBanManager.msgFb("cmd.wl_none", "§7There are no whitelisted players."), false);
             return 0;
         }
         StringBuilder names = new StringBuilder();
@@ -273,8 +284,7 @@ public class P2PWhitelistManager {
             if (names.length() > 0) names.append(", ");
             names.append(o.get("name").getAsString());
         }
-        src.sendFeedback(() -> Text.literal(
-                "§7There are " + whitelist.size() + " whitelisted player(s): " + names), false);
+        src.sendFeedback(() -> P2PBanManager.msgFb("cmd.wl_list", "§7There are %s whitelisted player(s): %s", String.valueOf(whitelist.size()), names.toString()), false);
         return whitelist.size();
     }
 
@@ -283,22 +293,26 @@ public class P2PWhitelistManager {
         // 접속 중이 아니어도 Mojang API/usercache로 조회 (바닐라 whitelist add와 동일)
         P2PBanManager.ProfileLookup lookup = P2PBanManager.lookupProfile(server, name);
         if (lookup == null) {
-            src.sendFeedback(() -> Text.literal("§cCould not find a player named " + name), false);
+            src.sendFeedback(() -> P2PBanManager.msgFb("cmd.player_not_found", "§cCould not find a player named %s", name), false);
             return 0;
         }
 
+        if (whitelist.containsKey(lookup.id().toString())) {
+            src.sendFeedback(() -> P2PBanManager.msgFb("cmd.wl_already", "§cPlayer is already whitelisted"), false);
+            return 0;
+        }
         addPlayer(lookup.id().toString(), lookup.name());
-        src.sendFeedback(() -> Text.literal("§aAdded " + lookup.name() + " to the whitelist"), false);
+        src.sendFeedback(() -> P2PBanManager.msgFb("cmd.wl_added", "§aAdded %s to the whitelist", lookup.name()), false);
         return 1;
     }
 
     private static int executeRemove(ServerCommandSource src, String name) {
         boolean removed = removePlayer(name);
         if (removed) {
-            src.sendFeedback(() -> Text.literal("§aRemoved " + name + " from the whitelist"), false);
+            src.sendFeedback(() -> P2PBanManager.msgFb("cmd.wl_removed", "§aRemoved %s from the whitelist", name), false);
             return 1;
         } else {
-            src.sendFeedback(() -> Text.literal("§cPlayer is not whitelisted: " + name), false);
+            src.sendFeedback(() -> P2PBanManager.msgFb("cmd.wl_not", "§cPlayer is not whitelisted: %s", name), false);
             return 0;
         }
     }

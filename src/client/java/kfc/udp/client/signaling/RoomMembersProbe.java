@@ -21,6 +21,8 @@ public final class RoomMembersProbe {
      * 원래의 실패 처리("호스트를 찾을 수 없음" 등)를 탄다). 네트워크를 기다리므로 블로킹. */
     public static List<String> blockedPlayerNames(String roomCode) {
         if (!P2PBanManager.hasBannedPlayers()) return List.of(); // 차단 목록이 비었으면 물어볼 것도 없다
+        if (roomCode == null || !roomCode.matches("[A-Za-z0-9]{4,32}")) return List.of(); // 주소창에 친 값이 그대로 경로에 실리지 않게(/ ? # 등)
+        roomCode = roomCode.toUpperCase(java.util.Locale.ROOT);
         CompletableFuture<String> members = new CompletableFuture<>();
         WebSocketClient probe = new WebSocketClient(P2PConfig.SIGNALING_URL + "/rv/" + roomCode + "/join?probe=1") {
             @Override public void onConnected() {}

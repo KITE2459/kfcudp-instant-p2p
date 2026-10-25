@@ -35,7 +35,8 @@ public final class DevBadge {
 
     /** 이름에 배지가 붙는 대상 전체 — 개발자·서포터·방송인·방장. hasPerk와 달리 방 정원 특혜는 안 준다. */
     public static boolean shouldDecorate(UUID id) {
-        return roleSuffix(id) != null || isHostPlayer(id);
+        // instant-p2p 방에 있을 때만 — 싱글플레이·바닐라 LAN·일반 서버에서는 배지를 아예 만들지 않는다
+        return isP2pSessionActive() && viaTunnelOrHost(id) && (roleSuffix(id) != null || isHostPlayer(id));
     }
 
     /** 지금 이 클라이언트 기준으로 이 UUID가 방장인지 — KfcudpClient.currentHostUuid 클래스 주석 참고. */
@@ -88,6 +89,7 @@ public final class DevBadge {
 
     /** ESC 일시정지 화면의 역할 표기 번역 키 — 해당 없으면 null(=표기 안 함). */
     public static String rolePauseKey(UUID id) {
+        if (!isP2pSessionActive()) return null; // ESC 화면의 역할 표기도 instant-p2p 방에서만
         String suffix = roleSuffix(id);
         return suffix == null ? null : "instant-p2p.pause.role_" + suffix;
     }
@@ -109,6 +111,16 @@ public final class DevBadge {
      * 무관한 일반 서버에서도 UUID만 맞으면 배지가 붙어버린다(이름표·채팅은 클라이언트가 접속한 모든 서버에서,
      * 탭 목록은 호스팅 중인 통합 서버라면 전부 이 검사를 거치기 때문).
      */
+    /**
+     * 이 플레이어가 instant-p2p 터널로 들어온 사람(또는 방장 본인)인지 — <b>방장 쪽에서만</b> 가른다. 방을 열어 둔 PC 에는 같은 월드로 바닐라 LAN 포트를 통해 직접 들어온 사람도 있는데,
+     * 그 사람은 이 모드의 접속이 아니므로 역할 배지(이름표·채팅·탭 목록)도, 방장 쪽 등급 목록에 실리는 것도 없어야 한다. 터널로 온 사람은 로그인 때 터널 포트가 등록돼 있다
+     * (P2PBanManager.connectionTypeOf != null). 접속자 쪽(방장이 아님)은 방장이 보낸 등급 목록이 이미 걸러 놓았으니 그대로 둔다.
+     */
+    public static boolean viaTunnelOrHost(UUID id) {
+        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return true;
+        return isHostPlayer(id) || kfc.udp.client.signaling.P2PBanManager.connectionTypeOf(id) != null;
+    }
+
     public static boolean isP2pSessionActive() {
         return kfc.udp.client.KfcudpClient.isRoomActive()
                 || kfc.udp.client.quic.QuicBridge.getActiveConnectionUsesRelay() != null;
@@ -127,6 +139,7 @@ public final class DevBadge {
     }
 
     public static Component decorate(UUID id, Component name) {
+        if (!isP2pSessionActive() || !viaTunnelOrHost(id)) return name; // 배지를 그리는 모든 곳(이름표·채팅·탭·차단 화면 제목)이 여기를 지난다 — instant-p2p 방이 아니면, 그리고 터널이 아니라 LAN 으로 직접 들어온 사람이면 붙이지 않는다
         // 방장이면 등급 배지 대신 방장 표시 하나만 — 등급자가 자기 방을 열었을 때 둘 다 붙어
         // 지저분해 보이는 걸 막는다(예: 개발자가 방장이면 "🛠 📶"가 아니라 "📶"만).
         if (isHostPlayer(id)) return name.copy().append(Component.literal(" 📶").withStyle(ChatFormatting.GREEN));
@@ -147,6 +160,7 @@ public final class DevBadge {
     }
 
     public static Text decorate(UUID id, Text name) {
+        if (!isP2pSessionActive() || !viaTunnelOrHost(id)) return name; // 배지를 그리는 모든 곳(이름표·채팅·탭·차단 화면 제목)이 여기를 지난다 — instant-p2p 방이 아니면, 그리고 터널이 아니라 LAN 으로 직접 들어온 사람이면 붙이지 않는다
         // 방장이면 등급 배지 대신 방장 표시 하나만 — 등급자가 자기 방을 열었을 때 둘 다 붙어
         // 지저분해 보이는 걸 막는다(예: 개발자가 방장이면 "🛠 📶"가 아니라 "📶"만).
         if (isHostPlayer(id)) return name.copy().append(Text.literal(" 📶").formatted(Formatting.GREEN));

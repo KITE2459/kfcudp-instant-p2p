@@ -1,0 +1,163 @@
+package kfc.udp.client.gui;
+
+import kfc.udp.client.signaling.ReportClient;
+//? if >=26.1 {
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+*///?} else {
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.text.Text;
+//?}
+
+import java.util.Objects;
+
+/**
+ * 플레이어 신고 창 — 분류를 고르고(누르면 돌아간다), 하고 싶은 말을 적는다(선택, 200자).
+ * 신고하면 그 앞 5분·뒤 1분의 채팅이 함께 나간다(ReportClient). 글자는 위젯이 아니라 render 에서 직접 그린다.
+ */
+final class ReportScreen extends Screen {
+
+    /** 서버 report.go 의 분류와 같은 이름 — "title"(방 제목)은 방 목록에서 따로 신고한다. */
+    private static final String[] CATEGORIES = {"harass", "behavior", "illegal", "other"};
+
+    //? if >=26.1 {
+    /*private static final Component TITLE_TEXT = Component.translatable("instant-p2p.report.title");
+    *///?} else {
+    private static final Text TITLE_TEXT = Text.translatable("instant-p2p.report.title");
+    //?}
+
+    private final Screen parent;
+    private final String targetUuid;
+    private final String targetName;
+    /** 방 목록에서 연 방 신고면 방 코드·제목(분류는 title 하나) — 플레이어 신고면 null. */
+    private final String roomCode, roomTitle;
+    private int category = 0;
+    private String text = "";
+
+    /** 열기 — 부르는 화면(차단 목록)이 버전별 setScreen 을 몰라도 되게 여기서 처리한다. */
+    static void open(Screen parent, String uuid, String name) {
+        open(parent, uuid, name, null, null);
+    }
+
+    /** 방 목록에서 방 자체를 신고한다(방장이 대상, 분류 "title"). */
+    static void openRoom(Screen parent, String hostUuid, String hostName, String code, String title) {
+        open(parent, hostUuid, hostName, code, title);
+    }
+
+    private static void open(Screen parent, String uuid, String name, String code, String title) {
+        ReportScreen s = new ReportScreen(parent, uuid, name, code, title);
+        //? if >=26.1 {
+        /*net.minecraft.client.Minecraft.getInstance().setScreenAndShow(s);
+        *///?} else {
+        net.minecraft.client.MinecraftClient.getInstance().setScreen(s);
+        //?}
+    }
+
+    private ReportScreen(Screen parent, String uuid, String name, String code, String title) {
+        super(TITLE_TEXT);
+        this.parent = parent;
+        this.roomCode = code;
+        this.roomTitle = title;
+        this.targetUuid = uuid;
+        this.targetName = name == null || name.isEmpty() ? uuid.substring(0, Math.min(8, uuid.length())) : name;
+    }
+
+    private int baseY() {
+        return this.height / 2 - 40;
+    }
+
+    private void send() {
+        if (this.roomCode != null) ReportClient.submitRoom(this.targetUuid, this.roomCode, this.roomTitle, this.text);
+        else ReportClient.submit(this.targetUuid, CATEGORIES[this.category], this.text);
+        BlockedPlayersScreen.blockNow(this.targetUuid, this.targetName); // 신고하면 그 사람은 자동으로 차단된다
+        //? if >=26.1 {
+        /*this.onClose();
+        *///?} else {
+        this.close();
+        //?}
+    }
+
+    //? if >=26.1 {
+    /*private Component categoryLabel() {
+        return Component.translatable("instant-p2p.report.category", Component.translatable("instant-p2p.report.category." + (this.roomCode != null ? "title" : CATEGORIES[this.category])));
+    }
+
+    @Override
+    protected void init() {
+        int cx = this.width / 2, y = this.baseY();
+        this.addRenderableWidget(Button.builder(this.categoryLabel(), b -> {
+            this.category = (this.category + 1) % CATEGORIES.length;
+            b.setMessage(this.categoryLabel());
+        }).bounds(cx - 100, y, 200, 20).build());
+        EditBox box = new EditBox(this.font, cx - 100, y + 26, 200, 20, Component.translatable("instant-p2p.report.text_hint"));
+        box.setMaxLength(200);
+        box.setHint(Component.translatable("instant-p2p.report.text_hint").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        box.setValue(this.text);
+        box.setResponder(t -> this.text = t);
+        this.addRenderableWidget(box);
+        this.addRenderableWidget(Button.builder(Component.translatable("instant-p2p.report.send"), b -> this.send())
+                .bounds(cx - 100, y + 84, 98, 20).build());
+        this.addRenderableWidget(Button.builder(Component.translatable("instant-p2p.report.cancel"), b -> this.onClose())
+                .bounds(cx + 2, y + 84, 98, 20).build());
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+        super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+        int cx = this.width / 2, y = this.baseY();
+        context.centeredText(this.font, this.title, cx, y - 34, 0xFFFFFFFF);
+        context.centeredText(this.font, Component.translatable("instant-p2p.report.target", this.targetName), cx, y - 20, 0xFFFFFF55);
+        context.centeredText(this.font, Component.translatable(this.roomCode != null ? "instant-p2p.report.room_note" : "instant-p2p.report.context_note"), cx, y + 56, 0xFFA0A0A0);
+        context.centeredText(this.font, Component.translatable("instant-p2p.report.context_note2"), cx, y + 68, 0xFFA0A0A0);
+    }
+
+    @Override
+    public void onClose() {
+        Objects.requireNonNull(this.minecraft).setScreenAndShow(this.parent);
+    }
+    *///?} else {
+    private Text categoryLabel() {
+        return Text.translatable("instant-p2p.report.category", Text.translatable("instant-p2p.report.category." + (this.roomCode != null ? "title" : CATEGORIES[this.category])));
+    }
+
+    @Override
+    protected void init() {
+        int cx = this.width / 2, y = this.baseY();
+        this.addDrawableChild(ButtonWidget.builder(this.categoryLabel(), b -> {
+            this.category = (this.category + 1) % CATEGORIES.length;
+            b.setMessage(this.categoryLabel());
+        }).dimensions(cx - 100, y, 200, 20).build());
+        TextFieldWidget box = new TextFieldWidget(this.textRenderer, cx - 100, y + 26, 200, 20, Text.translatable("instant-p2p.report.text_hint"));
+        box.setMaxLength(200);
+        box.setPlaceholder(Text.translatable("instant-p2p.report.text_hint").formatted(net.minecraft.util.Formatting.DARK_GRAY));
+        box.setText(this.text);
+        box.setChangedListener(t -> this.text = t);
+        this.addDrawableChild(box);
+        this.addDrawableChild(ButtonWidget.builder(Text.translatable("instant-p2p.report.send"), b -> this.send())
+                .dimensions(cx - 100, y + 84, 98, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(Text.translatable("instant-p2p.report.cancel"), b -> this.close())
+                .dimensions(cx + 2, y + 84, 98, 20).build());
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
+        int cx = this.width / 2, y = this.baseY();
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, cx, y - 34, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable("instant-p2p.report.target", this.targetName), cx, y - 20, 0xFFFFFF55);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable(this.roomCode != null ? "instant-p2p.report.room_note" : "instant-p2p.report.context_note"), cx, y + 56, 0xFFA0A0A0);
+        context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable("instant-p2p.report.context_note2"), cx, y + 68, 0xFFA0A0A0);
+    }
+
+    @Override
+    public void close() {
+        Objects.requireNonNull(this.client).setScreen(this.parent);
+    }
+    //?}
+}

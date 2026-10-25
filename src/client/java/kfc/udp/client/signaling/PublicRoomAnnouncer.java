@@ -201,8 +201,9 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
         // 쓰는 상태면 401 로 거절된다(사용자에게는 방을 열 때 이미 안내가 나간다).
         String url = MojangAuth.withToken(P2PConfig.SIGNALING_URL + "/" + lobbyId + "/r" + roomCode);
         return new WebSocketClient(url) {
+            private long upSince;
             @Override public void onConnected() {
-                backoffMs = INITIAL_BACKOFF_MS;
+                upSince = System.currentTimeMillis(); // 백오프는 여기서 되돌리지 않는다 — 서버가 목록에서 내린 방(격리·제목 위반 등)은 붙자마자 끊기는데, 그때마다 2초로 돌아가면 계속 두드리게 된다
                 send(VillasMsg.hello());
             }
             @Override public void onMessage(String type, String json) {
@@ -221,6 +222,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
             }
             @Override public void onDisconnected() {
                 // ws가 이미 다른(더 최신) 묶음으로 넘어갔으면 새 연결이 진행 중이거나 끝났다.
+                if (upSince != 0 && System.currentTimeMillis() - upSince >= 20_000) backoffMs = INITIAL_BACKOFF_MS; // 한참 붙어 있다 끊긴 것만 다시 짧게
                 if (ws.contains(this)) scheduleReconnect(gen);
             }
         };

@@ -29,7 +29,7 @@ import java.net.Socket;
 public final class QuicProbe {
 
     private static final String DEFAULT_SIGNALING =
-            System.getProperty("kfcudp.signaling", "wss://kite-private-cloud.kro.kr");
+            System.getProperty("kfcudp.signaling", "wss://kite-private-cloud.kro.kr"); // 테스트 서버 — P2PConfig.DEFAULT_SIGNALING 과 같게
     private static final String DEFAULT_STUN =
             System.getProperty("kfcudp.stun", "stun:kite-private-cloud.kro.kr:3490");
     private static final String DEFAULT_TURN =

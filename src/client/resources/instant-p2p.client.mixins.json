@@ -17,7 +17,13 @@
     "PlayerManagerMixin",
     "DevBadgeMixin",
     "DevNameMixin",
-    "SocialHideMixin"
+    "SocialHideMixin",
+    "SecureChatMixin",
+    "TransferBlockMixin",
+    "ChatGuardMixin",
+    "ChatGuardCommandMixin",
+    "SignEditLogMixin",
+    "BookEditLogMixin"
   ],
   "injectors": {
     "defaultRequire": 1

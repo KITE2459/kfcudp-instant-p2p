@@ -148,6 +148,8 @@ public class RoomListScreen extends Screen {
     /*private static final Component TITLE_TEXT      = Component.translatable("instant-p2p.room_list.title");
     private static final Component EMPTY_TEXT      = Component.translatable("instant-p2p.room_list.empty");
     private static final Component PUBLIC_OFF_TEXT = Component.translatable("instant-p2p.room_list.public_off");
+    private static final Component USE_PUBLIC_TEXT = Component.translatable("instant-p2p.room_list.use_public");
+    private static final Component CONSENT_NEEDED_TEXT = Component.translatable("instant-p2p.room_list.public_consent_needed");
     private static final Component CODE_LABEL_TEXT = Component.translatable("instant-p2p.join_room.code_label");
     private static final Component JOIN_TEXT       = Component.translatable("instant-p2p.join_room.join");
     private static final Component FORCE_RELAY_TEXT = Component.translatable("instant-p2p.force_relay");
@@ -168,6 +170,8 @@ public class RoomListScreen extends Screen {
     private static final Text TITLE_TEXT      = Text.translatable("instant-p2p.room_list.title");
     private static final Text EMPTY_TEXT      = Text.translatable("instant-p2p.room_list.empty");
     private static final Text PUBLIC_OFF_TEXT = Text.translatable("instant-p2p.room_list.public_off");
+    private static final Text USE_PUBLIC_TEXT = Text.translatable("instant-p2p.room_list.use_public");
+    private static final Text CONSENT_NEEDED_TEXT = Text.translatable("instant-p2p.room_list.public_consent_needed");
     private static final Text CODE_LABEL_TEXT = Text.translatable("instant-p2p.join_room.code_label");
     private static final Text JOIN_TEXT       = Text.translatable("instant-p2p.join_room.join");
     private static final Text FORCE_RELAY_TEXT = Text.translatable("instant-p2p.force_relay");
@@ -229,6 +233,29 @@ public class RoomListScreen extends Screen {
     public RoomListScreen(Screen parent) {
         super(TITLE_TEXT);
         this.parent = parent;
+    }
+
+    // 칸 줄 간격 — 고정(ROW_H)이면 GUI 배율·해상도에 따라 목록 아래에 줄 하나 미만의 빈 공간이 버려진다. 줄 간격을 살짝 좁혀(최소 ROW_MIN) 줄을 하나 더 넣거나 늘려서(최대 ROW_MAX)
+    // 남은 높이를 균등하게 채우고, 그래도 남으면 위아래로 나눠 목록을 가운데에 둔다.
+    private static final int ROW_MIN = CELL_H + 1, ROW_MAX = ROW_H + 6;
+    private int rowStep = ROW_H, listTop = LIST_Y;
+
+    private void layoutRows() {
+        int avail = this.divider2Y - 2 - LIST_Y;
+        this.rows = Math.max(1, avail / ROW_MIN);
+        this.rowStep = Math.max(ROW_MIN, Math.min(ROW_MAX, avail / this.rows));
+        this.listTop = LIST_Y + Math.max(0, (avail - this.rows * this.rowStep) / 2);
+    }
+
+    /** 공개 방 목록 이용 동의 여부 — 기본은 꺼져 있고(목록을 받아 오지 않는다) 가운데 [공개 방 사용하기]로 동의서를 본 뒤에만 켜진다. 화면을 열 때 한 번 읽는다. */
+    private boolean consented;
+
+    private void publicConsented() {
+        //? if >=26.1 {
+        /*this.rebuildWidgets();
+        *///?} else {
+        this.clearAndInit();
+        //?}
     }
 
     //? if >=26.1 {
@@ -331,7 +358,7 @@ public class RoomListScreen extends Screen {
         // 열 수 = 좌우 여백 안에 칸이 들어가는 만큼. 행 수 = 위 구분선(LIST_Y는 그 6px 아래)부터 아래
         // 구분선 2px 위까지 칸이 겹치지 않고 들어가는 만큼 — 스크롤바는 아래 섹션에 있어 자리를 안 먹는다.
         this.cols = Math.max(1, (this.width - 2 * LIST_MARGIN + CELL_GAP) / (CELL_W + CELL_GAP));
-        this.rows = Math.max(1, (this.divider2Y - 2 - LIST_Y) / ROW_H);
+        this.layoutRows();
         int slots = this.cols * this.rows;
         this.rowRoom = new PublicRoomBrowser.RoomEntry[slots];
         this.rowRemoved = new boolean[slots];
@@ -381,7 +408,15 @@ public class RoomListScreen extends Screen {
         );
 
         this.setInitialFocus(this.codeField);
-        this.browser.start();
+        this.consented = PublicConsent.has("join");
+        if (this.consented) {
+            this.browser.start();
+        } else {
+            int by = (LIST_Y + this.divider2Y) / 2 - 10;
+            this.emptyLabel.setY(by - 16);
+            this.addRenderableWidget(Button.builder(USE_PUBLIC_TEXT, b -> PublicConsent.ask(this, "join", this::publicConsented))
+                    .bounds(cx - 70, by, 140, 20).build());
+        }
         this.refreshRooms();
         this.updateCleanupButton();
     }
@@ -497,7 +532,7 @@ public class RoomListScreen extends Screen {
         // 열 수 = 좌우 여백 안에 칸이 들어가는 만큼. 행 수 = 위 구분선(LIST_Y는 그 6px 아래)부터 아래
         // 구분선 2px 위까지 칸이 겹치지 않고 들어가는 만큼 — 스크롤바는 아래 섹션에 있어 자리를 안 먹는다.
         this.cols = Math.max(1, (this.width - 2 * LIST_MARGIN + CELL_GAP) / (CELL_W + CELL_GAP));
-        this.rows = Math.max(1, (this.divider2Y - 2 - LIST_Y) / ROW_H);
+        this.layoutRows();
         int slots = this.cols * this.rows;
         this.rowRoom = new PublicRoomBrowser.RoomEntry[slots];
         this.rowRemoved = new boolean[slots];
@@ -547,7 +582,15 @@ public class RoomListScreen extends Screen {
         );
 
         this.setInitialFocus(this.codeField);
-        this.browser.start();
+        this.consented = PublicConsent.has("join");
+        if (this.consented) {
+            this.browser.start();
+        } else {
+            int by = (LIST_Y + this.divider2Y) / 2 - 10;
+            this.emptyLabel.setY(by - 16);
+            this.addDrawableChild(ButtonWidget.builder(USE_PUBLIC_TEXT, b -> PublicConsent.ask(this, "join", this::publicConsented))
+                    .dimensions(cx - 70, by, 140, 20).build());
+        }
         this.refreshRooms();
         this.updateCleanupButton();
     }
@@ -678,7 +721,7 @@ public class RoomListScreen extends Screen {
 
     /** 채널 설정 화면에서 적용을 눌렀을 때 — 새 채널들의 lobby로 다시 구독하고 보이던 목록은 비운다. */
     void onChannelsChanged() {
-        this.browser.restart();
+        if (this.consented) this.browser.restart();
         this.shown.clear();
         this.missingSince.clear();
         this.firstSeen.clear();
@@ -763,7 +806,7 @@ public class RoomListScreen extends Screen {
             int idx = (this.scrollCol + col) * this.rows + row;
             var btn = this.rowButtons.get(i);
             this.rowX[i] = listX + col * (CELL_W + CELL_GAP);
-            this.rowY[i] = LIST_Y + row * ROW_H;
+            this.rowY[i] = this.listTop + row * this.rowStep;
             btn.setX(this.rowX[i]);
             btn.setY(this.rowY[i]);
             if (idx < rooms.size()) {
@@ -782,7 +825,7 @@ public class RoomListScreen extends Screen {
             this.emptyLabel.visible = rooms.isEmpty();
             // 서버가 공방을 닫아 뒀으면 목록이 비는 게 정상이다 — "방이 없다"로 두면 고장으로
             // 읽힌다(PublicRoomBrowser.publicRoomsEnabled 주석). 초대코드는 그대로 된다.
-            this.emptyLabel.setMessage(PublicRoomBrowser.publicRoomsEnabled() ? EMPTY_TEXT : PUBLIC_OFF_TEXT);
+            this.emptyLabel.setMessage(!this.consented ? CONSENT_NEEDED_TEXT : PublicRoomBrowser.publicRoomsEnabled() ? EMPTY_TEXT : PUBLIC_OFF_TEXT);
             this.emptyLabel.setX(this.width / 2 - this.emptyLabel.getWidth() / 2);
         }
         if (this.quickStartButton != null) this.quickStartButton.active = !this.joinableRooms().isEmpty();
@@ -1064,14 +1107,9 @@ public class RoomListScreen extends Screen {
     private void toggleBlockAt(int row) {
         PublicRoomBrowser.RoomEntry r = this.rowRoom[row];
         if (r == null) return;
-        String uuid = r.hostUuid(), name = r.hostNickname();
-        boolean blocked = kfc.udp.client.signaling.P2PBanManager.isPlayerBanned(uuid);
-        // 바로 바꾸지 않고 확인 팝업부터 — 확인하면 그때 반영된다.
-        this.setFocused(null); // 뒤의 입력란에 포커스가 남아 있으면 팝업 중 타이핑이 들어간다
-        this.popup.open(blocked ? "instant-p2p.confirm.unblock" : "instant-p2p.confirm.block", name, () -> {
-            if (blocked) kfc.udp.client.signaling.P2PBanManager.pardonPlayerByUuid(uuid);
-            else kfc.udp.client.signaling.P2PBanManager.banPlayer(uuid, name, "Blocked from room list.");
-        });
+        // ❌ → 선택 창: 이 방장을 차단(해제)하거나 이 방을 신고한다(RoomActionScreen)
+        this.setFocused(null); // 뒤의 입력란에 포커스가 남아 있으면 타이핑이 들어간다
+        RoomActionScreen.open(this, r.hostUuid(), r.hostNickname(), r.code(), r.title());
     }
 
     /** 들어가려는 방에 내가 차단한 유저가 있을 때(KfcudpClient.joinRoomByCode) — 화면을 바꾸지 않고 이 화면 위에
@@ -1468,14 +1506,14 @@ public class RoomListScreen extends Screen {
 
     // ❌·⚡·♻ 아이콘만 실측 중앙 위치에서 살짝 처져 보여서 미세 조정한다.
     // ❌·♻는 아래로 1px(가로는 우측 보정 뒤 다시 왼쪽으로 1px 요청받아 결과적으로 0),
-    // ⚡는 아래로 1px + 오른쪽으로 1px.
+    // ⚡는 아래로 1px + 오른쪽으로 1px, 신고 버튼 ⚠도 우측 하단으로 1px씩.
     static int glyphNudgeX(String glyph) {
-        if (glyph.equals("⚡")) return 1;
+        if (glyph.equals("⚡") || glyph.equals("⚠")) return 1;
         return 0;
     }
 
     static int glyphNudgeY(String glyph) {
-        return glyph.equals("❌") || glyph.equals("⚡") || glyph.equals("♻") ? 1 : 0;
+        return glyph.equals("❌") || glyph.equals("⚡") || glyph.equals("♻") || glyph.equals("⚠") ? 1 : 0;
     }
 
     // 아이콘 버튼 한 칸(회색 바탕 + 테두리 + 가운데 정렬 아이콘) — 방 목록의 ❌와 차단 목록의

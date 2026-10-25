@@ -116,10 +116,109 @@ public class KfcudpClient implements ClientModInitializer {
     public static boolean isActiveAllowCheats() { return activeAllowCheats; }
     public static boolean isActivePublicRoom() { return activePublicRoom; }
     public static String getActiveTitle() { return activeTitle; }
+
+    /** 서버의 호스트 로그에 보낼 방 설정(JSON). 방이 안 열려 있으면 "". 제목은 공개 방일 때만 싣는다. */
+    public static String roomInfoJson() {
+        if (activeInviteCode == null) return "";
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty("public", activePublicRoom);
+        o.addProperty("title", activePublicRoom && activeTitle != null ? activeTitle : "");
+        o.addProperty("max", activeMaxPlayers);
+        com.google.gson.JsonObject opts = new com.google.gson.JsonObject();
+        if (activeGameMode != null) opts.addProperty("mode", activeGameMode.name().toLowerCase(java.util.Locale.ROOT));
+        opts.addProperty("cheats", activeAllowCheats);
+        opts.addProperty("broadcast", kfc.udp.client.signaling.P2PConfig.isAllowBroadcast());
+        opts.addProperty("relay_forced", kfc.udp.client.signaling.P2PConfig.isRelayOnly());
+        opts.addProperty("signed", isSignedChatEnforced()); // 서버가 이 값이 거짓인 방을 공개 목록에서 뺀다
+        o.add("opts", opts);
+        return o.toString();
+    }
     //? if >=26.1 {
     /*public static GameType getActiveGameMode() { return activeGameMode; }
+    public static boolean isSignedChatEnforced() {
+        net.minecraft.server.MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+        return srv != null && srv.enforceSecureProfile();
+    }
+    public static void onSignalingState(boolean up, String reason) {
+        Minecraft c = Minecraft.getInstance();
+        if (!up && reason != null && reason.startsWith("reject:")) { // 서버가 알려 준 사유(제재 등)를 이유와 함께 보여 준다
+            String[] p = reason.split(":");
+            String text = kfc.udp.client.signaling.Reject.message("reject=" + p[1] + (p.length > 2 ? " until=" + p[2] : ""));
+            if (text != null) { c.execute(() -> kfcudp$tell(c, Component.literal(text))); return; }
+        }
+        String key = up ? "instant-p2p.msg.signaling_recovered"
+                : "426".equals(reason) ? "instant-p2p.msg.host_outdated"
+                : "403".equals(reason) ? "instant-p2p.msg.host_restricted"
+                : "401".equals(reason) ? "instant-p2p.msg.host_need_premium"
+                : "instant-p2p.msg.signaling_unreachable";
+        c.execute(() -> kfcudp$tell(c, Component.translatable(key)));
+    }
+    // 서버가 방 제목을 걸러냈다 — 목록에 옛 제목이 남아 보이지 않게 공개를 끈다(제목을 고쳐 다시 켜면 된다).
+    private static void forcePublicOff() {
+        if (!activePublicRoom) return;
+        QuicBridge.unpublishPublicRoom();
+        activePublicRoom = false;
+        QuicBridge.roomInfoChanged();
+    }
+    public static void onFloodDefense(boolean on) {
+        Minecraft c = Minecraft.getInstance();
+        c.execute(() -> kfcudp$tell(c, Component.translatable(on ? "instant-p2p.msg.flood_on" : "instant-p2p.msg.flood_off")));
+    }
+    public static void onServerNotice(String notice) {
+        Minecraft c = Minecraft.getInstance();
+        if ("unsigned".equals(notice)) c.execute(() -> kfcudp$tell(c, Component.translatable("instant-p2p.msg.unsigned_unlisted")));
+        if ("title".equals(notice)) c.execute(() -> { forcePublicOff(); kfcudp$tell(c, Component.translatable("instant-p2p.msg.title_blocked")); });
+        if ("quarantine".equals(notice)) c.execute(() -> kfcudp$tell(c, Component.translatable("instant-p2p.msg.room_quarantined")));
+        if ("nolog".equals(notice)) c.execute(() -> kfcudp$tell(c, Component.translatable("instant-p2p.msg.room_nolog")));
+    }
+    // 방장이 접속자를 다른 서버로 보내려 했다 — TransferBlockMixin 이 막았다.
+    public static void onTransferBlocked() {
+        Minecraft c = Minecraft.getInstance();
+        c.execute(() -> kfcudp$tell(c, Component.translatable("instant-p2p.msg.transfer_blocked")));
+    }
     *///?} else {
     public static GameMode getActiveGameMode() { return activeGameMode; }
+    public static boolean isSignedChatEnforced() {
+        net.minecraft.server.MinecraftServer srv = MinecraftClient.getInstance().getServer();
+        return srv != null && srv.shouldEnforceSecureProfile();
+    }
+    public static void onSignalingState(boolean up, String reason) {
+        MinecraftClient c = MinecraftClient.getInstance();
+        if (!up && reason != null && reason.startsWith("reject:")) { // 서버가 알려 준 사유(제재 등)를 이유와 함께 보여 준다
+            String[] p = reason.split(":");
+            String text = kfc.udp.client.signaling.Reject.message("reject=" + p[1] + (p.length > 2 ? " until=" + p[2] : ""));
+            if (text != null) { c.execute(() -> kfcudp$tell(c, Text.literal(text))); return; }
+        }
+        String key = up ? "instant-p2p.msg.signaling_recovered"
+                : "426".equals(reason) ? "instant-p2p.msg.host_outdated"
+                : "403".equals(reason) ? "instant-p2p.msg.host_restricted"
+                : "401".equals(reason) ? "instant-p2p.msg.host_need_premium"
+                : "instant-p2p.msg.signaling_unreachable";
+        c.execute(() -> kfcudp$tell(c, Text.translatable(key)));
+    }
+    // 서버가 방 제목을 걸러냈다 — 목록에 옛 제목이 남아 보이지 않게 공개를 끈다(제목을 고쳐 다시 켜면 된다).
+    private static void forcePublicOff() {
+        if (!activePublicRoom) return;
+        QuicBridge.unpublishPublicRoom();
+        activePublicRoom = false;
+        QuicBridge.roomInfoChanged();
+    }
+    public static void onFloodDefense(boolean on) {
+        MinecraftClient c = MinecraftClient.getInstance();
+        c.execute(() -> kfcudp$tell(c, Text.translatable(on ? "instant-p2p.msg.flood_on" : "instant-p2p.msg.flood_off")));
+    }
+    public static void onServerNotice(String notice) {
+        MinecraftClient c = MinecraftClient.getInstance();
+        if ("unsigned".equals(notice)) c.execute(() -> kfcudp$tell(c, Text.translatable("instant-p2p.msg.unsigned_unlisted")));
+        if ("title".equals(notice)) c.execute(() -> { forcePublicOff(); kfcudp$tell(c, Text.translatable("instant-p2p.msg.title_blocked")); });
+        if ("quarantine".equals(notice)) c.execute(() -> kfcudp$tell(c, Text.translatable("instant-p2p.msg.room_quarantined")));
+        if ("nolog".equals(notice)) c.execute(() -> kfcudp$tell(c, Text.translatable("instant-p2p.msg.room_nolog")));
+    }
+    // 방장이 접속자를 다른 서버로 보내려 했다 — TransferBlockMixin 이 막았다.
+    public static void onTransferBlocked() {
+        MinecraftClient c = MinecraftClient.getInstance();
+        c.execute(() -> kfcudp$tell(c, Text.translatable("instant-p2p.msg.transfer_blocked")));
+    }
     //?}
 
     // 바닐라 LAN 설정 화면(26.2 MultiplayerOptionsScreen / 26.3 WorldOptionsScreen)에서 접속자 관련 값을
@@ -127,11 +226,11 @@ public class KfcudpClient implements ClientModInitializer {
     // 같은 값으로 맞춘다. 방이 안 열려 있으면 그냥 바닐라 동작이라 건드리지 않는다.
     //? if >=26.2 {
     /*public static void syncGuestCheatsFromVanilla(boolean allowCheats) {
-        if (activeInviteCode != null) activeAllowCheats = allowCheats;
+        if (activeInviteCode != null) { activeAllowCheats = allowCheats; QuicBridge.roomInfoChanged(); }
     }
 
     public static void syncGuestGameModeFromVanilla(GameType gameMode) {
-        if (activeInviteCode != null && gameMode != null) activeGameMode = gameMode;
+        if (activeInviteCode != null && gameMode != null) { activeGameMode = gameMode; QuicBridge.roomInfoChanged(); }
     }
     *///?}
 
@@ -603,10 +702,19 @@ public class KfcudpClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        JreGuard.check(); // 취약한 Java 에서는 여기서 멈춘다
+        kfc.udp.client.signaling.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
         LOG.debug("[instant-p2p] QUIC transport initialized");
+        LOG.info("[instant-p2p] signaling={}", kfc.udp.client.signaling.P2PConfig.SIGNALING_URL);
         kfc.udp.client.signaling.P2PNet.registerTypes();
         kfc.udp.client.signaling.ExpelManager.register();
+        kfc.udp.client.signaling.SignSnapshot.register(); // 로드된 간판의 변화를 메모리에 기록(신고할 때만 나간다)
+        kfc.udp.client.signaling.BookSnapshot.register(); // 보이는 책의 변화도 같다
+        kfc.udp.client.signaling.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
+        kfc.udp.client.signaling.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.signaling.RoomRoles.register();
+        kfc.udp.client.signaling.SessionRoster.register();
+        kfc.udp.client.signaling.ChatContext.register();
 
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             // 창 크기 변경 등으로 같은 화면에 AFTER_INIT이 다시 불릴 수 있다 —
@@ -695,15 +803,21 @@ public class KfcudpClient implements ClientModInitializer {
         // 직접 증감시키는 이유는 그 필드 선언부 주석 참고 — 인원 변경 시 목록이 간헐적으로
         // 잘못 갱신되던 문제의 원인이었다.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            kfc.udp.client.signaling.ChatGuard.noteServer(server);
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
+            kfc.udp.client.signaling.AdmitGate.onJoin(server, handler.player); // 켜 둔 방이면 새 접속자는 관전으로 시작한다
+            kfc.udp.client.signaling.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
             activeGuestCount++;
             if (activePublicRoom) {
                 QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
             }
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            kfc.udp.client.signaling.ChatGuard.forget(P2PBanManager.profileId(handler.player.getGameProfile())); // 채팅 도배 기록은 나가면 지운다
+            kfc.udp.client.signaling.AdmitGate.onLeave(server, P2PBanManager.profileId(handler.player.getGameProfile()));
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             activeGuestCount = Math.max(0, activeGuestCount - 1);
+            kfc.udp.client.signaling.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
             if (activePublicRoom) {
                 QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
             }
@@ -713,6 +827,10 @@ public class KfcudpClient implements ClientModInitializer {
         // kcp./일반 서버 접속이면 활성 세션이 없으니 null → 아무 것도 안 뜸.
         // 동시에 이 세션이 커스텀 방 접속자 세션이었다는 걸 기억해 둔다
         // (DISCONNECT 시점에 읽어서 pendingRoomListRedirect 세팅용).
+        // 내가 낸 신고의 결과 알림 — 게임을 켠 뒤 처음 월드에 들어갔을 때 한 번(ReportClient.checkResultsOnce).
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+                kfc.udp.client.signaling.ReportClient.checkResultsOnce((acted, dismissed) ->
+                        client.execute(() -> kfcudp$tell(client, Component.translatable("instant-p2p.msg.report_results", acted, dismissed)))));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             Boolean relay = QuicBridge.getActiveConnectionUsesRelay();
             if (relay == null || client.player == null) return;
@@ -810,10 +928,19 @@ public class KfcudpClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        JreGuard.check(); // 취약한 Java 에서는 여기서 멈춘다
+        kfc.udp.client.signaling.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
         LOG.debug("[instant-p2p] QUIC transport initialized");
+        LOG.info("[instant-p2p] signaling={}", kfc.udp.client.signaling.P2PConfig.SIGNALING_URL);
         kfc.udp.client.signaling.P2PNet.registerTypes();
         kfc.udp.client.signaling.ExpelManager.register();
+        kfc.udp.client.signaling.SignSnapshot.register(); // 로드된 간판의 변화를 메모리에 기록(신고할 때만 나간다)
+        kfc.udp.client.signaling.BookSnapshot.register(); // 보이는 책의 변화도 같다
+        kfc.udp.client.signaling.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
+        kfc.udp.client.signaling.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.signaling.RoomRoles.register();
+        kfc.udp.client.signaling.SessionRoster.register();
+        kfc.udp.client.signaling.ChatContext.register();
 
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             // 창 크기 변경 등으로 같은 화면에 AFTER_INIT이 다시 불릴 수 있다 —
@@ -901,15 +1028,21 @@ public class KfcudpClient implements ClientModInitializer {
         // 않고 activeGuestCount를 직접 증감시키는 이유는 그 필드 선언부 주석 참고 —
         // 인원 변경 시 목록이 간헐적으로 잘못 갱신되던 문제의 원인이었다.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            kfc.udp.client.signaling.ChatGuard.noteServer(server);
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
+            kfc.udp.client.signaling.AdmitGate.onJoin(server, handler.player); // 켜 둔 방이면 새 접속자는 관전으로 시작한다
+            kfc.udp.client.signaling.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
             activeGuestCount++;
             if (activePublicRoom) {
                 QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
             }
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            kfc.udp.client.signaling.ChatGuard.forget(P2PBanManager.profileId(handler.player.getGameProfile())); // 채팅 도배 기록은 나가면 지운다
+            kfc.udp.client.signaling.AdmitGate.onLeave(server, P2PBanManager.profileId(handler.player.getGameProfile()));
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             activeGuestCount = Math.max(0, activeGuestCount - 1);
+            kfc.udp.client.signaling.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
             if (activePublicRoom) {
                 QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
             }
@@ -919,6 +1052,10 @@ public class KfcudpClient implements ClientModInitializer {
         // kcp./일반 서버 접속이면 활성 세션이 없으니 null → 아무 것도 안 뜸.
         // 동시에 이 세션이 커스텀 방 접속자 세션이었다는 걸 기억해 둔다
         // (DISCONNECT 시점에 읽어서 pendingRoomListRedirect 세팅용).
+        // 내가 낸 신고의 결과 알림 — 게임을 켠 뒤 처음 월드에 들어갔을 때 한 번(ReportClient.checkResultsOnce).
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+                kfc.udp.client.signaling.ReportClient.checkResultsOnce((acted, dismissed) ->
+                        client.execute(() -> kfcudp$tell(client, Text.translatable("instant-p2p.msg.report_results", acted, dismissed)))));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             Boolean relay = QuicBridge.getActiveConnectionUsesRelay();
             if (relay == null || client.player == null) return;
@@ -1055,6 +1192,7 @@ public class KfcudpClient implements ClientModInitializer {
                                        boolean publicRoom, String title) {
     //?}
         if (client.player == null) return;
+        publicRoom = publicRoom && kfc.udp.client.gui.PublicConsent.has("host"); // 동의서에 동의한 계정만 공개 방을 연다(화면 밖 경로로 켜지는 것까지 막는다)
 
         IntegratedServer server = kfcudp$hostServer(client);
         if (server == null) {
@@ -1092,6 +1230,7 @@ public class KfcudpClient implements ClientModInitializer {
                                      boolean publicRoom, String title) {
     //?}
         if (client.player == null) return;
+        publicRoom = publicRoom && kfc.udp.client.gui.PublicConsent.has("host"); // 동의서에 동의한 계정만 공개 방을 연다(화면 밖 경로로 켜지는 것까지 막는다)
         IntegratedServer server = kfcudp$hostServer(client);
         if (server == null) return;
 
@@ -1125,6 +1264,7 @@ public class KfcudpClient implements ClientModInitializer {
         server.execute(() -> server.execute(() -> {
             P2PBanManager.reregisterToDispatcher(server);
             P2PWhitelistManager.reregisterToDispatcher(server);
+            kfc.udp.client.signaling.P2POpManager.applyToServer(server); // config/instant-p2p/ops.json 의 사람들이 이 방에서 OP 가 된다
             kfcudp$sendCommandTrees(server);
         }));
 
@@ -1138,7 +1278,8 @@ public class KfcudpClient implements ClientModInitializer {
             // 랑데부 서버가 방장 연결을 거절한 경우 — 401 정품 인증 안 됨, 403 차단된 계정.
             String m = String.valueOf(e.getMessage());
             kfcudp$tell(client, P2PBanManager.msgKey(m.contains(" 401") ? "instant-p2p.msg.host_need_premium"
-                    : m.contains(" 403") ? "instant-p2p.msg.host_banned" : "instant-p2p.msg.host_failed"));
+                    : m.contains(" 426") ? "instant-p2p.msg.host_outdated"
+                    : m.contains(" 403") ? "instant-p2p.msg.host_restricted" : "instant-p2p.msg.host_failed"));
             return;
         }
         // 방 제목을 비워뒀으면 "Room - 방장 닉네임" — 초대 코드는 목록·채팅에 드러나지 않게 쓰지 않는다.
@@ -1179,6 +1320,7 @@ public class KfcudpClient implements ClientModInitializer {
         activePublicRoom = publicRoom;
         activeTitle = title;
         activeChannel = kfc.udp.client.signaling.P2PConfig.getChannelKey();
+        QuicBridge.roomInfoChanged();
         kfcudp$refreshTabList(server);
 
         // 초대 코드 자체는 채팅에 안 띄운다(화면 공유·방송으로 새지 않게) — 누르면 클립보드로만 복사된다.
@@ -1209,6 +1351,7 @@ public class KfcudpClient implements ClientModInitializer {
         if (activeInviteCode == null || client.player == null) return false;
         IntegratedServer server = client.getSingleplayerServer();
         if (server == null) return false;
+        publicRoom = publicRoom && kfc.udp.client.gui.PublicConsent.has("host"); // 동의서에 동의한 계정만 공개 방을 연다(화면 밖 경로로 켜지는 것까지 막는다)
 
         int oldMaxPlayers = activeMaxPlayers;
         activeMaxPlayers = maxPlayers;
@@ -1235,7 +1378,8 @@ public class KfcudpClient implements ClientModInitializer {
                 // forcedGameMode는 새로 들어오는 접속자에게만 적용되므로, 이미 접속
                 // 중인 게스트는 따로 즉시 바꿔줘야 한다. 방장 본인은 건드리지 않는다
                 // (호스트는 자기 세이브의 원래 게임모드를 그대로 유지).
-                if (!P2PBanManager.isHost(server, sp)) {
+                // 관전 대기 중인 사람은 건드리지 않는다(허용할 때 방 모드가 된다) — 안 그러면 설정을 적용하는 순간 대기자가 관전에서 풀린다
+                if (!P2PBanManager.isHost(server, sp) && !kfc.udp.client.signaling.AdmitGate.isPending(P2PBanManager.profileId(sp.getGameProfile()))) {
                     sp.setGameMode(gameMode);
                 }
             }
@@ -1326,6 +1470,7 @@ public class KfcudpClient implements ClientModInitializer {
         activePublicRoom = publicRoom;
         activeTitle = title;
         activeChannel = channel;
+        QuicBridge.roomInfoChanged();
         return settingsMsg != null || titleMsg != null;
     }
 
@@ -1336,6 +1481,7 @@ public class KfcudpClient implements ClientModInitializer {
         if (activeInviteCode == null || client.player == null) return false;
         IntegratedServer server = client.getServer();
         if (server == null) return false;
+        publicRoom = publicRoom && kfc.udp.client.gui.PublicConsent.has("host"); // 동의서에 동의한 계정만 공개 방을 연다(화면 밖 경로로 켜지는 것까지 막는다)
 
         int oldMaxPlayers = activeMaxPlayers;
         activeMaxPlayers = maxPlayers;
@@ -1362,7 +1508,8 @@ public class KfcudpClient implements ClientModInitializer {
                 // forcedGameMode는 새로 들어오는 접속자에게만 적용되므로, 이미 접속
                 // 중인 게스트는 따로 즉시 바꿔줘야 한다. 방장 본인은 건드리지 않는다
                 // (호스트는 자기 세이브의 원래 게임모드를 그대로 유지).
-                if (!P2PBanManager.isHost(server, sp)) {
+                // 관전 대기 중인 사람은 건드리지 않는다(허용할 때 방 모드가 된다) — 안 그러면 설정을 적용하는 순간 대기자가 관전에서 풀린다
+                if (!P2PBanManager.isHost(server, sp) && !kfc.udp.client.signaling.AdmitGate.isPending(P2PBanManager.profileId(sp.getGameProfile()))) {
                     sp.changeGameMode(gameMode);
                 }
             }
@@ -1453,6 +1600,7 @@ public class KfcudpClient implements ClientModInitializer {
         activePublicRoom = publicRoom;
         activeTitle = title;
         activeChannel = channel;
+        QuicBridge.roomInfoChanged();
         return settingsMsg != null || titleMsg != null;
     }
 
@@ -1875,7 +2023,9 @@ public class KfcudpClient implements ClientModInitializer {
                 // 그냥 execute()의 별칭이라 안 기다린다(바이트코드 확인) — submitAndJoin이어야 한다.
                 kfcudp$submitAndJoin(finalServer, () -> {
                     try {
+                        kfc.udp.client.signaling.AdmitGate.reset(finalServer); // 관전 대기자의 게임 모드를 되돌린다 — 연결을 끊기 전에(끊기면 관전 모드가 저장된다)
                         kfcudp$disconnectGuests(finalServer, "instant-p2p.msg.room_closed");
+                        kfc.udp.client.signaling.P2POpManager.revokeFromServer(finalServer); // 이번 방에서 올린 OP 만 월드 OP 목록에서 내린다
                     } catch (Exception e) {
                         LOG.warn("[instant-p2p] Failed to kick guests before closing room: {}", e.getMessage());
                     }

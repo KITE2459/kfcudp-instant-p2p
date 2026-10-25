@@ -94,6 +94,14 @@ public final class Roles {
         EXECUTOR.execute(Roles::refreshNow);
     }
 
+    /** 새로고침이 끝난 뒤(실패해도) after 를 이 백그라운드 스레드에서 실행한다 — 받아 온 목록을 보고 뭔가 해야 할 때. */
+    public static void refreshThen(Runnable after) {
+        EXECUTOR.execute(() -> {
+            refreshNow();
+            after.run();
+        });
+    }
+
     /**
      * 지금 새로고침하고 <b>최대 timeoutMs까지만</b> 기다린다 — 방장이 접속 요청(LOGIN)을 처리하기
      * 직전에 부른다. 그 순간의 목록으로 정원 무시 입장 허용이 결정되고 탭 목록 배지가 계산돼

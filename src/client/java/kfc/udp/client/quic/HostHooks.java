@@ -21,6 +21,9 @@ public interface HostHooks {
     /** 스트림이 닫히면 해제한다 — OS가 로컬 포트를 재사용하므로 남겨두면 엉뚱한 IP를 가리킨다. */
     void unregisterTunnelPort(int localPort);
 
+    /** 터널 포트의 직결/중계 상태를 읽는 함수를 단다 — 중계 출처는 IP 매핑을 안 하므로 참여 메시지의 (중계 통신)은 이 포트로 찾는다. */
+    default void registerTunnelType(int localPort, java.util.function.Supplier<Boolean> relayed) {}
+
     /**
      * 「중계 통신 강제」가 <b>지금</b> 켜져 있는지. 값이 아니라 함수인 이유는, 방장이 방을 연 뒤에
      * 체크박스를 켰을 때도 <b>다음 접속자부터</b> 적용돼야 하기 때문이다 — 예전 WebRTC 호스트는
@@ -39,6 +42,45 @@ public interface HostHooks {
      * 자기 차단 목록과 대조만 할 수 있다.
      */
     String onlinePlayerHashes(String roomId);
+
+    /**
+     * 서버의 접속 기록에 같이 보낼 버전 정보(예: {@code v=1.4.3&mc=1.21.5}) — 관리 화면(p2p-lookup)에서 어떤 버전이
+     * 쓰이는지 본다. 이미 URL 인코딩된 상태여야 하고, 보낼 게 없으면 빈 문자열.
+     */
+    default String clientInfo() { return ""; }
+
+    /**
+     * 서버의 호스트 로그에 보낼 방 설정(JSON 객체 문자열: 공개 여부·제목·최대 인원·옵션). 방 정보가 아직 없으면 빈 문자열.
+     * 방장이 방을 열거나 설정을 바꿀 때 {@link QuicHost#pushRoomInfo()} 가 이걸 읽어 보낸다.
+     */
+    default String roomInfo() { return ""; }
+
+    /** 방장의 밴·허용 목록(JSON) — 서버가 접속 협상 전에 적용한다. 보낼 게 없으면 빈 문자열. */
+    default String roomAcl() { return ""; }
+
+    /** 랑데부(방 유지) 연결 상태 — false 면 reason("401"/"403"/"426"/"net")과 함께, 복구되면 true. 방장에게 알리는 용도(예전엔 끊겨도 아무 말이 없었다). */
+    default void onSignaling(boolean up, String reason) {}
+
+    /** 모르는 주소가 UDP 로 퍼붓는 홍수를 걸러내는 방어가 켜졌다(true)/꺼졌다(false) — 방장에게 알리는 용도. */
+    default void onFloodDefense(boolean on) {}
+
+    /** 랑데부 서버가 방장에게 보낸 안내(예: {@code "unsigned"} — 채팅 서명을 강제하지 않아 공개 목록에서 빠졌다). */
+    default void onServerNotice(String notice) {}
+
+    /**
+     * 서버가 신고 교차 확인으로 물은 시간대(epoch ms)의 채팅을 JSON 배열 문자열로 — {@code [{"t":…,"from":"…","line":"…"}]}.
+     * 이 방에서 받은 채팅이 없으면 {@code "[]"}. 평소엔 아무것도 보내지 않고, 서버가 물을 때만 답한다.
+     */
+    default String chatWindow(long fromMs, long toMs, String room) { return "[]"; }
+
+    /**
+     * 서버가 신고 교차 확인으로 물은 간판 위치({@code [{i,d,x,y,z}]})의 글을 이 PC의 월드에서 읽어 {@code [{i,text}]} 로. 모르면 빈 배열.
+     * 평소엔 아무것도 보내지 않고, 서버가 물을 때만 답한다.
+     */
+    default com.google.gson.JsonArray signTexts(com.google.gson.JsonArray items) { return new com.google.gson.JsonArray(); }
+
+    /** 서버가 신고 교차 확인으로 물은 책 위치({@code [{i,src,…}]})의 내용 해시를 이 PC의 월드에서 읽어 {@code [{i,h}]} 로. 모르면 빈 배열. */
+    default com.google.gson.JsonArray bookHashes(com.google.gson.JsonArray items) { return new com.google.gson.JsonArray(); }
 
     /**
      * 방장 인증 토큰(정품 확인 또는 서버의 예외 목록) — 랑데부 서버가 이게 없으면 방장 연결을 받지 않는다.

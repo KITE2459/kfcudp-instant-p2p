@@ -55,13 +55,14 @@ public class CustomRoomScreen extends Screen {
     /** 방 옵션 섹션(헤더 텍스트 + 공개 허용 체크박스 + 방 제목 입력란). */
     private static final int ROW3_Y  = DIVIDER1_Y + 28;
     private static final int ROW_H         = 22;
-    private static final int VISIBLE_ROWS  = 3;
 
     /** 옵션 체크박스 스크롤 영역 — 지금은 3개지만 앞으로 늘어날 걸 대비해 한 화면에
-     * {@link #VISIBLE_ROWS}개씩만 보여주고 마우스 휠로 넘긴다. 공개 허용 행과의
+     * 화면에 들어가는 만큼만 보여주고 마우스 휠로 넘긴다. 공개 허용 행과의
      * 간격도 체크박스끼리의 간격({@link #ROW_H})과 똑같이 맞춘다 — 예전엔 여기만
      * 26이라 공개 허용만 유독 떨어져 보였다. */
-    private static final int LIST_Y        = ROW3_Y + ROW_H;
+    private static final int LIST_Y        = ROW3_Y + ROW_H + 4;
+    /** 고정 줄(공개 허용·제목)과 스크롤 목록을 가르는 줄. */
+    private static final int LIST_LINE_Y   = ROW3_Y + ROW_H;
 
     private static final int DIVIDER_COLOR = 0xFF555555;
     /** 두 구분선 사이(방 옵션 섹션) 배경을 살짝 어둡게 — 기존 마크 멀티플레이/LAN
@@ -81,6 +82,8 @@ public class CustomRoomScreen extends Screen {
     private static final Component ALLOW_BROADCAST_TOOLTIP_TEXT = Component.translatable("instant-p2p.custom_room.allow_broadcast_tooltip");
     private static final Component FORCE_RELAY_TEXT   = Component.translatable("instant-p2p.force_relay");
     private static final Component FORCE_RELAY_TOOLTIP_TEXT = Component.translatable("instant-p2p.force_relay_tooltip");
+    private static final Component APPROVAL_GATE_TEXT = Component.translatable("instant-p2p.approval_gate");
+    private static final Component APPROVAL_GATE_TOOLTIP_TEXT = Component.translatable("instant-p2p.approval_gate_tooltip");
     private static final Component START_TEXT         = Component.translatable("instant-p2p.custom_room.start");
     private static final Component RESTART_TEXT       = Component.translatable("instant-p2p.custom_room.restart");
     private static final Component RESTART_WARNING_TEXT = Component.translatable("instant-p2p.custom_room.restart_warning");
@@ -104,6 +107,8 @@ public class CustomRoomScreen extends Screen {
     private static final Text ALLOW_BROADCAST_TOOLTIP_TEXT = Text.translatable("instant-p2p.custom_room.allow_broadcast_tooltip");
     private static final Text FORCE_RELAY_TEXT   = Text.translatable("instant-p2p.force_relay");
     private static final Text FORCE_RELAY_TOOLTIP_TEXT = Text.translatable("instant-p2p.force_relay_tooltip");
+    private static final Text APPROVAL_GATE_TEXT = Text.translatable("instant-p2p.approval_gate");
+    private static final Text APPROVAL_GATE_TOOLTIP_TEXT = Text.translatable("instant-p2p.approval_gate_tooltip");
     private static final Text START_TEXT         = Text.translatable("instant-p2p.custom_room.start");
     private static final Text RESTART_TEXT       = Text.translatable("instant-p2p.custom_room.restart");
     private static final Text RESTART_WARNING_TEXT = Text.translatable("instant-p2p.custom_room.restart_warning");
@@ -143,6 +148,8 @@ public class CustomRoomScreen extends Screen {
     /** forceRelay와 같은 방식 — 체크박스는 이 필드만 바꾸고, {@link kfc.udp.client.signaling.P2PConfig#setAllowBroadcast}는
      * 적용 버튼을 눌러야(호스팅 전이면 즉시) 반영된다. */
     private boolean allowBroadcast;
+    /** 관전 대기 — 다른 옵션과 같다: 켜진 방에서는 적용 버튼을 눌러야 반영되고, 방을 열기 전이면 바로 저장된다. */
+    private boolean approvalGate;
     private int checkboxScrollIndex = 0;
     /** init()이 끝나기 전까진 위젯들의 초기값 세팅 자체가 "값이 바뀜" 콜백을 트리거해도
      * 무시한다 — 안 그러면 화면을 열기만 해도 적용 버튼이 매번 활성 상태로 뜬다. */
@@ -179,6 +186,7 @@ public class CustomRoomScreen extends Screen {
         // 방을 여는 순간 기다리지 않게 중계 계정을 미리 받아 둔다(이미 있으면 즉시 끝난다).
         kfc.udp.client.signaling.MojangAuth.prefetchTurnAsync();
         this.allowBroadcast = kfc.udp.client.signaling.P2PConfig.isAllowBroadcast();
+        this.approvalGate = kfc.udp.client.signaling.P2PConfig.isApprovalGate();
         if (this.editingActiveRoom) {
             // 이미 켜진 방 — 지금 실제로 적용돼 있는 값을 그대로 보여준다.
             this.gameMode = KfcudpClient.getActiveGameMode();
@@ -309,6 +317,13 @@ public class CustomRoomScreen extends Screen {
                 .pos(cx - 155, ROW3_Y)
                 .selected(this.publicRoom)
                 .onValueChange((cb, value) -> {
+                    if (value && !PublicConsent.has("host")) { // 공개 방을 처음 켜는 순간 동의서 — 취소하면 이 화면이 다시 그려져 체크가 풀린다
+                        this.publicRoom = false;
+                        this.titleField.visible = false;
+                        this.refreshSettingsApplyButton();
+                        PublicConsent.ask(this, "host", this::publicConsented);
+                        return;
+                    }
                     this.publicRoom = value;
                     this.titleField.visible = value;
                     this.refreshSettingsApplyButton();
@@ -321,14 +336,14 @@ public class CustomRoomScreen extends Screen {
         // 사람만 쓴다(P2PBanManager.requireAdminOrHost). 목록이 늘어날 걸 대비해 스크롤 영역에
         // 담는다(repositionCheckboxes/mouseScrolled 참고).
         this.optionCheckboxes.clear();
-        Checkbox allowCommandsCheckbox = Checkbox.builder(ALLOW_COMMANDS_TEXT, this.font)
+        Checkbox allowCommandsCheckbox = Checkbox.builder(ALLOW_COMMANDS_TEXT, this.font).maxWidth(COL_W)
                 .pos(cx - 155, LIST_Y)
                 .selected(this.allowCheats)
                 .onValueChange((cb, value) -> { this.allowCheats = value; this.refreshSettingsApplyButton(); })
                 .build();
         allowCommandsCheckbox.setTooltip(net.minecraft.client.gui.components.Tooltip.create(ALLOW_COMMANDS_TOOLTIP_TEXT));
         this.optionCheckboxes.add(allowCommandsCheckbox);
-        Checkbox forceRelayCheckbox = Checkbox.builder(FORCE_RELAY_TEXT, this.font)
+        Checkbox forceRelayCheckbox = Checkbox.builder(FORCE_RELAY_TEXT, this.font).maxWidth(COL_W)
                 .pos(cx - 155, LIST_Y)
                 .selected(this.forceRelay)
                 .onValueChange((cb, value) -> {
@@ -344,6 +359,13 @@ public class CustomRoomScreen extends Screen {
         this.optionCheckboxes.add(forceRelayCheckbox);
         this.allowBroadcastCheckbox = this.buildAllowBroadcastCheckbox(this.allowBroadcast);
         this.optionCheckboxes.add(this.allowBroadcastCheckbox);
+        Checkbox approvalGateCheckbox = Checkbox.builder(APPROVAL_GATE_TEXT, this.font).maxWidth(COL_W)
+                .pos(cx - 155, LIST_Y)
+                .selected(this.approvalGate)
+                .onValueChange((cb, value) -> this.onApprovalGateChanged(value))
+                .build();
+        approvalGateCheckbox.setTooltip(net.minecraft.client.gui.components.Tooltip.create(APPROVAL_GATE_TOOLTIP_TEXT));
+        this.optionCheckboxes.add(approvalGateCheckbox);
         for (Checkbox cb : this.optionCheckboxes) this.addRenderableWidget(cb);
         this.checkboxScrollIndex = 0;
         this.repositionCheckboxes();
@@ -463,6 +485,13 @@ public class CustomRoomScreen extends Screen {
                         .checked(this.publicRoom)
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(PUBLIC_TOOLTIP_TEXT))
                         .callback((cb, value) -> {
+                            if (value && !PublicConsent.has("host")) { // 공개 방을 처음 켜는 순간 동의서 — 취소하면 이 화면이 다시 그려져 체크가 풀린다
+                                this.publicRoom = false;
+                                this.titleField.visible = false;
+                                this.refreshSettingsApplyButton();
+                                PublicConsent.ask(this, "host", this::publicConsented);
+                                return;
+                            }
                             this.publicRoom = value;
                             this.titleField.visible = value;
                             this.refreshSettingsApplyButton();
@@ -475,7 +504,7 @@ public class CustomRoomScreen extends Screen {
         // 담는다(repositionCheckboxes/mouseScrolled 참고).
         this.optionCheckboxes.clear();
         this.optionCheckboxes.add(
-                CheckboxWidget.builder(ALLOW_COMMANDS_TEXT, this.textRenderer)
+                CheckboxWidget.builder(ALLOW_COMMANDS_TEXT, this.textRenderer).maxWidth(COL_W)
                         .pos(cx - 155, LIST_Y)
                         .checked(this.allowCheats)
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(ALLOW_COMMANDS_TOOLTIP_TEXT))
@@ -483,7 +512,7 @@ public class CustomRoomScreen extends Screen {
                         .build()
         );
         this.optionCheckboxes.add(
-                CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer)
+                CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer).maxWidth(COL_W)
                         .pos(cx - 155, LIST_Y)
                         .checked(this.forceRelay)
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(FORCE_RELAY_TOOLTIP_TEXT))
@@ -499,6 +528,14 @@ public class CustomRoomScreen extends Screen {
         );
         this.allowBroadcastCheckbox = this.buildAllowBroadcastCheckbox(this.allowBroadcast);
         this.optionCheckboxes.add(this.allowBroadcastCheckbox);
+        this.optionCheckboxes.add(
+                CheckboxWidget.builder(APPROVAL_GATE_TEXT, this.textRenderer).maxWidth(COL_W)
+                        .pos(cx - 155, LIST_Y)
+                        .checked(this.approvalGate)
+                        .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(APPROVAL_GATE_TOOLTIP_TEXT))
+                        .callback((cb, value) -> this.onApprovalGateChanged(value))
+                        .build()
+        );
         for (CheckboxWidget cb : this.optionCheckboxes) this.addDrawableChild(cb);
         this.checkboxScrollIndex = 0;
         this.repositionCheckboxes();
@@ -619,6 +656,13 @@ public class CustomRoomScreen extends Screen {
                         .checked(this.publicRoom)
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(PUBLIC_TOOLTIP_TEXT))
                         .callback((cb, value) -> {
+                            if (value && !PublicConsent.has("host")) { // 공개 방을 처음 켜는 순간 동의서 — 취소하면 이 화면이 다시 그려져 체크가 풀린다
+                                this.publicRoom = false;
+                                this.titleField.visible = false;
+                                this.refreshSettingsApplyButton();
+                                PublicConsent.ask(this, "host", this::publicConsented);
+                                return;
+                            }
                             this.publicRoom = value;
                             this.titleField.visible = value;
                             this.refreshSettingsApplyButton();
@@ -631,7 +675,7 @@ public class CustomRoomScreen extends Screen {
         // 담는다(repositionCheckboxes/mouseScrolled 참고).
         this.optionCheckboxes.clear();
         this.optionCheckboxes.add(
-                CheckboxWidget.builder(ALLOW_COMMANDS_TEXT, this.textRenderer)
+                CheckboxWidget.builder(ALLOW_COMMANDS_TEXT, this.textRenderer).maxWidth(COL_W)
                         .pos(cx - 155, LIST_Y)
                         .checked(this.allowCheats)
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(ALLOW_COMMANDS_TOOLTIP_TEXT))
@@ -639,7 +683,7 @@ public class CustomRoomScreen extends Screen {
                         .build()
         );
         this.optionCheckboxes.add(
-                CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer)
+                CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer).maxWidth(COL_W)
                         .pos(cx - 155, LIST_Y)
                         .checked(this.forceRelay)
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(FORCE_RELAY_TOOLTIP_TEXT))
@@ -655,6 +699,14 @@ public class CustomRoomScreen extends Screen {
         );
         this.allowBroadcastCheckbox = this.buildAllowBroadcastCheckbox(this.allowBroadcast);
         this.optionCheckboxes.add(this.allowBroadcastCheckbox);
+        this.optionCheckboxes.add(
+                CheckboxWidget.builder(APPROVAL_GATE_TEXT, this.textRenderer).maxWidth(COL_W)
+                        .pos(cx - 155, LIST_Y)
+                        .checked(this.approvalGate)
+                        .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(APPROVAL_GATE_TOOLTIP_TEXT))
+                        .callback((cb, value) -> this.onApprovalGateChanged(value))
+                        .build()
+        );
         for (CheckboxWidget cb : this.optionCheckboxes) this.addDrawableChild(cb);
         this.checkboxScrollIndex = 0;
         this.repositionCheckboxes();
@@ -664,16 +716,171 @@ public class CustomRoomScreen extends Screen {
     }
     //?}
 
-    /** scrollIndex에 맞춰 보이는 {@link #VISIBLE_ROWS}개만 Y를 배치하고 나머지는 숨긴다. */
-    private void repositionCheckboxes() {
-        for (int i = 0; i < this.optionCheckboxes.size(); i++) {
-            var cb = this.optionCheckboxes.get(i);
-            int rel = i - this.checkboxScrollIndex;
-            boolean shown = rel >= 0 && rel < VISIBLE_ROWS;
-            cb.visible = shown;
-            if (shown) cb.setY(LIST_Y + rel * ROW_H);
+    // 옵션은 2열(1,2 / 3,4 …)로 놓고 스크롤은 "줄" 단위다. 오른쪽 열은 중앙선 오른쪽에서 시작한다.
+    // 줄 간격은 고정(ROW_H)이 아니라 "남은 높이를 딱 채우는 값"이다 — GUI 배율·해상도에 따라 하단 선 위에 줄 하나가 모자라게 남아 빈 공간으로 버려지던 것을 줄 간격을 살짝 좁혀(최소 ROW_MIN)
+    // 줄을 하나 더 넣거나, 늘려서(최대 ROW_MAX) 채운다. 체크박스 높이가 20 이라 ROW_MIN 밑으로는 겹친다.
+    private static final int ROW_MIN = 20, ROW_MAX = 26;
+    private static final int COLS = 2;
+    /** 열 하나의 폭 — 왼쪽 열은 cx-155, 오른쪽 열은 cx+4 에서 시작하고, 스크롤바(cx+149~155) 앞에서 끝난다. 이보다 긴 라벨은 줄바꿈된다. */
+    private static final int COL_W = 142;
+
+    /** 옵션이 차지하는 줄 수(2개씩 한 줄). */
+    private int totalRows() { return (this.optionCheckboxes.size() + COLS - 1) / COLS; }
+
+    /** 하단 구분선 안에 들어가는 보이는 줄 수(최소 1) — 줄이 이보다 많아 하단 선을 넘어갈 때만 스크롤바가 생긴다. */
+    private int visibleRows() {
+        int n = this.totalRows();
+        if (n * ROW_H <= this.divider2Y - LIST_Y) return n;
+        return Math.max(1, Math.min(n, (this.divider2Y - LIST_Y) / ROW_MIN));
+    }
+
+    /** 옵션 줄 사이 간격 — 줄 수가 정해지면 남은 높이를 균등하게 나눠 위쪽 목록 영역을 낭비 없이 채운다. */
+    private int rowStep() {
+        int full = this.divider2Y - LIST_Y, rows = this.visibleRows(), n = this.totalRows();
+        if (rows >= n) return Math.max(ROW_MIN, Math.min(ROW_H, full / Math.max(1, n)));
+        return Math.max(ROW_MIN, Math.min(ROW_MAX, full / rows));
+    }
+
+    private boolean hasScrollbar() {
+        return this.totalRows() > this.visibleRows();
+    }
+
+    // 세로 스크롤바 — 오른쪽 끝을 최대 인원 입력란·돌아가기 버튼의 오른쪽 끝(cx+155)에 맞춘다. 스프라이트는 방 목록의 스크롤바와 같다.
+    private int sbX() { return this.width / 2 + 155 - RoomListScreen.SCROLLBAR_W; }
+    private int sbH() { return this.visibleRows() * this.rowStep() - 2; }
+
+    /** 썸의 세로 위치·길이 — {y, height}. 옵션이 많을수록 짧아지되 최소 10px. */
+    private int[] sbThumb() {
+        int total = this.totalRows();
+        int vis = this.visibleRows();
+        int h = Math.max(10, this.sbH() * vis / total);
+        int maxIdx = Math.max(1, total - vis);
+        return new int[]{LIST_Y + (this.sbH() - h) * this.checkboxScrollIndex / maxIdx, h};
+    }
+
+    private void scrollToTrackY(double mouseY) {
+        int maxIdx = this.totalRows() - this.visibleRows();
+        if (maxIdx <= 0) return;
+        int h = this.sbThumb()[1];
+        double rel = (mouseY - LIST_Y - h / 2.0) / (this.sbH() - h);
+        int idx = Math.max(0, Math.min(maxIdx, (int) Math.round(rel * maxIdx)));
+        if (idx != this.checkboxScrollIndex) {
+            this.checkboxScrollIndex = idx;
+            this.repositionCheckboxes();
         }
     }
+
+    private boolean draggingScrollbar = false;
+
+    private boolean isOnScrollbarTrack(double mouseX, double mouseY) {
+        if (!this.hasScrollbar()) return false;
+        return mouseX >= this.sbX() && mouseX < this.sbX() + RoomListScreen.SCROLLBAR_W
+                && mouseY >= LIST_Y && mouseY < LIST_Y + this.sbH();
+    }
+
+    /** scrollIndex에 맞춰 보이는 {@link #visibleRows()}개만 Y를 배치하고 나머지는 숨긴다. */
+    private void repositionCheckboxes() {
+        this.checkboxScrollIndex = Math.max(0, Math.min(this.checkboxScrollIndex, this.totalRows() - this.visibleRows()));
+        int left = this.width / 2 - 155, right = this.width / 2 + 4;
+        for (int i = 0; i < this.optionCheckboxes.size(); i++) {
+            var cb = this.optionCheckboxes.get(i);
+            int rel = i / COLS - this.checkboxScrollIndex; // 한 줄에 2개: 0,1 / 2,3 / …
+            boolean shown = rel >= 0 && rel < this.visibleRows();
+            cb.visible = shown;
+            if (shown) {
+                cb.setX(i % COLS == 0 ? left : right);
+                cb.setY(LIST_Y + rel * this.rowStep());
+            }
+        }
+    }
+
+    //? if >=26.1 {
+    /*@Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent click, boolean doubleClick) {
+        if (click.button() == 0 && this.isOnScrollbarTrack(click.x(), click.y())) {
+            this.draggingScrollbar = true;
+            this.scrollToTrackY(click.y());
+            return true;
+        }
+        return super.mouseClicked(click, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent click, double deltaX, double deltaY) {
+        if (this.draggingScrollbar) {
+            this.scrollToTrackY(click.y());
+            return true;
+        }
+        return super.mouseDragged(click, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent click) {
+        if (this.draggingScrollbar) {
+            this.draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(click);
+    }
+    *///?}
+    //? if >=1.21.9 <26.1 {
+    /*@Override
+    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubleClick) {
+        if (click.button() == 0 && this.isOnScrollbarTrack(click.x(), click.y())) {
+            this.draggingScrollbar = true;
+            this.scrollToTrackY(click.y());
+            return true;
+        }
+        return super.mouseClicked(click, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.gui.Click click, double deltaX, double deltaY) {
+        if (this.draggingScrollbar) {
+            this.scrollToTrackY(click.y());
+            return true;
+        }
+        return super.mouseDragged(click, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.gui.Click click) {
+        if (this.draggingScrollbar) {
+            this.draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(click);
+    }
+    *///?}
+    //? if <1.21.9 {
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.isOnScrollbarTrack(mouseX, mouseY)) {
+            this.draggingScrollbar = true;
+            this.scrollToTrackY(mouseY);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (this.draggingScrollbar) {
+            this.scrollToTrackY(mouseY);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.draggingScrollbar) {
+            this.draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+    //?}
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
@@ -682,7 +889,7 @@ public class CustomRoomScreen extends Screen {
         // 체크박스가 넘어가버리는 건 직관적이지 않다.
         if (mouseY < DIVIDER1_Y || mouseY > this.divider2Y)
             return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-        int maxIndex = Math.max(0, this.optionCheckboxes.size() - VISIBLE_ROWS);
+        int maxIndex = Math.max(0, this.totalRows() - this.visibleRows());
         if (maxIndex <= 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
         int newIndex = this.checkboxScrollIndex - (int) Math.signum(verticalAmount);
         newIndex = Math.max(0, Math.min(maxIndex, newIndex));
@@ -738,7 +945,7 @@ public class CustomRoomScreen extends Screen {
      * 초기값을 넣는 건 onValueChange를 다시 불러일으키지 않으니 여기서 팝업 걱정은 안 해도 된다. */
     //? if >=26.1 {
     /*private Checkbox buildAllowBroadcastCheckbox(boolean selected) {
-        Checkbox checkbox = Checkbox.builder(ALLOW_BROADCAST_TEXT, this.font)
+        Checkbox checkbox = Checkbox.builder(ALLOW_BROADCAST_TEXT, this.font).maxWidth(COL_W)
                 .pos(this.width / 2 - 155, LIST_Y)
                 .selected(selected)
                 .onValueChange((cb, value) -> this.onAllowBroadcastChanged(value))
@@ -748,7 +955,7 @@ public class CustomRoomScreen extends Screen {
     }
     *///?} else {
     private CheckboxWidget buildAllowBroadcastCheckbox(boolean selected) {
-        return CheckboxWidget.builder(ALLOW_BROADCAST_TEXT, this.textRenderer)
+        return CheckboxWidget.builder(ALLOW_BROADCAST_TEXT, this.textRenderer).maxWidth(COL_W)
                 .pos(this.width / 2 - 155, LIST_Y)
                 .checked(selected)
                 .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(ALLOW_BROADCAST_TOOLTIP_TEXT))
@@ -767,6 +974,15 @@ public class CustomRoomScreen extends Screen {
         }
     }
 
+    private void onApprovalGateChanged(boolean value) {
+        this.approvalGate = value;
+        if (this.editingActiveRoom) {
+            this.refreshSettingsApplyButton();
+        } else {
+            kfc.udp.client.signaling.P2PConfig.setApprovalGate(value);
+        }
+    }
+
     private void applyAllowBroadcast(boolean value) {
         this.allowBroadcast = value;
         if (this.editingActiveRoom) {
@@ -774,6 +990,16 @@ public class CustomRoomScreen extends Screen {
         } else {
             kfc.udp.client.signaling.P2PConfig.setAllowBroadcast(value);
         }
+    }
+
+    /** 동의서에 동의했다 — 공개 방을 켠 상태로 화면을 다시 만든다(체크박스는 만든 뒤 상태를 못 바꾸는 위젯이라 통째로 다시 그린다). */
+    private void publicConsented() {
+        this.publicRoom = true;
+        //? if >=26.1 {
+        /*this.rebuildWidgets();
+        *///?} else {
+        this.clearAndInit();
+        //?}
     }
 
     /** 경고 팝업 — 취소(Esc/취소 버튼)하면 SafetyWarningScreen이 그냥 이 화면(parent)으로
@@ -870,6 +1096,8 @@ public class CustomRoomScreen extends Screen {
         // 방송 허용 여부도 방송 필터에 실리는 공개 정보라 다른 방 옵션들과 같은 재공지·변경 로그
         // 경로를 타야 한다).
         kfc.udp.client.signaling.P2PConfig.setRelayOnly(this.forceRelay);
+        kfc.udp.client.signaling.P2PConfig.setApprovalGate(this.approvalGate);
+        kfc.udp.client.quic.QuicBridge.roomInfoChanged(); // 서버 로그에 바뀐 중계 강제 값을 알린다(같은 값이면 서버가 무시)
         *///?} else {
         assert this.client != null;
         String title = this.publicRoom ? this.titleField.getText().trim() : null;
@@ -887,6 +1115,8 @@ public class CustomRoomScreen extends Screen {
         // 방송 허용 여부도 방송 필터에 실리는 공개 정보라 다른 방 옵션들과 같은 재공지·변경 로그
         // 경로를 타야 한다).
         kfc.udp.client.signaling.P2PConfig.setRelayOnly(this.forceRelay);
+        kfc.udp.client.signaling.P2PConfig.setApprovalGate(this.approvalGate);
+        kfc.udp.client.quic.QuicBridge.roomInfoChanged(); // 서버 로그에 바뀐 중계 강제 값을 알린다(같은 값이면 서버가 무시)
         //?}
         // 적용 결과는 채팅으로 알리고, 초대코드 재생성처럼 곧장 게임 화면으로 돌아간다.
         // 방 전원에게 바뀐 설정을 알렸으면(applyRoomSettings) 방장에게 "적용 완료"를 또 띄우지 않는다.
@@ -913,7 +1143,8 @@ public class CustomRoomScreen extends Screen {
                 || this.allowCheats != KfcudpClient.isActiveAllowCheats()
                 || this.publicRoom != KfcudpClient.isActivePublicRoom()
                 || this.forceRelay != kfc.udp.client.signaling.P2PConfig.isRelayOnly()
-                || this.allowBroadcast != kfc.udp.client.signaling.P2PConfig.isAllowBroadcast();
+                || this.allowBroadcast != kfc.udp.client.signaling.P2PConfig.isAllowBroadcast()
+                || this.approvalGate != kfc.udp.client.signaling.P2PConfig.isApprovalGate();
         // titleField는 이 메서드를 처음 부르는 init 시점(적용 버튼 직후)엔 아직 안 만들어져 있다 —
         // null 검사 없이 읽어서 init이 중간에 터지고 화면 위젯이 통째로 사라진 적이 있다. 그 시점엔
         // 어차피 입력란이 활성 제목 그대로라 비교할 게 없다.
@@ -951,7 +1182,13 @@ public class CustomRoomScreen extends Screen {
         context.fill(0, DIVIDER1_Y, this.width, DIVIDER1_Y + 1, DIVIDER_COLOR);
         context.fill(0, DIVIDER1_Y + 1, this.width, this.divider2Y, MIDDLE_SECTION_BG);
         context.text(this.font, ROOM_OPTIONS_TEXT, cx - 155, ROW3_Y - 12, 0xFFA0A0A0);
+        context.fill(cx - 155, LIST_LINE_Y, cx + 155, LIST_LINE_Y + 1, DIVIDER_COLOR);
         context.fill(0, this.divider2Y, this.width, this.divider2Y + 1, DIVIDER_COLOR);
+        if (this.hasScrollbar()) {
+            RoomListScreen.drawSprite(context, "widget/scroller_background", this.sbX(), LIST_Y, RoomListScreen.SCROLLBAR_W, this.sbH());
+            int[] t = this.sbThumb();
+            RoomListScreen.drawSprite(context, "widget/scroller", this.sbX(), t[0], RoomListScreen.SCROLLBAR_W, t[1]);
+        }
     }
     *///?} else {
     @Override
@@ -966,7 +1203,13 @@ public class CustomRoomScreen extends Screen {
         context.fill(0, DIVIDER1_Y, this.width, DIVIDER1_Y + 1, DIVIDER_COLOR);
         context.fill(0, DIVIDER1_Y + 1, this.width, this.divider2Y, MIDDLE_SECTION_BG);
         context.drawTextWithShadow(this.textRenderer, ROOM_OPTIONS_TEXT, cx - 155, ROW3_Y - 12, 0xFFA0A0A0);
+        context.fill(cx - 155, LIST_LINE_Y, cx + 155, LIST_LINE_Y + 1, DIVIDER_COLOR);
         context.fill(0, this.divider2Y, this.width, this.divider2Y + 1, DIVIDER_COLOR);
+        if (this.hasScrollbar()) {
+            RoomListScreen.drawSprite(context, "widget/scroller_background", this.sbX(), LIST_Y, RoomListScreen.SCROLLBAR_W, this.sbH());
+            int[] t = this.sbThumb();
+            RoomListScreen.drawSprite(context, "widget/scroller", this.sbX(), t[0], RoomListScreen.SCROLLBAR_W, t[1]);
+        }
     }
     //?}
 

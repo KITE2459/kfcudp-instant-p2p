@@ -43,14 +43,28 @@ public final class ChzzkLink {
 
     private ChzzkLink() {}
 
+    /** 서버가 준 로그인 주소를 브라우저로 열어도 되는지 — https 이고 치지직 호스트일 때만. 그 밖의 값(file:, UNC, ms-* 프로토콜 등)은 운영체제가
+     * 그대로 실행해 버릴 수 있어서, 서버가 뚫리거나 통신이 가로채여도 열지 않는다. */
+    public static boolean isSafeAuthUrl(String url) {
+        try {
+            URI u = URI.create(url);
+            String h = u.getHost();
+            return "https".equalsIgnoreCase(u.getScheme()) && u.getUserInfo() == null && h != null
+                    && (h.equalsIgnoreCase("chzzk.naver.com") || h.equalsIgnoreCase("nid.naver.com"));
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** 로그인 URL을 받아온다 — 성공하면 그 URL, 실패하면(연동 기능이 서버에서 꺼져 있거나 네트워크
      * 오류) null을 완료시킨다. 호출부(ChzzkLinkScreen)가 null이면 실패 메시지를 보여준다. */
     public static CompletableFuture<String> requestAuthUrl(UUID me) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                HttpRequest req = HttpRequest.newBuilder(URI.create(
+                MojangAuth.ensureToken(); // 서버가 정품 토큰의 계정으로만 연동을 시작해 준다(남의 UUID 로 연동하는 걸 막으려고)
+                HttpRequest req = HttpRequest.newBuilder(URI.create(MojangAuth.withToken(
                                 P2PConfig.SIGNALING_HTTP_URL + "/api/v1/chzzk/link/start?uuid=" + me
-                                        + "&viewToken=" + P2PConfig.getOrCreateChzzkViewToken()))
+                                        + "&viewToken=" + P2PConfig.getOrCreateChzzkViewToken())))
                         .timeout(HTTP_TIMEOUT)
                         .GET()
                         .build();

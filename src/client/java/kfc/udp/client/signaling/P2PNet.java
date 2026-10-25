@@ -40,6 +40,9 @@ public final class P2PNet {
 
     private P2PNet() {}
 
+    /** 방 상태 패킷이 실을 수 있는 등급자 수의 상한. */
+    private static final int MAX_RANKS = 64;
+
     /** 등급 0은 목록에 넣지 않는다(없으면 0). {@link RoomState#ranks}가 이 규칙을 따른다. */
     public static final int ACTION_EXPEL = 0;
     public static final int ACTION_READMIT = 1;
@@ -79,6 +82,7 @@ public final class P2PNet {
 
         private static Map<UUID, Integer> readRanks(FriendlyByteBuf buf) {
             int n = buf.readVarInt();
+            if (n < 0 || n > MAX_RANKS) throw new IllegalStateException("too many ranks"); // 조작된 방장이 거대한 목록으로 접속자를 괴롭히지 못하게(등급자는 보통 0~3명)
             Map<UUID, Integer> out = new LinkedHashMap<>();
             for (int i = 0; i < n; i++) {
                 UUID id = buf.readUUID();
@@ -145,6 +149,7 @@ public final class P2PNet {
 
         private static Map<UUID, Integer> readRanks(PacketByteBuf buf) {
             int n = buf.readVarInt();
+            if (n < 0 || n > MAX_RANKS) throw new IllegalStateException("too many ranks"); // 조작된 방장이 거대한 목록으로 접속자를 괴롭히지 못하게(등급자는 보통 0~3명)
             Map<UUID, Integer> out = new LinkedHashMap<>();
             for (int i = 0; i < n; i++) {
                 UUID id = buf.readUuid();

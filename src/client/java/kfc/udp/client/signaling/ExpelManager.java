@@ -93,34 +93,27 @@ public final class ExpelManager {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ISO_INSTANT;
 
     private static final Map<String, JsonObject> myExpelledTargets = new LinkedHashMap<>();
+    private static long lastStateBroadcast;
 
     /** KfcudpClient.onInitializeClient에서 register()와 함께 1회 부른다. */
     public static synchronized void load() {
         myExpelledTargets.clear();
-        if (!Files.exists(EXPELLED_TARGETS_FILE)) return;
-        try (Reader r = new FileReader(EXPELLED_TARGETS_FILE.toFile())) {
-            JsonArray arr = GSON.fromJson(r, JsonArray.class);
-            if (arr == null) return;
-            for (JsonElement e : arr) {
+        JsonArray arr = JsonFiles.readArray(EXPELLED_TARGETS_FILE);
+        if (arr == null) return;
+        for (JsonElement e : arr) {
+            try {
                 JsonObject o = e.getAsJsonObject();
                 if (o.has("uuid")) myExpelledTargets.put(o.get("uuid").getAsString(), o);
+            } catch (Exception ex) {
+                LOG.warn("[expel] skipped a bad expelled-target entry");
             }
-        } catch (Exception e) {
-            LOG.warn("[expel] failed to load expelled targets: {}", e.getMessage());
         }
     }
 
     private static synchronized void saveExpelledTargets() {
-        try {
-            Files.createDirectories(CONFIG_DIR);
-            JsonArray arr = new JsonArray();
-            myExpelledTargets.values().forEach(arr::add);
-            try (Writer w = new FileWriter(EXPELLED_TARGETS_FILE.toFile())) {
-                GSON.toJson(arr, w);
-            }
-        } catch (Exception e) {
-            LOG.warn("[expel] failed to save expelled targets: {}", e.getMessage());
-        }
+        JsonArray arr = new JsonArray();
+        myExpelledTargets.values().forEach(arr::add);
+        JsonFiles.writeAtomic(EXPELLED_TARGETS_FILE, arr);
     }
 
     private static synchronized void rememberExpelledTarget(UUID target, String name) {
@@ -293,6 +286,11 @@ public final class ExpelManager {
     //?}
         // 방 상태 요청은 등급과 무관하다 — 누구나 자기 화면을 맞추려고 보낼 수 있다.
         if (action == P2PNet.ACTION_REQUEST_STATE) {
+            if (!kfc.udp.client.KfcudpClient.isRoomActive()) return; // 이 모드의 방이 아니면(바닐라 LAN) 답할 방 상태가 없다
+            // 아무 접속자나 보낼 수 있어서, 쏟아지면 방 전원에게 같은 패킷을 계속 되뿌리게 된다 — 2초에 한 번만
+            long now = System.currentTimeMillis();
+            if (now - lastStateBroadcast < 2_000) return;
+            lastStateBroadcast = now;
             RoomRoles.broadcast(server);
             return;
         }

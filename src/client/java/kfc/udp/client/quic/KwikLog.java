@@ -45,6 +45,11 @@ final class KwikLog extends BaseLogger {
                 // 버린다(StreamManager.process). 닫은 연결의 뒷정리라 잃는 것이 없다. 방장 쪽은 같은 상황을
                 // "Receiving data for already closed peer-initiated stream" 으로 남긴다.
                 || message.contains("Receiving frame for non-existent stream")
+                // 인터넷에서 아무나 이 UDP 포트로 보낼 수 있는 쓰레기 패킷에 kwik 이 남기는 경고 — WARN 으로 두면 latest.log 가 가득 차고
+                // 줄마다 동기 IO 를 한다(수신 스레드가 느려진다). 우리가 잃는 것은 없다.
+                || message.contains("non existent connection")
+                || message.contains("Dropped initial packet")
+                || message.contains("Discarding short header packet")
                 || message.contains("for already closed peer-initiated stream");
     }
 

@@ -64,6 +64,9 @@ public class SafetyWarningScreen extends Screen {
     private final String[] lines;
     private final String checkboxLabel;
     private boolean dontShowAgain;
+    /** false 면 "다시 보지 않기" 체크박스를 그리지 않는다(동의서 — 동의는 매번 의식적으로 누른다). Enter 로도 넘어가지 않는다. */
+    private final boolean showCheckbox;
+    private final String acceptKey;
 
     // render()에서 매 프레임 다시 계산해 기록해 두는 클릭 판정 좌표 — 그리기 전이면 -1이라 안 맞는다.
     private int okX = -1, cancelX = -1, btnY = -1;
@@ -78,8 +81,19 @@ public class SafetyWarningScreen extends Screen {
      * @param setDismissed "다시 보지 않기"를 체크한 채 계속하기를 눌렀을 때만 호출된다
      * @param onAccept     계속하기 실행 — parent로 먼저 돌아간 *다음에* 실행된다
      */
+    /** 동의서 쪽 — 체크박스 없이, 수락 버튼 문구를 따로 정한다. */
+    public SafetyWarningScreen(Screen parent, String headingKey, String messageKey, int accentColor, int bgColor,
+                                String acceptKey, Runnable onAccept) {
+        this(parent, headingKey, messageKey, accentColor, bgColor, v -> { }, onAccept, false, acceptKey);
+    }
+
     public SafetyWarningScreen(Screen parent, String headingKey, String messageKey, int accentColor, int bgColor,
                                 Consumer<Boolean> setDismissed, Runnable onAccept) {
+        this(parent, headingKey, messageKey, accentColor, bgColor, setDismissed, onAccept, true, "instant-p2p.safety_warning.continue");
+    }
+
+    private SafetyWarningScreen(Screen parent, String headingKey, String messageKey, int accentColor, int bgColor,
+                                Consumer<Boolean> setDismissed, Runnable onAccept, boolean showCheckbox, String acceptKey) {
         //? if >=26.1 {
         /*super(Component.translatable(headingKey));
         this.heading = Component.translatable(headingKey).getString();
@@ -96,7 +110,20 @@ public class SafetyWarningScreen extends Screen {
         this.bgColor = bgColor;
         this.setDismissed = setDismissed;
         this.onAccept = onAccept;
+        this.showCheckbox = showCheckbox;
+        this.acceptKey = acceptKey;
     }
+
+    /** 다른 클래스(동의서 흐름)가 버전 걱정 없이 화면을 띄우는 입구. */
+    //? if >=26.1 {
+    /*static void open(Screen s) {
+        net.minecraft.client.Minecraft.getInstance().setScreenAndShow(s);
+    }
+    *///?} else {
+    static void open(Screen s) {
+        net.minecraft.client.MinecraftClient.getInstance().setScreen(s);
+    }
+    //?}
 
     private void onAcceptClicked() {
         if (this.dontShowAgain) this.setDismissed.accept(true);
@@ -112,6 +139,31 @@ public class SafetyWarningScreen extends Screen {
         //?}
     }
 
+    /** 한 줄이 maxW 를 넘으면 글자 단위로 끊어 여러 줄로 만든다(큰 GUI 배율에서 가로로 넘치지 않게). 들여쓴 줄은 이어지는 줄도 같은 들여쓰기를 쓴다. */
+    private static java.util.List<String> wrap(String[] src, int maxW, java.util.function.ToIntFunction<String> width) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String line : src) {
+            if (width.applyAsInt(line) <= maxW) {
+                out.add(line);
+                continue;
+            }
+            String indent = line.startsWith("   ") ? "   " : "";
+            StringBuilder cur = new StringBuilder();
+            for (int i = 0; i < line.length(); i++) {
+                cur.append(line.charAt(i));
+                if (width.applyAsInt(cur.toString()) > maxW && cur.length() > 1) {
+                    cur.setLength(cur.length() - 1);
+                    out.add(cur.toString());
+                    cur.setLength(0);
+                    cur.append(indent);
+                    i--;
+                }
+            }
+            if (cur.length() > indent.length()) out.add(cur.toString());
+        }
+        return out;
+    }
+
     private boolean hitButton(int bx, double mouseX, double mouseY) {
         return bx >= 0 && mouseX >= bx && mouseX < bx + BTN_W && mouseY >= this.btnY && mouseY < this.btnY + BTN_H;
     }
@@ -122,7 +174,7 @@ public class SafetyWarningScreen extends Screen {
     }
 
     private void handleClick(double mouseX, double mouseY) {
-        if (this.hitCheckbox(mouseX, mouseY)) {
+        if (this.showCheckbox && this.hitCheckbox(mouseX, mouseY)) {
             this.dontShowAgain = !this.dontShowAgain;
             RoomListScreen.playClick();
         } else if (this.hitButton(this.okX, mouseX, mouseY)) {
@@ -135,7 +187,7 @@ public class SafetyWarningScreen extends Screen {
     }
 
     private boolean handleKey(int keyCode) {
-        if (keyCode == KEY_ENTER || keyCode == KEY_KP_ENTER) { this.onAcceptClicked(); return true; }
+        if (this.showCheckbox && (keyCode == KEY_ENTER || keyCode == KEY_KP_ENTER)) { this.onAcceptClicked(); return true; } // 동의서는 Enter 로 넘기지 않는다
         if (keyCode == KEY_ESCAPE) { this.onCancel(); return true; }
         return false;
     }
@@ -187,12 +239,13 @@ public class SafetyWarningScreen extends Screen {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
         Font font = this.font;
         int cx = this.width / 2;
+        java.util.List<String> lines = wrap(this.lines, this.width - 2 * PAD - 24, font::width);
         int contentW = Math.max(0, font.width(this.heading) * 2);
-        for (String line : this.lines) contentW = Math.max(contentW, font.width(line));
-        int checkboxRowW = BOX_SIZE + BOX_LABEL_GAP + font.width(this.checkboxLabel);
+        for (String line : lines) contentW = Math.max(contentW, font.width(line));
+        int checkboxRowW = this.showCheckbox ? BOX_SIZE + BOX_LABEL_GAP + font.width(this.checkboxLabel) : 0;
         contentW = Math.max(contentW, Math.max(checkboxRowW, 2 * BTN_W + BTN_GAP));
         int panelW = contentW + 2 * PAD;
-        int panelH = PAD + LINE_H * 2 + GAP + this.lines.length * LINE_H + GAP + BOX_SIZE + GAP + BTN_H + PAD;
+        int panelH = PAD + LINE_H * 2 + GAP + lines.size() * LINE_H + GAP + (this.showCheckbox ? BOX_SIZE + GAP : 0) + BTN_H + PAD;
         int px = cx - panelW / 2, py = (this.height - panelH) / 2;
 
         context.fill(0, 0, this.width, this.height, DIM_COLOR);
@@ -207,22 +260,24 @@ public class SafetyWarningScreen extends Screen {
         context.pose().popMatrix();
 
         int y = headingY + LINE_H * 2 + GAP;
-        for (String line : this.lines) {
+        for (String line : lines) {
             context.centeredText(font, net.minecraft.network.chat.Component.literal(line), cx, y, this.accentColor);
             y += LINE_H;
         }
 
         y += GAP;
-        this.checkboxX = cx - checkboxRowW / 2;
-        this.checkboxY = y;
-        this.drawCheckbox(context, font, y);
-        y += BOX_SIZE + GAP;
+        if (this.showCheckbox) {
+            this.checkboxX = cx - checkboxRowW / 2;
+            this.checkboxY = y;
+            this.drawCheckbox(context, font, y);
+            y += BOX_SIZE + GAP;
+        }
 
         this.btnY = py + panelH - PAD - BTN_H;
         this.okX = cx - BTN_GAP / 2 - BTN_W;
         this.cancelX = cx + BTN_GAP / 2;
         this.button(context, font, this.okX,
-                net.minecraft.network.chat.Component.translatable("instant-p2p.safety_warning.continue").getString(), mouseX, mouseY);
+                net.minecraft.network.chat.Component.translatable(this.acceptKey).getString(), mouseX, mouseY);
         this.button(context, font, this.cancelX,
                 net.minecraft.network.chat.Component.translatable("gui.cancel").getString(), mouseX, mouseY);
     }
@@ -248,12 +303,13 @@ public class SafetyWarningScreen extends Screen {
         super.render(context, mouseX, mouseY, deltaTicks);
         TextRenderer font = this.textRenderer;
         int cx = this.width / 2;
+        java.util.List<String> lines = wrap(this.lines, this.width - 2 * PAD - 24, font::getWidth);
         int contentW = Math.max(0, font.getWidth(this.heading) * 2);
-        for (String line : this.lines) contentW = Math.max(contentW, font.getWidth(line));
-        int checkboxRowW = BOX_SIZE + BOX_LABEL_GAP + font.getWidth(this.checkboxLabel);
+        for (String line : lines) contentW = Math.max(contentW, font.getWidth(line));
+        int checkboxRowW = this.showCheckbox ? BOX_SIZE + BOX_LABEL_GAP + font.getWidth(this.checkboxLabel) : 0;
         contentW = Math.max(contentW, Math.max(checkboxRowW, 2 * BTN_W + BTN_GAP));
         int panelW = contentW + 2 * PAD;
-        int panelH = PAD + LINE_H * 2 + GAP + this.lines.length * LINE_H + GAP + BOX_SIZE + GAP + BTN_H + PAD;
+        int panelH = PAD + LINE_H * 2 + GAP + lines.size() * LINE_H + GAP + (this.showCheckbox ? BOX_SIZE + GAP : 0) + BTN_H + PAD;
         int px = cx - panelW / 2, py = (this.height - panelH) / 2;
 
         //? if >=1.21.6 {
@@ -284,21 +340,23 @@ public class SafetyWarningScreen extends Screen {
         //?}
 
         int y = headingY + LINE_H * 2 + GAP;
-        for (String line : this.lines) {
+        for (String line : lines) {
             context.drawCenteredTextWithShadow(font, Text.literal(line), cx, y, this.accentColor);
             y += LINE_H;
         }
 
         y += GAP;
-        this.checkboxX = cx - checkboxRowW / 2;
-        this.checkboxY = y;
-        this.drawCheckbox(context, font, y);
-        y += BOX_SIZE + GAP;
+        if (this.showCheckbox) {
+            this.checkboxX = cx - checkboxRowW / 2;
+            this.checkboxY = y;
+            this.drawCheckbox(context, font, y);
+            y += BOX_SIZE + GAP;
+        }
 
         this.btnY = py + panelH - PAD - BTN_H;
         this.okX = cx - BTN_GAP / 2 - BTN_W;
         this.cancelX = cx + BTN_GAP / 2;
-        this.button(context, font, this.okX, Text.translatable("instant-p2p.safety_warning.continue").getString(), mouseX, mouseY);
+        this.button(context, font, this.okX, Text.translatable(this.acceptKey).getString(), mouseX, mouseY);
         this.button(context, font, this.cancelX, Text.translatable("gui.cancel").getString(), mouseX, mouseY);
         //? if <1.21.6 {
         context.getMatrices().pop();

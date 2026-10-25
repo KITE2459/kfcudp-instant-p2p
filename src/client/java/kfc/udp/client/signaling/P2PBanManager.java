@@ -94,8 +94,38 @@ public class P2PBanManager {
     private static final Map<Integer, String> tunnelPortToIp = new ConcurrentHashMap<>();
     /** 로그인 시점에 확정된 UUID → 실제 원격 IP (ban-ip 명령에서 사용) */
     private static final Map<UUID, String>    uuidToRealIp   = new ConcurrentHashMap<>();
+    // 직결/중계 표시는 IP 가 아니라 <b>터널 포트</b>로 찾는다 — 중계 접속자는 전원이 우리 TURN 서버 주소로 보여서 IP 로는 구분이 안 되고(IP 밴 매핑도 일부러 안 한다),
+    // 그러면 중계 접속자의 참여 메시지에 (중계 통신)이 안 붙었다. 값은 연결의 현재 상태를 읽는 함수라 2초 뒤 정정도 따라온다.
+    private static final Map<Integer, java.util.function.Supplier<Boolean>> tunnelPortType = new ConcurrentHashMap<>();
+    private static final Map<UUID, java.util.function.Supplier<Boolean>>     uuidToType     = new ConcurrentHashMap<>();
     /** QuicHost가 QUIC 연결 성사 시 등록 — 실제 IP → 직결/중계 여부 (참여 메시지 접미사용) */
     private static final Map<String, Boolean> connectionTypeByIp = new ConcurrentHashMap<>();
+
+    // 재입장 도배 막기 — 나갔다 들어오기를 반복하면 "들어왔습니다/나갔습니다" 메시지가 모두에게 쌓이고 방장의 로그인 처리가 계속 돈다.
+    // 누구에게나 같은 기준: 한 계정이 60초에 6번 넘게 로그인을 시도하면 2분 동안 로그인을 거절한다(거절된 시도도 센다 — 계속 두드리면 계속 막힌다).
+    private static final Map<UUID, java.util.ArrayDeque<Long>> loginTimes = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> loginLockUntil = new ConcurrentHashMap<>();
+
+    private static boolean loginTooOften(UUID id) {
+        long now = System.currentTimeMillis();
+        Long lock = loginLockUntil.get(id);
+        if (lock != null && now < lock) return true;
+        if (loginTimes.size() > 512) { // 오래된 항목 정리 — 계정을 바꿔 가며 맵을 불리지 못하게 상한을 둔다
+            loginTimes.clear();
+            loginLockUntil.entrySet().removeIf(e -> now >= e.getValue());
+        }
+        java.util.ArrayDeque<Long> q = loginTimes.computeIfAbsent(id, k -> new java.util.ArrayDeque<>());
+        synchronized (q) {
+            q.addLast(now);
+            while (!q.isEmpty() && now - q.peekFirst() > 60_000) q.pollFirst();
+            if (q.size() > 6) {
+                loginLockUntil.put(id, now + 120_000);
+                q.clear();
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** 방 정원 게이트. KfcudpClient 가 방을 열 때 세팅, 닫을 때 0. */
     private static volatile int roomMaxPlayers = 0;
@@ -137,9 +167,18 @@ public class P2PBanManager {
         return Component.translatable(key, args);
     }
 
+    // 번역 키 + 영어 대체 문구 — 이 모드의 번역이 없는 클라이언트(바닐라 LAN 접속자 등)에도 키 이름 대신 읽을 수 있는 문장이 간다.
+    public static Component msgFb(String key, String fallback, Object... args) {
+        return Component.translatableWithFallback("instant-p2p." + key, fallback, args);
+    }
+
     // 명령 실행자에게 피드백 한 줄 — sendFeedback → sendSuccess 개명(26.1).
     private static void feedback(CommandSourceStack src, String text) {
         src.sendSuccess(() -> msg(text), false);
+    }
+
+    private static void feedbackFb(CommandSourceStack src, String key, String fallback, Object... args) {
+        src.sendSuccess(() -> msgFb(key, fallback, args), false);
     }
 
     // LAN(방)이 열려 있는지 — isRemote → isPublished 개명(26.1).
@@ -162,6 +201,43 @@ public class P2PBanManager {
     private static void disconnect(ServerPlayer player, String reason) {
         player.connection.disconnect(msg(reason));
     }
+
+    private static void disconnectFb(ServerPlayer player, String key, String fallback, Object... args) {
+        player.connection.disconnect(msgFb(key, fallback, args));
+    }
+
+    // 다른 클래스(채팅 도배 킥 등)가 쓰는 킥 — 이 모드의 번역 키로 안내한다.
+    public static void kickFb(ServerPlayer player, String key, String fallback, Object... args) {
+        disconnectFb(player, key, fallback, args);
+    }
+
+    // 화면 위쪽 한 줄 안내(채팅창에 쌓지 않는다).
+    public static void overlayFb(ServerPlayer player, String key, String fallback, Object... args) {
+        player.sendSystemMessage(msgFb(key, fallback, args), true);
+    }
+
+    // 이름으로 찾은 접속자에게 안내하거나 내보낸다 / 서버 콘솔 권한으로 명령 실행(게임 모드·텔레포트 — 버전마다 다른 API 를 피한다).
+    public static void overlayByName(MinecraftServer server, String name, String key, String fallback) {
+        ServerPlayer p = playerByName(server, name);
+        if (p != null) overlayFb(p, key, fallback);
+    }
+
+    public static void kickByName(MinecraftServer server, String name, String key, String fallback) {
+        ServerPlayer p = playerByName(server, name);
+        if (p != null) disconnectFb(p, key, fallback);
+    }
+
+    public static void runServerCommand(MinecraftServer server, String command) {
+        // 조용히 — 이 명령들(gamemode·tp)의 "[Server: …]" 결과가 방장 채팅에 뜨지 않게 한다
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+    }
+
+    // 방장(내 PC)에게만 채팅 한 줄 — 보호 규칙이 무엇을 막았는지 조용히 알릴 때 쓴다.
+    public static void tellHostFb(MinecraftServer server, String key, String fallback, Object... args) {
+        if (server == null) return;
+        ServerPlayer host = server.getPlayerList().getPlayer(kfc.udp.client.KfcudpClient.currentHostUuid());
+        if (host != null) host.sendSystemMessage(msgFb(key, fallback, args));
+    }
     *///?} else {
     public static Text msg(String text) {
         return Text.literal(text);
@@ -171,9 +247,18 @@ public class P2PBanManager {
         return Text.translatable(key, args);
     }
 
+    // 번역 키 + 영어 대체 문구 — 이 모드의 번역이 없는 클라이언트(바닐라 LAN 접속자 등)에도 키 이름 대신 읽을 수 있는 문장이 간다.
+    public static Text msgFb(String key, String fallback, Object... args) {
+        return Text.translatableWithFallback("instant-p2p." + key, fallback, args);
+    }
+
     /** 명령 실행자에게 피드백 한 줄 — sendFeedback → sendSuccess 개명(26.1). */
     private static void feedback(ServerCommandSource src, String text) {
         src.sendFeedback(() -> msg(text), false);
+    }
+
+    private static void feedbackFb(ServerCommandSource src, String key, String fallback, Object... args) {
+        src.sendFeedback(() -> msgFb(key, fallback, args), false);
     }
 
     /** LAN(방)이 열려 있는지 — isRemote → isPublished 개명(26.1). */
@@ -195,6 +280,44 @@ public class P2PBanManager {
 
     private static void disconnect(ServerPlayerEntity player, String reason) {
         player.networkHandler.disconnect(msg(reason));
+    }
+
+    private static void disconnectFb(ServerPlayerEntity player, String key, String fallback, Object... args) {
+        player.networkHandler.disconnect(msgFb(key, fallback, args));
+    }
+
+    /** 다른 클래스(채팅 도배 킥 등)가 쓰는 킥 — 이 모드의 번역 키로 안내한다. */
+    public static void kickFb(ServerPlayerEntity player, String key, String fallback, Object... args) {
+        disconnectFb(player, key, fallback, args);
+    }
+
+    /** 화면 위쪽 한 줄 안내(채팅창에 쌓지 않는다). */
+    public static void overlayFb(ServerPlayerEntity player, String key, String fallback, Object... args) {
+        player.sendMessage(msgFb(key, fallback, args), true);
+    }
+
+    /** 이름으로 찾은 접속자에게 안내하거나 내보낸다 / 서버 콘솔 권한으로 명령 실행(게임 모드·텔레포트 — 버전마다 다른 API 를 피한다). */
+    public static void overlayByName(MinecraftServer server, String name, String key, String fallback) {
+        ServerPlayerEntity p = playerByName(server, name);
+        if (p != null) overlayFb(p, key, fallback);
+    }
+
+    public static void kickByName(MinecraftServer server, String name, String key, String fallback) {
+        ServerPlayerEntity p = playerByName(server, name);
+        if (p != null) disconnectFb(p, key, fallback);
+    }
+
+    public static void runServerCommand(MinecraftServer server, String command) {
+        // executeWithPrefix 는 1.21.10 에서 사라졌다 — 파싱 후 실행하는 길은 모든 버전에 있다.
+        var manager = server.getCommandManager();
+        manager.execute(manager.getDispatcher().parse(command, server.getCommandSource().withSilent()), command); // 조용히 — "[Server: …]" 결과가 방장 채팅에 뜨지 않게
+    }
+
+    /** 방장(내 PC)에게만 채팅 한 줄 — 보호 규칙이 무엇을 막았는지 조용히 알릴 때 쓴다. */
+    public static void tellHostFb(MinecraftServer server, String key, String fallback, Object... args) {
+        if (server == null) return;
+        ServerPlayerEntity host = server.getPlayerManager().getPlayer(kfc.udp.client.KfcudpClient.currentHostUuid());
+        if (host != null) host.sendMessage(msgFb(key, fallback, args));
     }
     //?}
 
@@ -262,8 +385,7 @@ public class P2PBanManager {
     //?}
 
     /**
-     * OP 부여·회수는 방장만 쓸 수 있다 — OP를 받은 사람도 못 쓴다. OP는 명령어 권한 레벨 4 전체(치트 포함)에
-     * kick/ban까지 주는 권한이라, OP끼리 서로 줄 수 있으면 방장이 모르는 사이 방 전체 권한이 퍼진다.
+     * OP 부여·회수는 방장만 쓸 수 있다 — OP를 받은 사람도 못 쓴다. OP는 치트 명령어에 더해 우리 kick/ban까지 주는 권한이라, OP끼리 서로 줄 수 있으면 방장이 모르는 사이 방 전체 권한이 퍼진다.
      */
     //? if >=26.1 {
     /*static Predicate<CommandSourceStack> requireHost() {
@@ -277,6 +399,29 @@ public class P2PBanManager {
         return src -> {
             MinecraftServer server = src.getServer();
             return server != null && src.getEntity() instanceof ServerPlayerEntity sp && isHost(server, sp);
+        };
+    }
+    //?}
+
+    /**
+     * 채팅 단추([허용]/[내보내기])로 눌리는 명령용 {@link #requireHost}. 1.21.6+ 는 채팅의 클릭 명령이 "권한 없는 가짜 소스로는 안 보이는" 명령이면
+     * (서버가 트리에 restricted 로 표시한다 — 권한 없는 소스로 requirement 를 돌려 본다) 실행 전에 확인 창을 띄운다. 그 가짜 소스는 server 가 null 이라,
+     * 여기서만 통과시키고(= 단추가 확인 없이 바로 실행) 진짜 실행에서는 방장만 쓸 수 있다.
+     */
+    //? if >=26.1 {
+    /*static Predicate<CommandSourceStack> requireHostNoConfirm() {
+        return src -> {
+            MinecraftServer server = src.getServer();
+            if (server == null) return true;
+            return src.getEntity() instanceof ServerPlayer sp && isHost(server, sp);
+        };
+    }
+    *///?} else {
+    static Predicate<ServerCommandSource> requireHostNoConfirm() {
+        return src -> {
+            MinecraftServer server = src.getServer();
+            if (server == null) return true;
+            return src.getEntity() instanceof ServerPlayerEntity sp && isHost(server, sp);
         };
     }
     //?}
@@ -309,6 +454,40 @@ public class P2PBanManager {
                 .map(p -> new ProfileLookup(profileId(p), profileName(p)))
                 .orElse(null);
         //?}
+    }
+
+    // P2POpManager 가 쓰는 얇은 공개 통로 — OP 부여·회수·조회 API 가 버전마다 달라 구현은 여기 한 곳에 둔다.
+    static boolean isOpProfile(MinecraftServer server, ProfileLookup lookup) {
+        return isOp(server, new GameProfile(lookup.id(), lookup.name()));
+    }
+
+    static void grantOpPublic(MinecraftServer server, ProfileLookup lookup, int level) {
+        grantOpAtLevel(server, lookup, level);
+    }
+
+    /**
+     * OP 를 <b>지정한 권한 레벨</b>로 올린다. 바닐라 addToOperators/op(...) 는 서버 기본 레벨을 쓰는데 통합 서버의 기본은 2(치트 명령어)다. 그 기본 대신 레벨을 지정해 파일(ops.json)의 값을 따른다(ban·kick 은
+     * 우리 명령이 OP 소속으로 판단하므로 레벨과 무관하다). 바닐라 ops.json 항목과 같은 JSON 으로 항목을 만들어 OP 목록에 직접 넣는다(이미 있으면 덮어쓴다) — 에라마다 생성자는 달라도 JsonObject 생성자는 같다.
+     */
+    private static void grantOpAtLevel(MinecraftServer server, ProfileLookup lookup, int level) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", lookup.id().toString());
+        o.addProperty("name", lookup.name());
+        o.addProperty("level", level);
+        o.addProperty("bypassesPlayerLimit", false);
+        //? if >=26.1 {
+        /*server.getPlayerList().getOps().add(new net.minecraft.server.players.ServerOpListEntry(o));
+        var sp = server.getPlayerList().getPlayer(lookup.id());
+        if (sp != null) server.getPlayerList().sendPlayerPermissionLevel(sp); // 명령어 트리·권한을 바로 갱신
+        *///?} else {
+        server.getPlayerManager().getOpList().add(new net.minecraft.server.OperatorEntry(o));
+        var sp = server.getPlayerManager().getPlayer(lookup.id());
+        if (sp != null) server.getPlayerManager().sendCommandTree(sp); // 명령어 트리·권한을 바로 갱신
+        //?}
+    }
+
+    static void revokeOpPublic(MinecraftServer server, ProfileLookup lookup) {
+        revokeOp(server, lookup);
     }
 
     /** {@code addToOperators(GameProfile)} → {@code addToOperators(PlayerConfigEntry)} (1.21.9+) → {@code PlayerList.op(NameAndId)} (26.1+) */
@@ -352,6 +531,27 @@ public class P2PBanManager {
         return names;
     }
 
+    /** /op 후보 — 이미 OP 인 사람과 방장은 뺀다(바닐라 /op 와 같다: 이미 준 사람은 자동완성에 안 뜬다). */
+    private static List<String> nonOpOnlineNames(MinecraftServer server) {
+        List<String> names = new ArrayList<>();
+        for (var sp : onlinePlayers(server)) {
+            if (isHost(server, sp.getGameProfile()) || isOp(server, sp.getGameProfile())
+                    || P2POpManager.contains(profileId(sp.getGameProfile()).toString())) continue;
+            names.add(profileName(sp.getGameProfile()));
+        }
+        return names;
+    }
+
+    /** /ban 후보 — 이미 밴된 사람과 방장은 뺀다(바닐라 /ban 과 같다). */
+    private static List<String> unbannedOnlineNames(MinecraftServer server) {
+        List<String> names = new ArrayList<>();
+        for (var sp : onlinePlayers(server)) {
+            if (isHost(server, sp.getGameProfile()) || isPlayerBanned(profileId(sp.getGameProfile()).toString())) continue;
+            names.add(profileName(sp.getGameProfile()));
+        }
+        return names;
+    }
+
     /** 밴된 플레이어 이름 */
     private static synchronized List<String> bannedNames() {
         List<String> names = new ArrayList<>();
@@ -363,7 +563,27 @@ public class P2PBanManager {
 
     /** 밴된 IP */
     private static synchronized List<String> bannedIpList() {
-        return new ArrayList<>(bannedIps.keySet());
+        List<String> tags = new ArrayList<>();
+        for (String ip : bannedIps.keySet()) tags.add(ipTag(ip)); // 자동완성에 실제 IP 를 띄우지 않는다 — 방장이 OP 에게 접속자 IP 를 보여 주는 셈이 된다
+        return tags;
+    }
+
+    /** 밴된 IP 의 짧은 표식(SHA-256 앞 4바이트 hex) — {@code /pardon-ip} 이 이 표식이나 실제 IP 를 받는다. */
+    private static String ipTag(String ip) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(ip.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(d, 0, 4);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return "?";
+        }
+    }
+
+    private static synchronized String resolveBannedIp(String arg) {
+        if (bannedIps.containsKey(arg)) return arg;
+        for (String ip : bannedIps.keySet()) {
+            if (ipTag(ip).equalsIgnoreCase(arg)) return ip;
+        }
+        return arg;
     }
 
     //? if >=26.1 {
@@ -373,9 +593,21 @@ public class P2PBanManager {
             (ctx, b) -> SharedSuggestionProvider.suggest(bannedNames(), b);
     private static final SuggestionProvider<CommandSourceStack> BANNED_IPS_LIST =
             (ctx, b) -> SharedSuggestionProvider.suggest(bannedIpList(), b);
+    private static final SuggestionProvider<CommandSourceStack> OP_CANDIDATES =
+            (ctx, b) -> SharedSuggestionProvider.suggest(nonOpOnlineNames(ctx.getSource().getServer()), b);
+    private static final SuggestionProvider<CommandSourceStack> BAN_CANDIDATES =
+            (ctx, b) -> SharedSuggestionProvider.suggest(unbannedOnlineNames(ctx.getSource().getServer()), b);
     // 현재 OP인 플레이어 이름 자동완성 (deop 용)
+    private static final SuggestionProvider<CommandSourceStack> PENDING_NAMES =
+            (ctx, b) -> SharedSuggestionProvider.suggest(AdmitGate.pendingNames(), b);
+    private static final SuggestionProvider<CommandSourceStack> ADMITTED_NAMES =
+            (ctx, b) -> SharedSuggestionProvider.suggest(AdmitGate.trustedNames(), b);
     private static final SuggestionProvider<CommandSourceStack> OP_NAMES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(ctx.getSource().getServer().getPlayerList().getOpNames(), b);
+            (ctx, b) -> {
+                java.util.Set<String> all = new java.util.LinkedHashSet<>(java.util.Arrays.asList(ctx.getSource().getServer().getPlayerList().getOpNames()));
+                all.addAll(P2POpManager.names());
+                return SharedSuggestionProvider.suggest(all, b);
+            };
     *///?} else {
     private static final SuggestionProvider<ServerCommandSource> ONLINE_PLAYERS =
             (ctx, b) -> CommandSource.suggestMatching(onlinePlayerNames(ctx.getSource().getServer()), b);
@@ -383,9 +615,21 @@ public class P2PBanManager {
             (ctx, b) -> CommandSource.suggestMatching(bannedNames(), b);
     private static final SuggestionProvider<ServerCommandSource> BANNED_IPS_LIST =
             (ctx, b) -> CommandSource.suggestMatching(bannedIpList(), b);
+    private static final SuggestionProvider<ServerCommandSource> OP_CANDIDATES =
+            (ctx, b) -> CommandSource.suggestMatching(nonOpOnlineNames(ctx.getSource().getServer()), b);
+    private static final SuggestionProvider<ServerCommandSource> BAN_CANDIDATES =
+            (ctx, b) -> CommandSource.suggestMatching(unbannedOnlineNames(ctx.getSource().getServer()), b);
     // 현재 OP인 플레이어 이름 자동완성 (deop 용)
+    private static final SuggestionProvider<ServerCommandSource> PENDING_NAMES =
+            (ctx, b) -> CommandSource.suggestMatching(AdmitGate.pendingNames(), b);
+    private static final SuggestionProvider<ServerCommandSource> ADMITTED_NAMES =
+            (ctx, b) -> CommandSource.suggestMatching(AdmitGate.trustedNames(), b);
     private static final SuggestionProvider<ServerCommandSource> OP_NAMES =
-            (ctx, b) -> CommandSource.suggestMatching(ctx.getSource().getServer().getPlayerManager().getOpNames(), b);
+            (ctx, b) -> {
+                java.util.Set<String> all = new java.util.LinkedHashSet<>(java.util.Arrays.asList(ctx.getSource().getServer().getPlayerManager().getOpNames()));
+                all.addAll(P2POpManager.names());
+                return CommandSource.suggestMatching(all, b);
+            };
     //?}
 
     // -------------------------------------------------------------------------
@@ -411,30 +655,22 @@ public class P2PBanManager {
     }
 
     private static void loadMap(Path path, Map<String, JsonObject> map, String key) {
-        if (!Files.exists(path)) return;
-        try (Reader r = new FileReader(path.toFile())) {
-            JsonArray arr = GSON.fromJson(r, JsonArray.class);
-            if (arr == null) return;
-            for (JsonElement e : arr) {
+        JsonArray arr = JsonFiles.readArray(path); // 깨진 파일은 치워 두고 새로 시작 — 첫 저장이 덮어써 남은 밴까지 잃지 않게
+        if (arr == null) return;
+        for (JsonElement e : arr) {
+            try {
                 JsonObject o = e.getAsJsonObject();
                 if (o.has(key)) map.put(o.get(key).getAsString(), o);
+            } catch (Exception ex) { // 항목 하나가 이상해도 나머지 밴을 버리지 않는다
+                LOG.warn("[instant-p2p] skipped a bad entry in {}", path.getFileName());
             }
-        } catch (Exception e) {
-            LOG.warn("[instant-p2p] load failed: {}", e.getMessage());
         }
     }
 
     private static void save(Path path, Map<String, JsonObject> map) {
-        try {
-            Files.createDirectories(CONFIG_DIR);
-            JsonArray arr = new JsonArray();
-            map.values().forEach(arr::add);
-            try (Writer w = new FileWriter(path.toFile())) {
-                GSON.toJson(arr, w);
-            }
-        } catch (Exception e) {
-            LOG.warn("[instant-p2p] save failed: {}", e.getMessage());
-        }
+        JsonArray arr = new JsonArray();
+        map.values().forEach(arr::add);
+        JsonFiles.writeAtomic(path, arr);
     }
 
     // -------------------------------------------------------------------------
@@ -496,6 +732,25 @@ public class P2PBanManager {
     /** {@link #pardonPlayer}는 이름으로 찾지만(사람이 명령어로 칠 때 편함), 방
      * 목록 화면(RoomListScreen)의 차단 해제 클릭은 이미 UUID를 들고 있으므로
      * 이름 매칭 없이 정확히 그 항목만 지운다. */
+    /** 서버에 알릴 접근 제어(방장의 밴·허용 목록) — 서버가 접속 협상 전에 적용한다(서버 roomacl.go). */
+    public static String aclJson() {
+        JsonObject o = new JsonObject();
+        JsonArray banned = new JsonArray();
+        synchronized (P2PBanManager.class) {
+            for (String u : bannedPlayers.keySet()) banned.add(u.replace("-", ""));
+        }
+        o.add("banned", banned);
+        java.util.List<String> allow = P2PWhitelistManager.allowListOrNull();
+        if (allow == null) {
+            o.add("allow", com.google.gson.JsonNull.INSTANCE);
+        } else {
+            JsonArray a = new JsonArray();
+            for (String u : allow) a.add(u.replace("-", ""));
+            o.add("allow", a);
+        }
+        return o.toString();
+    }
+
     public static void pardonPlayerByUuid(String uuid) {
         boolean removed;
         synchronized (P2PBanManager.class) {
@@ -506,6 +761,7 @@ public class P2PBanManager {
             }
         }
         if (!removed) return;
+        QuicBridge.aclChanged();
         QuicBridge.republishPublicRoomIfActive();
         kfc.udp.client.ChatHideSync.apply(uuid, false); // 바닐라 숨기기도 같이 해제
     }
@@ -624,6 +880,12 @@ public class P2PBanManager {
 
     public static void unregisterTunnelPort(int localPort) {
         tunnelPortToIp.remove(localPort);
+        tunnelPortType.remove(localPort);
+    }
+
+    /** 터널 포트에 그 연결이 중계인지 읽는 함수를 달아 둔다(IP 밴 매핑과 별개 — 중계 출처도 등록한다). */
+    public static void registerTunnelType(int localPort, java.util.function.Supplier<Boolean> relayed) {
+        if (relayed != null) tunnelPortType.put(localPort, relayed);
     }
 
     /** 터널 뒤의 진짜 IP. 매핑이 없으면 소켓 주소 그대로. */
@@ -650,6 +912,11 @@ public class P2PBanManager {
 
     /** 참여 메시지에 (직결 통신)/(중계 통신) 접미사를 붙일 때 사용. null이면 QUIC 터널이 아니거나 아직 모름. */
     public static Boolean connectionTypeOf(UUID uuid) {
+        java.util.function.Supplier<Boolean> type = uuidToType.get(uuid);
+        if (type != null) {
+            Boolean b = type.get();
+            if (b != null) return b;
+        }
         String ip = realIpOf(uuid);
         return ip != null ? connectionTypeByIp.get(ip) : null;
     }
@@ -688,20 +955,20 @@ public class P2PBanManager {
         // 방장(싱글플레이 오너)은 어떤 경우에도 막지 않는다
         if (isHost(server, profile)) return null;
 
-        // 아래 정원 판정(hasPerk)과, 바로 뒤에 계산돼 캐시되는 탭 목록 배지가 이 순간의 등급
-        // 목록으로 결정된다 — 그래서 여기서 짧게 기다려 roles.json을 최신으로 맞춘다. 이게 없으면
-        // 새로고침이 비동기라 첫 접속만 낡은 등급으로 처리되고 두 번째 접속부터 맞았다.
-        RoomRoles.ensureFreshForLogin(server);
-
         String realIp = resolveRealIp(address);
         if (realIp != null) uuidToRealIp.put(profileId(profile), realIp);
+        if (address instanceof InetSocketAddress isa) { // 이 접속자의 통신 방식 — 터널 포트로 찾는다
+            java.util.function.Supplier<Boolean> type = tunnelPortType.get(isa.getPort());
+            if (type != null) uuidToType.put(profileId(profile), type);
+            else uuidToType.remove(profileId(profile));
+        }
 
         // IP는 로그에 남기지 않는다 — 방장이 버그 리포트로 로그를 그대로 공유하면
         // 접속자의 실제 IP가 텍스트로 박제된다. 닉네임만으로 충분히 추적 가능.
         String uuid = profileId(profile).toString();
         if (isPlayerBanned(uuid)) {
             LOG.info("[instant-p2p] login refused (banned): {}", profileName(profile));
-            return msg("§cYou are banned: " + getBanReason(uuid));
+            return msgFb("msg.login_banned", "§cYou are banned: %s", getBanReason(uuid));
         }
         // 등급자에게 추방당한 상태라면 그 추방을 건 사람들이 전부 나가거나 풀어줄 때까지 재입장
         // 자체를 막는다(ExpelManager 클래스 주석 참고) — 방장은 이 지점에 오기 전에 이미 위에서
@@ -716,8 +983,17 @@ public class P2PBanManager {
         }
         if (realIp != null && isIpBanned(realIp)) {
             LOG.info("[instant-p2p] login refused (ip banned): {}", profileName(profile));
-            return msg("§cYour IP is banned: " + getIpBanReason(realIp));
+            return msgFb("msg.login_ip_banned", "§cYour IP is banned: %s", getIpBanReason(realIp));
         }
+        // 아래 정원 판정(hasPerk)과, 바로 뒤에 계산돼 캐시되는 탭 목록 배지가 이 순간의 등급
+        // 목록으로 결정된다 — 그래서 여기서 짧게 기다려 roles.json을 최신으로 맞춘다. 이게 없으면
+        // 새로고침이 비동기라 첫 접속만 낡은 등급으로 처리되고 두 번째 접속부터 맞았다.
+        // 밴·추방·화이트리스트·IP 밴으로 이미 거절될 사람 앞에서는 기다리지 않는다 — 그런 계정이 접속을 반복해 방장의 서버 스레드를 붙들지 못하게.
+        if (loginTooOften(profileId(profile))) {
+            LOG.info("[instant-p2p] login refused (rejoining too often): {}", profileName(profile));
+            return msgFb("msg.login_throttled", "§cYou are reconnecting too often — please wait a couple of minutes");
+        }
+        RoomRoles.ensureFreshForLogin(server);
         // 정원 초과도 같은 지점에서 막아야 join/left 로그가 안 남는다 — 제작자·서포터는 정원을 무시한다
         int max = roomMaxPlayers;
         if (max > 0 && !kfc.udp.client.DevBadge.hasPerk(profileId(profile)) && countedPlayers(server) >= max) {
@@ -749,7 +1025,7 @@ public class P2PBanManager {
         dispatcher.register(literal("ban")
                 .requires(requireAdminOrHost())
                 .then(argument("player", StringArgumentType.word())
-                        .suggests(ONLINE_PLAYERS)
+                        .suggests(BAN_CANDIDATES)
                         .executes(ctx -> executeBan(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "player"), null))
                         .then(argument("reason", StringArgumentType.greedyString())
@@ -800,9 +1076,26 @@ public class P2PBanManager {
         dispatcher.register(literal("op")
                 .requires(requireHost())
                 .then(argument("player", StringArgumentType.word())
-                        .suggests(ONLINE_PLAYERS)
+                        .suggests(OP_CANDIDATES)
                         .executes(ctx -> executeOp(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "player")))));
+
+        // admit / deny / unadmit <player> — 방장 전용: 관전 대기 중인 새 접속자를 허용·거절하고, 허용 목록에서 뺀다(AdmitGate)
+        dispatcher.register(literal("admit")
+                .requires(requireHostNoConfirm())
+                .then(argument("player", StringArgumentType.word())
+                        .suggests(PENDING_NAMES)
+                        .executes(ctx -> executeAdmit(ctx.getSource(), StringArgumentType.getString(ctx, "player"), 0))));
+        dispatcher.register(literal("deny")
+                .requires(requireHostNoConfirm())
+                .then(argument("player", StringArgumentType.word())
+                        .suggests(PENDING_NAMES)
+                        .executes(ctx -> executeAdmit(ctx.getSource(), StringArgumentType.getString(ctx, "player"), 1))));
+        dispatcher.register(literal("unadmit")
+                .requires(requireHostNoConfirm())
+                .then(argument("player", StringArgumentType.word())
+                        .suggests(ADMITTED_NAMES)
+                        .executes(ctx -> executeAdmit(ctx.getSource(), StringArgumentType.getString(ctx, "player"), 2))));
 
         // deop <player> — 방장 전용
         dispatcher.register(literal("deop")
@@ -846,6 +1139,9 @@ public class P2PBanManager {
 
     public static void registerCommands() {
         load();
+        P2POpManager.load(); // config/instant-p2p/ops.json — 방을 열 때 다시 읽는다
+        AdmitGate.load();    // config/instant-p2p/admitted.json — 관전 대기에서 허용했던 사람들
+        AdmitGate.registerTick(); // 대기자를 들어온 자리·시점에 고정
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 registerBanCommands(dispatcher));
     }
@@ -866,21 +1162,26 @@ public class P2PBanManager {
 
         // LAN이 열려 있지 않으면 ban 불가
         if (!isHosting(server)) {
-            feedback(src, "§cCannot ban players while not hosting a room.");
+            feedbackFb(src, "cmd.not_hosting", "§cOnly available while hosting a room.");
             return 0;
         }
 
         // 접속 중이 아니어도 Mojang API/usercache로 조회 (바닐라 ban과 동일)
         ProfileLookup lookup = lookupProfile(server, name);
         if (lookup == null) {
-            feedback(src, "§cCould not find a player named " + name);
+            feedbackFb(src, "cmd.player_not_found", "§cCould not find a player named %s", name);
             return 0;
         }
 
         // 서버 오너(호스터)는 ban 불가
         GameProfile syntheticProfile = new GameProfile(lookup.id(), lookup.name());
         if (isHost(server, syntheticProfile)) {
-            feedback(src, "§cYou cannot ban the room owner.");
+            feedbackFb(src, "cmd.ban_owner", "§cYou cannot ban the room owner.");
+            return 0;
+        }
+
+        if (isPlayerBanned(lookup.id().toString())) {
+            feedbackFb(src, "cmd.ban_already", "§cNothing changed. The player is already banned");
             return 0;
         }
 
@@ -888,9 +1189,9 @@ public class P2PBanManager {
         banPlayer(lookup.id().toString(), lookup.name(), r);
         var online = playerByUuid(server, lookup.id());
         if (online != null) {
-            disconnect(online, "§cYou have been banned: " + r);
+            disconnectFb(online, "msg.disc_banned", "§cYou have been banned: %s", r);
         }
-        feedback(src, "§aBanned " + lookup.name());
+        feedbackFb(src, "cmd.banned", "§aBanned %s", lookup.name());
         return 1;
     }
 
@@ -903,7 +1204,7 @@ public class P2PBanManager {
 
         // LAN이 열려 있지 않으면 ban-ip 불가
         if (!isHosting(server)) {
-            feedback(src, "§cCannot ban players while not hosting a room.");
+            feedbackFb(src, "cmd.not_hosting", "§cOnly available while hosting a room.");
             return 0;
         }
 
@@ -913,15 +1214,20 @@ public class P2PBanManager {
         if (p != null) {
             // 서버 오너(호스터)는 ban-ip 불가
             if (isHost(server, p.getGameProfile())) {
-                feedback(src, "§cYou cannot ban the room owner.");
+                feedbackFb(src, "cmd.ban_owner", "§cYou cannot ban the room owner.");
                 return 0;
             }
             // p.getIp() 는 터널 때문에 항상 127.0.0.1 → 로그인 때 기록한 실제 IP 사용
             ip = realIpOf(profileId(p.getGameProfile()));
             if (ip == null || ip.startsWith("127.")) {
-                feedback(src, "§cCannot resolve the real IP of " + target + ".");
+                feedbackFb(src, "cmd.ip_unresolved", "§cCannot resolve the real IP of %s.", target);
                 return 0;
             }
+        }
+
+        if (isIpBanned(ip)) {
+            feedbackFb(src, "cmd.ip_ban_already", "§cNothing changed. That IP is already banned");
+            return 0;
         }
 
         String r = reason != null ? reason : "Banned by operator.";
@@ -930,10 +1236,11 @@ public class P2PBanManager {
         for (var sp : onlinePlayers(server)) {
             if (isHost(server, sp.getGameProfile())) continue;
             if (finalIp.equals(realIpOf(profileId(sp.getGameProfile())))) {
-                disconnect(sp, "§cYour IP has been banned: " + r);
+                disconnectFb(sp, "msg.disc_ip_banned", "§cYour IP has been banned: %s", r);
             }
         }
-        feedback(src, "§aBanned IP: " + finalIp);
+        if (p != null) feedbackFb(src, "cmd.ip_banned_player", "§aBanned the IP of %s (tag %s)", target, ipTag(finalIp));
+        else feedbackFb(src, "cmd.ip_banned", "§aBanned IP: %s", finalIp);
         return 1;
     }
 
@@ -942,8 +1249,12 @@ public class P2PBanManager {
     *///?} else {
     private static int executePardon(ServerCommandSource src, String name) {
     //?}
+        if (bannedNames().stream().noneMatch(n -> n.equalsIgnoreCase(name))) {
+            feedbackFb(src, "cmd.pardon_none", "§cNothing changed. The player is not banned");
+            return 0;
+        }
         pardonPlayer(name);
-        feedback(src, "§aUnbanned " + name);
+        feedbackFb(src, "cmd.unbanned", "§aUnbanned %s", name);
         return 1;
     }
 
@@ -952,8 +1263,13 @@ public class P2PBanManager {
     *///?} else {
     private static int executePardonIp(ServerCommandSource src, String ip) {
     //?}
-        pardonIp(ip);
-        feedback(src, "§aUnbanned IP: " + ip);
+        String banned = resolveBannedIp(ip);
+        if (!isIpBanned(banned)) {
+            feedbackFb(src, "cmd.pardon_ip_none", "§cNothing changed. That IP is not banned");
+            return 0;
+        }
+        pardonIp(banned);
+        feedbackFb(src, "cmd.ip_unbanned", "§aUnbanned IP: %s", ip); // 사용자가 친 값(표식 또는 IP)만 되돌려 준다
         return 1;
     }
 
@@ -965,23 +1281,23 @@ public class P2PBanManager {
         MinecraftServer server = src.getServer();
 
         if (!isHosting(server)) {
-            feedback(src, "§cCannot kick players while not hosting a room.");
+            feedbackFb(src, "cmd.not_hosting", "§cOnly available while hosting a room.");
             return 0;
         }
 
         var target = playerByName(server, name);
         if (target == null) {
-            feedback(src, "§cCould not find a player named " + name);
+            feedbackFb(src, "cmd.player_not_found", "§cCould not find a player named %s", name);
             return 0;
         }
         if (isHost(server, target.getGameProfile())) {
-            feedback(src, "§cYou cannot kick the room owner.");
+            feedbackFb(src, "cmd.kick_owner", "§cYou cannot kick the room owner.");
             return 0;
         }
 
         String r = reason != null ? reason : "Kicked by an operator.";
         disconnect(target, "§c" + r);
-        feedback(src, "§aKicked " + profileName(target.getGameProfile()));
+        feedbackFb(src, "cmd.kicked", "§aKicked %s", profileName(target.getGameProfile()));
         return 1;
     }
 
@@ -993,18 +1309,49 @@ public class P2PBanManager {
         MinecraftServer server = src.getServer();
 
         if (!isHosting(server)) {
-            feedback(src, "§cCannot op players while not hosting a room.");
+            feedbackFb(src, "cmd.not_hosting", "§cOnly available while hosting a room.");
             return 0;
         }
 
         ProfileLookup lookup = lookupProfile(server, name);
         if (lookup == null) {
-            feedback(src, "§cCould not find a player named " + name);
+            feedbackFb(src, "cmd.player_not_found", "§cCould not find a player named %s", name);
             return 0;
         }
 
-        grantOp(server, lookup);
-        feedback(src, "§aMade " + lookup.name() + " a server operator");
+        // OP 의 기준은 파일(ops.json) — 월드 OP 목록에만 있는 사람은 파일에 올려 준다. 둘 다 있으면 "바뀐 것 없음".
+        boolean inWorld = isOp(server, new GameProfile(lookup.id(), lookup.name()));
+        boolean inFile = P2POpManager.contains(lookup.id().toString());
+        if (inWorld && inFile) {
+            feedbackFb(src, "cmd.op_already", "§cNothing changed. The player already is an operator");
+            return 0;
+        }
+        grantOpAtLevel(server, lookup, 2); // 통합 서버 기본 레벨 — ban·kick 은 우리 명령이 OP 목록 소속으로 판단하므로 레벨이 더 높을 필요가 없다
+        P2POpManager.noteGranted(lookup.id().toString()); // 방을 닫을 때 월드 OP 목록에서 내린다(파일에는 남는다)
+        P2POpManager.add(lookup.id().toString(), lookup.name());
+        feedbackFb(src, "cmd.opped", "§aMade %s a server operator", lookup.name());
+        return 1;
+    }
+
+    // mode 0 = 허용, 1 = 거절(내보냄), 2 = 허용 목록에서 뺌
+    //? if >=26.1 {
+    /*private static int executeAdmit(CommandSourceStack src, String name, int mode) {
+    *///?} else {
+    private static int executeAdmit(ServerCommandSource src, String name, int mode) {
+    //?}
+        MinecraftServer server = src.getServer();
+        if (!isHosting(server)) {
+            feedbackFb(src, "cmd.not_hosting", "§cOnly available while hosting a room.");
+            return 0;
+        }
+        int r = mode == 0 ? AdmitGate.admit(server, name) : mode == 1 ? AdmitGate.deny(server, name) : AdmitGate.untrust(name);
+        if (r == 0) {
+            if (mode == 2) feedbackFb(src, "cmd.unadmit_none", "§cNothing changed. %s is not on the admitted list", name);
+            else feedbackFb(src, "cmd.admit_none", "§cNobody named %s is waiting to be admitted", name);
+            return 0;
+        }
+        feedbackFb(src, mode == 0 ? "cmd.admit_ok" : mode == 1 ? "cmd.deny_ok" : "cmd.unadmit_ok",
+                mode == 0 ? "§aAdmitted %s" : mode == 1 ? "§aRemoved %s" : "§aRemoved %s from the admitted list", name);
         return 1;
     }
 
@@ -1017,12 +1364,19 @@ public class P2PBanManager {
 
         ProfileLookup lookup = lookupProfile(server, name);
         if (lookup == null) {
-            feedback(src, "§cCould not find a player named " + name);
+            feedbackFb(src, "cmd.player_not_found", "§cCould not find a player named %s", name);
             return 0;
         }
 
-        revokeOp(server, lookup);
-        feedback(src, "§aMade " + lookup.name() + " no longer a server operator");
+        boolean inWorld = isOp(server, new GameProfile(lookup.id(), lookup.name()));
+        boolean inFile = P2POpManager.contains(lookup.id().toString());
+        if (!inWorld && !inFile) {
+            feedbackFb(src, "cmd.deop_none", "§cNothing changed. The player is not an operator");
+            return 0;
+        }
+        if (inWorld) revokeOp(server, lookup);
+        P2POpManager.remove(lookup.id().toString()); // 파일에서도 뺀다 — 다음 방부터 OP 가 되지 않는다
+        feedbackFb(src, "cmd.deopped", "§aMade %s no longer a server operator", lookup.name());
         return 1;
     }
 }

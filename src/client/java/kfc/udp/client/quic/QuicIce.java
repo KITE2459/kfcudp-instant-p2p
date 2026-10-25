@@ -81,6 +81,11 @@ final class QuicIce {
             int[] ip = ipv4(p[0]);
             if (ip == null) return null;
             if (ip[0] == 0 || ip[0] == 127 || ip[0] >= 224) return null;
+            if (ip[0] == 169 && ip[1] == 254) return null; // 링크 로컬(클라우드 메타데이터 포함)은 어떤 종류든 거부
+            // srflx·relay 는 공인 주소여야 한다 — 사설·CGNAT 주소를 이 종류로 넣어 방장/접속자가 자기 LAN 을 향해 체크를 쏘게 만들거나 중계 서버가
+            // 그 주소에 권한을 걸게 하지 못하게. 같은 LAN 접속은 host 후보가 맡는다.
+            if (!"host".equals(p[2]) && (ip[0] == 10 || (ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31) || (ip[0] == 192 && ip[1] == 168)
+                    || (ip[0] == 100 && ip[1] >= 64 && ip[1] <= 127))) return null;
             int port;
             try {
                 port = Integer.parseInt(p[1]);
@@ -118,6 +123,11 @@ final class QuicIce {
     private final Map<String, InetSocketAddress> pending = new ConcurrentHashMap<>();
     /** 상대가 알려준 후보 — 여기 없는 주소에서 온 응답은 무시한다. */
     private final List<Candidate> remote = new CopyOnWriteArrayList<>();
+
+    /** 협상이 끝난 접속자의 후보를 치운다 — 방장은 접속이 쌓일수록(공개 방이면 하루 수백 명) 후보와 체크 대상이 끝없이 불어났다. */
+    void removeRemote(java.util.Collection<Candidate> gone) {
+        remote.removeAll(gone);
+    }
     /** 응답이 와서 열린 것이 확인된 경로. 첫 성공을 그대로 쓴다. */
     private volatile InetSocketAddress validated;
     /** 확정된 경로의 상대 후보 종류(host/srflx). 주소를 로그에 남기지 않고도 같은 LAN인지
@@ -198,12 +208,19 @@ final class QuicIce {
     void enableTurn(String turnUrl, String user, String pass) {
         InetSocketAddress server = turnUrl != null ? TurnAllocation.parseUrl(turnUrl) : null;
         if (server == null || user == null || pass == null) return; // 계정을 못 받았으면 중계 없이
+        markKnown(server.getAddress().getHostAddress());
         TurnAllocation alloc = new TurnAllocation(socket, server, user, pass);
         if (alloc.allocate() != null) {
             turn = alloc;
             socket.turn = alloc;
         }
     }
+
+    /** 모르는 주소의 홍수 방어가 켜지고 꺼질 때 불린다(방장이 채팅으로 안내받는다). */
+    volatile java.util.function.Consumer<Boolean> onFlood;
+
+    /** 이 IP 의 패킷은 홍수 방어 중에도 받는다. */
+    void markKnown(String ip) { socket.markKnown(ip); }
 
     DatagramSocket socket() { return socket; }
     boolean isRelayOnly() { return relayOnly; }
@@ -273,6 +290,7 @@ final class QuicIce {
         try {
             InetSocketAddress stunServer = parseStunUrl(stunUrl);
             if (stunServer == null) return null;
+            markKnown(stunServer.getAddress().getHostAddress());
             byte[] txId = Stun.newTransactionId();
             DatagramPacket req = Stun.packet(Stun.bindingRequest(txId), stunServer);
 
@@ -375,6 +393,77 @@ final class QuicIce {
         return out;
     }
 
+    // ── 공인 주소(srflx) 갱신 — 방장은 방을 연 순간 한 번만 STUN 으로 알아내 후보로 내놓았다. ISP 가 IP 를 바꾸거나 공유기가 매핑을 새로 잡으면 그 주소는 죽은 주소가 되고,
+    // 방은 열려 있는데 새 접속자만 "전부 무응답"으로 못 들어오는(이유 없는 연결 장애) 상태가 된다. 주기적으로 다시 물어 달라졌으면 후보를 새로 만든다.
+    private record Reflex(InetSocketAddress server, java.util.function.Consumer<InetSocketAddress> cb) {}
+
+    private final Map<String, Reflex> reflexWaiting = new ConcurrentHashMap<>();
+    private volatile long lastReceiveError;
+
+    boolean hasTurn() { return turn != null; }
+
+    /** 지금 상태로 후보를 다시 만든다(STUN 은 다시 묻지 않고 알려 준 srflx 를 쓴다): 로컬 주소(host) + srflx + 현재 중계. */
+    List<Candidate> regather(InetSocketAddress srflx) {
+        Set<Candidate> out = new LinkedHashSet<>();
+        int port = socket.getLocalPort();
+        if (!SRFLX_ONLY) {
+            for (String ip : localAddresses()) out.add(new Candidate(ip, port, "host"));
+        }
+        if (srflx != null) out.add(new Candidate(srflx.getAddress().getHostAddress(), srflx.getPort(), "srflx"));
+        TurnAllocation alloc = turn;
+        if (alloc != null && alloc.relayedAddress() != null) {
+            InetSocketAddress r = alloc.relayedAddress();
+            out.add(new Candidate(r.getAddress().getHostAddress(), r.getPort(), "relay"));
+        }
+        return new ArrayList<>(out);
+    }
+
+    /** periodMs 마다 STUN 서버에 공인 주소를 묻고 답을 onResult 로 넘긴다. 답은 수신 루프(IceSocket.receive)가 handleReflexResponse 로 가려낸다. */
+    void startReflexRefresh(long periodMs, java.util.function.Consumer<InetSocketAddress> onResult) {
+        InetSocketAddress server = parseStunUrl(stunUrl);
+        if (server == null) return;
+        Thread t = new Thread(() -> {
+            while (!closed.get()) {
+                try {
+                    Thread.sleep(periodMs);
+                    byte[] tx = Stun.newTransactionId();
+                    String k = key(tx);
+                    if (reflexWaiting.size() > 8) reflexWaiting.clear();
+                    reflexWaiting.put(k, new Reflex(server, onResult));
+                    socket.send(Stun.packet(Stun.bindingRequest(tx), server));
+                    Thread.sleep(3_000);
+                    reflexWaiting.remove(k);
+                } catch (InterruptedException e) {
+                    return;
+                } catch (IOException ignored) {
+                    // 이번 회차만 건너뛴다
+                }
+            }
+        }, "quic-ice-reflex");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** 공인 주소 확인 응답이면 처리하고 true. 보낸 서버 주소에서 온 것만 인정한다(남이 가짜 응답으로 후보를 바꾸지 못하게). */
+    boolean handleReflexResponse(byte[] buf, int off, int len, InetSocketAddress from) {
+        if (reflexWaiting.isEmpty() || !Stun.looksLikeStun(buf, off, len) || !Stun.isSuccess(buf, off)) return false;
+        Reflex r = reflexWaiting.remove(key(Stun.transactionId(buf, off)));
+        if (r == null) return false;
+        if (!addrKey(r.server()).equals(addrKey(from))) return true;
+        InetSocketAddress mapped = Stun.mappedAddress(buf, off, len);
+        if (mapped != null) r.cb().accept(mapped);
+        return true;
+    }
+
+    /** 패킷 하나를 처리하다 난 예외 — 그 패킷만 버린다. 로그는 분당 한 번만(패킷 내용은 남기지 않는다). */
+    void noteReceiveError(RuntimeException e) {
+        long now = System.currentTimeMillis();
+        if (now - lastReceiveError > 60_000) {
+            lastReceiveError = now;
+            LOG.warn("[ice] 패킷 처리 중 예외 — 그 패킷만 버린다: {}", e.toString());
+        }
+    }
+
     /** 상대 후보를 추가한다(트리클이라 여러 번 불린다). */
     void addRemote(Candidate c) {
         if (c == null) return;
@@ -387,6 +476,7 @@ final class QuicIce {
             return;
         }
         if (SRFLX_ONLY && "host".equals(c.type())) return;  // 테스트 플래그 — 공인 주소로만 붙는다
+        markKnown(c.ip());
         if (!remote.contains(c)) remote.add(c);
 
         // allocation 이 있으면 상대 IP 에 권한을 걸어 둔다 — 없으면 coturn 이 상대의 첫 패킷을
@@ -429,12 +519,46 @@ final class QuicIce {
      * 우리는 후보를 이미 받아 뒀으니, 대신 1차 대상에서 빼서 같은 효과를 낸다.
      */
     Candidate punchDirectOnly(long timeoutMs, boolean ownLoop) {
-        List<Candidate> direct = new ArrayList<>();
-        for (Candidate c : remote) {
-            if (!"relay".equals(c.type())) direct.add(c);
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        // 후보가 하나라도 올 때까지는 기다리되, 중계 후보만 있고 직결 후보가 없으면 더 기다리지 않는다 — 방장은 host → srflx → relay 순으로 보내므로
+        // relay 가 왔다는 건 직결 후보는 없다는 뜻이다(중계 강제 방·STUN 실패). 예전엔 이때 직결 시도 시간 2초를 그대로 허비했다.
+        while (!closed.get() && System.currentTimeMillis() < deadline) {
+            boolean direct = false, relay = false;
+            for (Candidate c : remote) {
+                if ("relay".equals(c.type())) relay = true;
+                else direct = true;
+            }
+            if (direct) break;
+            if (relay) return null;
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
         }
-        if (direct.isEmpty()) return null;
-        return punch(direct, timeoutMs, ownLoop, false);
+        timeoutMs = Math.max(1, deadline - System.currentTimeMillis());
+        return punch(() -> {
+            List<Candidate> direct = new ArrayList<>();
+            for (Candidate c : remote) {
+                if (!"relay".equals(c.type())) direct.add(c);
+            }
+            return direct;
+        }, timeoutMs, ownLoop, false);
+    }
+
+    /** 상대 후보를 종류별 개수로 — 로그용(주소는 남기지 않는다). */
+    String remoteSummary() {
+        int host = 0, srflx = 0, relay = 0;
+        for (Candidate c : remote) {
+            switch (c.type()) {
+                case "host" -> host++;
+                case "srflx" -> srflx++;
+                case "relay" -> relay++;
+                default -> { }
+            }
+        }
+        return "host " + host + " / srflx " + srflx + " / relay " + relay;
     }
 
     /** 상대가 relay 후보만 내놨는지 — 그러면 저쪽이 중계 강제라 1차(직결)는 해 볼 의미가 없다. */
@@ -462,6 +586,11 @@ final class QuicIce {
      * {@code responsive} 주석 참고).
      */
     Candidate punch(List<Candidate> cands, long timeoutMs, boolean ownLoop, boolean viaRelay) {
+        return punch(() -> cands, timeoutMs, ownLoop, viaRelay);
+    }
+
+    /** 후보 목록을 돌 때마다 새로 받는 버전 — 트리클로 늦게 오는 후보가 시간 안에 도착해도 쓰인다. */
+    Candidate punch(java.util.function.Supplier<List<Candidate>> source, long timeoutMs, boolean ownLoop, boolean viaRelay) {
         // 목록이 비어 있어도 <b>기다린다</b>. 방장은 접속을 감지하자마자 빈 목록으로 들어오고
         // 접속자 후보는 트리클로 나중에 채워진다(CopyOnWriteArrayList) — 여기서 빈 목록을 실패로
         // 치면 방장이 접속자 쪽으로 체크를 한 번도 안 보내서, 방장 NAT 가 접속자의 relay 주소를
@@ -469,10 +598,12 @@ final class QuicIce {
         if (ownLoop) startOwnLoop();
         long deadline = System.currentTimeMillis() + timeoutMs;
         Candidate hit = null;
+        List<Candidate> cands = source.get();
         Candidate bound = viaRelay ? bindRelayFor(cands) : null;
         long nextSend = 0;
         while (hit == null && System.currentTimeMillis() < deadline && !closed.get()) {
             long now = System.currentTimeMillis();
+            cands = source.get();
             if (now >= nextSend) {
                 if (viaRelay && bound == null) bound = bindRelayFor(cands);
                 // 중계로 보내야 하면 채널이 붙은 상대만 때린다. 다른 후보로도 쏘면 그 패킷이
@@ -576,8 +707,16 @@ final class QuicIce {
     private void sendCheck(InetSocketAddress to) {
         try {
             byte[] txId = Stun.newTransactionId();
+            long nowMs = System.currentTimeMillis();
+            if (sentAt.size() > 2000) { // 응답이 안 오는 체크(가짜 후보)가 쌓이지 않게 30초 지난 것을 치운다
+                sentAt.entrySet().removeIf(e -> {
+                    boolean old = nowMs - e.getValue() > 30_000;
+                    if (old) pending.remove(e.getKey());
+                    return old;
+                });
+            }
             pending.put(key(txId), to);
-            sentAt.put(key(txId), System.currentTimeMillis());
+            sentAt.put(key(txId), nowMs);
             // QUIC Initial 과 같은 크기로 보낸다 — 작은 패킷만 통과하는 경로를 열렸다고
             // 판정하지 않으려면 이래야 한다(Stun.paddedBindingRequest 주석).
             socket.send(Stun.packet(Stun.paddedBindingRequest(txId), to));
@@ -601,6 +740,7 @@ final class QuicIce {
             return;
         }
         if (!Stun.isSuccess(buf, off)) return;
+        if (handleReflexResponse(buf, off, p.getLength(), from)) return;
 
         String tx = key(Stun.transactionId(buf, off));
         Probe pr = probes.remove(tx);
@@ -702,6 +842,7 @@ final class QuicIce {
         probe(to, () -> {
             if (addrKey(socket.actual(logical)).equals(k)) return;
             socket.moveTo(logical, to);
+            markKnown(to.getAddress().getHostAddress()); // 확인된 새 경로의 주소 — 홍수 방어가 데이터를 묶지 않게
             // 주소는 남기지 않는다 — 상대의 공인 IP 다.
             LOG.info("[ice] 상대 주소가 바뀌어 새 주소로 옮겼다 — 연결은 그대로");
         });
@@ -793,6 +934,15 @@ final class QuicIce {
          */
         private final Map<String, Integer> relayChannels = new ConcurrentHashMap<>();
 
+        /** 아는 상대 IP(협상한 후보·접속 성공한 상대·STUN/TURN 서버) — 이 밖의 주소가 퍼붓는 패킷은 FloodGuard 가 거른다. */
+        private static final int MAX_KNOWN = 4096;
+        // 접근 순서 LRU — 패킷이 오는(쓰는 중인) 주소는 계속 살아남고, 가득 차면 오래 안 쓴 주소부터 빠진다.
+        private final Map<String, Boolean> knownIps = java.util.Collections.synchronizedMap(
+                new java.util.LinkedHashMap<String, Boolean>(256, 0.75f, true) {
+                    @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> e) { return size() > MAX_KNOWN; }
+                });
+        private final FloodGuard guard;
+
         /**
          * 우리 allocation 을 거쳐 들어온 상대. 이 상대에게는 <b>온 길 그대로</b> allocation 으로만
          * 답한다(채널이 붙기 전에는 보내지 않는다) — 생으로 답하면 우리 실주소가 드러난다.
@@ -812,6 +962,9 @@ final class QuicIce {
         private final Map<String, InetSocketAddress> reverse = new ConcurrentHashMap<>();
         /** QUIC 연결 ID(받는 쪽 ID) → 그 연결의 상대(처음 주소). 새 주소에서 온 패킷이 누구 것인지 여기서 안다. */
         private final Map<String, InetSocketAddress> cidOwner = new ConcurrentHashMap<>();
+        /** 지금 채널을 붙이는 중인 상대(주소 키) — 같은 상대로 스레드를 또 만들지 않게. */
+        private final java.util.Set<String> bindInFlight = ConcurrentHashMap.newKeySet();
+        private static final int MAX_BINDS_IN_FLIGHT = 4;
         /** 상대(처음 주소) → 마지막으로 뭐든 받은 시각 — 경로 감시가 끊김을 판정한다. */
         final Map<String, Long> lastRecv = new ConcurrentHashMap<>();
         /** 우리 연결 ID 길이 — kwik 서버 기본값, 접속자는 QuicClient 가 같은 값으로 맞춘다. short header 에는 길이가 안 실린다. */
@@ -864,7 +1017,15 @@ final class QuicIce {
         IceSocket(QuicIce ice) throws SocketException {
             super(new InetSocketAddress(0));
             this.ice = ice;
+            this.guard = new FloodGuard(on -> {
+                java.util.function.Consumer<Boolean> h = ice.onFlood;
+                if (h != null) h.accept(on);
+            });
             enlargeBuffers();
+        }
+
+        void markKnown(String ip) {
+            if (ip != null) knownIps.put(ip, Boolean.TRUE);
         }
 
         /**
@@ -926,43 +1087,62 @@ final class QuicIce {
         @Override public void receive(DatagramPacket p) throws IOException {
             while (true) {
                 super.receive(p);
-                TurnAllocation alloc = turn;
-                InetSocketAddress from = (InetSocketAddress) p.getSocketAddress();
-
-                // 수신 루프를 깨우는 자기 앞 패킷은 그대로 돌려준다(stopOwnLoop). TCP 중계에서는
-                // 서버 메시지도 자기 주소로 들어오므로 이걸 먼저 걸러야 한다 — 안 그러면 삼켜져서
-                // 루프가 안 멈추고 kwik 의 패킷을 계속 가로챈다.
-                if (isWake(p, from)) return;
-
-                // TURN 서버에서 온 것이면 껍데기를 벗겨 상대가 직접 보낸 것처럼 만든다.
-                if (alloc != null && alloc.fromServer(from)) {
-                    if (!unwrapRelayed(p, alloc)) continue; // 우리가 다룰 게 아니면 버린다
+                try {
+                    if (process(p)) return;
+                } catch (RuntimeException e) {
+                    // 패킷 하나 때문에 수신 루프(= kwik 의 읽기 스레드)가 죽으면 방이 열린 채로 아무도 못 들어오는 상태가 된다 — 버리고 계속한다
+                    ice.noteReceiveError(e);
                 }
-
-                InetSocketAddress src = (InetSocketAddress) p.getSocketAddress();
-                InetSocketAddress logical = reverse.isEmpty() ? null : reverse.get(addrKey(src));
-                if (Stun.looksLikeStun(p.getData(), p.getOffset(), p.getLength())) {
-                    lastRecv.put(addrKey(logical != null ? logical : src), System.currentTimeMillis());
-                    ice.onStun(p); // 출처는 그대로 둔다 — 체크 응답은 실제 주소로 짝을 맞춘다
-                    continue; // QUIC에는 넘기지 않는다
-                }
-                String cid = dcid(p.getData(), p.getOffset(), p.getLength());
-                if (logical == null && cid != null) {
-                    InetSocketAddress owner = cidOwner.get(cid);
-                    if (owner != null && !addrKey(owner).equals(addrKey(src))) {
-                        logical = owner;                    // 아는 연결이 새 주소에서 왔다
-                        ice.validateMove(owner, src);       // 확인되면 보낼 곳도 옮긴다
-                    }
-                }
-                if (logical != null) p.setSocketAddress(logical); // kwik 에는 처음 주소로 보인다
-                InetSocketAddress who = logical != null ? logical : src;
-                if (cid != null) {
-                    if (cidOwner.size() > 4096) cidOwner.clear(); // ponytail: 오래된 연결 ID 를 하나씩 치우는 대신 통째로 비운다
-                    cidOwner.putIfAbsent(cid, who);
-                }
-                lastRecv.put(addrKey(who), System.currentTimeMillis());
-                return;
             }
+        }
+
+        /** 받은 패킷 하나를 처리한다. kwik 에 넘길 QUIC 패킷이면 true, 우리가 다뤘거나 버렸으면 false. */
+        private boolean process(DatagramPacket p) {
+            TurnAllocation alloc = turn;
+            InetSocketAddress from = (InetSocketAddress) p.getSocketAddress();
+
+            // 수신 루프를 깨우는 자기 앞 패킷은 그대로 돌려준다(stopOwnLoop). TCP 중계에서는
+            // 서버 메시지도 자기 주소로 들어오므로 이걸 먼저 걸러야 한다 — 안 그러면 삼켜져서
+            // 루프가 안 멈추고 kwik 의 패킷을 계속 가로챈다.
+            if (isWake(p, from)) return true;
+
+            // TURN 서버에서 온 것이면 껍데기를 벗겨 상대가 직접 보낸 것처럼 만든다.
+            if (alloc != null && alloc.fromServer(from)) {
+                if (!unwrapRelayed(p, alloc)) return false; // 우리가 다룰 게 아니면 버린다
+            } else if (!from.getAddress().isLoopbackAddress()) {
+                // 직접 온 패킷 — 모르는 주소의 홍수는 kwik·STUN 처리에 닿기 전에 버린다(중계로 온 것은 TURN 서버가 이미 걸렀다)
+                String ip = from.getAddress().getHostAddress();
+                if (!guard.admit(ip, knownIps.get(ip) != null, System.currentTimeMillis())) return false;
+            }
+
+            InetSocketAddress src = (InetSocketAddress) p.getSocketAddress();
+            InetSocketAddress logical = reverse.isEmpty() ? null : reverse.get(addrKey(src));
+            if (Stun.looksLikeStun(p.getData(), p.getOffset(), p.getLength())) {
+                if (lastRecv.size() >= 1024) lastRecv.clear(); // 출처를 속인 패킷이 주소마다 항목을 만들어 메모리를 채우지 못하게(진짜 경로는 다음 패킷에 다시 들어간다)
+                lastRecv.put(addrKey(logical != null ? logical : src), System.currentTimeMillis());
+                ice.onStun(p); // 출처는 그대로 둔다 — 체크 응답은 실제 주소로 짝을 맞춘다
+                return false; // QUIC에는 넘기지 않는다
+            }
+            String cid = dcid(p.getData(), p.getOffset(), p.getLength());
+            if (logical == null && cid != null) {
+                InetSocketAddress owner = cidOwner.get(cid);
+                if (owner != null && !addrKey(owner).equals(addrKey(src))) {
+                    logical = owner;                    // 아는 연결이 새 주소에서 왔다
+                    ice.validateMove(owner, src);       // 확인되면 보낼 곳도 옮긴다
+                }
+            }
+            if (logical != null) p.setSocketAddress(logical); // kwik 에는 처음 주소로 보인다
+            InetSocketAddress who = logical != null ? logical : src;
+            if (cid != null) {
+                if (cidOwner.size() >= 4096) { // 가득 차면 하나만 치운다 — 가짜 연결 ID 로 가득 채워 통째로 비우게 하면 모든 연결의 경로 복구가 사라진다
+                    java.util.Iterator<String> it = cidOwner.keySet().iterator();
+                    if (it.hasNext()) { it.next(); it.remove(); }
+                }
+                cidOwner.putIfAbsent(cid, who);
+            }
+            if (lastRecv.size() >= 1024) lastRecv.clear();
+            lastRecv.put(addrKey(who), System.currentTimeMillis());
+            return true;
         }
 
         /**
@@ -995,14 +1175,20 @@ final class QuicIce {
                 int[] payload = Turn.dataPayload(buf, off, len);
                 if (peer == null || payload == null) return false;
                 viaRelayPeers.add(addrKey(peer));
-                if (channelFor(peer) < 0) {
+                // 같은 상대는 한 번에 하나만, 동시에 몇 개까지만 붙인다 — 접속자가 포트를 바꿔 가며 쏘는 패킷마다 스레드를 만들게 두면
+                // 방장 PC 의 스레드가 바닥난다. 못 붙여도 Data indication 으로 계속 전달되므로(채널은 4바이트 절약일 뿐) 잃는 건 없다.
+                if (channelFor(peer) < 0 && bindInFlight.size() < MAX_BINDS_IN_FLIGHT && bindInFlight.add(addrKey(peer))) {
                     // 주소는 로그에 남기지 않는다 — 접속자의 공인 IP 다.
                     LOG.debug("[turn] 중계로 상대 도착 — 채널을 붙인다");
                     // 응답을 기다려야 ChannelData 를 쓸 수 있다. QUIC 이 Initial 을 재전송하므로
                     // 이 한 왕복만큼 핸드셰이크가 늦어질 뿐 실패하지는 않는다.
                     Thread bind = new Thread(() -> {
-                        int ch = alloc.bindChannel(peer);
-                        if (ch >= 0) addRelayPeer(peer, ch);
+                        try {
+                            int ch = alloc.bindChannel(peer);
+                            if (ch >= 0) addRelayPeer(peer, ch);
+                        } finally {
+                            bindInFlight.remove(addrKey(peer));
+                        }
                     }, "quic-turn-bind");
                     bind.setDaemon(true);
                     bind.start();
@@ -1016,6 +1202,7 @@ final class QuicIce {
 
             // Allocate/CreatePermission/ChannelBind/Refresh 응답 — 기다리는 쪽에 넘긴다.
             // TURN 응답은 STUN 형식이라 그냥 두면 아래 STUN 가로채기가 먹어버린다.
+            if (ice.handleReflexResponse(buf, off, len, (InetSocketAddress) p.getSocketAddress())) return false; // STUN 과 TURN 이 같은 주소라 여기로 온다
             alloc.onResponse(buf, off, len);
             return false;
         }
