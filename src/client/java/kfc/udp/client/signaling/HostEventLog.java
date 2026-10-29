@@ -50,7 +50,7 @@ public final class HostEventLog {
     }
 
     private static void tick() {
-        if (!kfc.udp.client.KfcudpClient.isActivePublicRoom()) {
+        if (!kfc.udp.client.KfcudpClient.isRoomActive()) {
             synchronized (lock) {
                 blocks.clear();
             }
@@ -79,7 +79,7 @@ public final class HostEventLog {
     }
 
     private static void emit(JsonObject ev) {
-        if (!kfc.udp.client.KfcudpClient.isActivePublicRoom()) return;
+        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
         kfc.udp.client.quic.QuicBridge.hostLog(ev.toString());
     }
 
@@ -204,7 +204,7 @@ public final class HostEventLog {
 
     public static void block(String uuid, String nick, String dim, int x, int y, int z, boolean placed, String blockId) {
         try {
-            if (!kfc.udp.client.KfcudpClient.isActivePublicRoom()) return;
+            if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
             String d = dimId(dim);
             int cx = x >> 4, cz = z >> 4;
             String key = uuid + "|" + d + "|" + cx + "," + cz;

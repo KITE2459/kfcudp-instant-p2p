@@ -24,7 +24,7 @@ import java.util.Objects;
 final class ReportScreen extends Screen {
 
     /** 서버 report.go 의 분류와 같은 이름 — "title"(방 제목)은 방 목록에서 따로 신고한다. */
-    private static final String[] CATEGORIES = {"harass", "behavior", "illegal", "other"};
+    private static final String[] CATEGORIES = {"harass", "behavior", "money", "illegal", "other"};
 
     //? if >=26.1 {
     /*private static final Component TITLE_TEXT = Component.translatable("instant-p2p.report.title");

@@ -51,6 +51,11 @@ public class ConnectScreenMixin {
         String quicRoom = QuicBridge.parseRoomId(originalAddress);
         if (quicRoom != null) {
             ci.cancel();
+            if (kfc.udp.client.gui.JoinGate.needed()) { // 안전 경고·이용 동의서를 먼저 — 통과하면 같은 접속을 다시 시작한다(그땐 needed()==false)
+                client.execute(() -> kfc.udp.client.gui.JoinGate.run(screen,
+                        () -> ConnectScreen.startConnecting(screen, client, address, serverInfo, quickPlay, cookieStorage)));
+                return;
+            }
             QuicBridge.LOG.debug("[QUIC] Connecting via QUIC"); // 방 코드는 남기지 않는다(로그를 공유하면 남이 들어온다)
             try {
                 int localPort = QuicBridge.start(quicRoom);
@@ -135,6 +140,11 @@ public class ConnectScreenMixin {
         String quicRoom = QuicBridge.parseRoomId(originalAddress);
         if (quicRoom != null) {
             ci.cancel();
+            if (kfc.udp.client.gui.JoinGate.needed()) { // 안전 경고·이용 동의서를 먼저 — 통과하면 같은 접속을 다시 시작한다(그땐 needed()==false)
+                client.execute(() -> kfc.udp.client.gui.JoinGate.run(screen,
+                        () -> ConnectScreen.connect(screen, client, address, serverInfo, quickPlay, cookieStorage)));
+                return;
+            }
             QuicBridge.LOG.debug("[QUIC] Connecting via QUIC"); // 방 코드는 남기지 않는다(로그를 공유하면 남이 들어온다)
             try {
                 int localPort = QuicBridge.start(quicRoom);

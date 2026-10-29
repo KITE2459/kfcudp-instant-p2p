@@ -114,6 +114,17 @@ public class SafetyWarningScreen extends Screen {
         this.acceptKey = acceptKey;
     }
 
+    /** 백그라운드 스레드에서 클라이언트(렌더) 스레드로 넘어간다. */
+    //? if >=26.1 {
+    /*static void runOnClient(Runnable r) {
+        net.minecraft.client.Minecraft.getInstance().execute(r);
+    }
+    *///?} else {
+    static void runOnClient(Runnable r) {
+        net.minecraft.client.MinecraftClient.getInstance().execute(r);
+    }
+    //?}
+
     /** 다른 클래스(동의서 흐름)가 버전 걱정 없이 화면을 띄우는 입구. */
     //? if >=26.1 {
     /*static void open(Screen s) {

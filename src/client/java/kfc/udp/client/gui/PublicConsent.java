@@ -24,7 +24,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 
 /**
- * 공개 방 기능 이용 동의서. 방장은 공개 방을 처음 켤 때("host"), 접속자는 공개 방 목록을 처음 쓸 때("join") 두 쪽짜리 동의서를 본다.
+ * 멀티플레이 이용 동의서(초대코드 방·공개 방 모두). 방장("host")은 방을 처음 열 때(또는 공개 허용을 켤 때), 접속자("join")는 방에 처음 들어가거나 공개 방 목록을 처음 쓸 때 네 쪽짜리 동의서를 본다.
  * [동의]를 누르면 이 PC 에 기록하고(계정별), 서버에는 정품 토큰과 함께 보낸다 — 서버가 토큰에서 계정을, 연결에서 IP 를 직접 읽어 적는다(consent.go).
  * 동의서 문구가 바뀌면 {@link #REV} 를 올린다 — 이전 판에 동의한 사람은 다시 본다.
  */
@@ -32,7 +32,7 @@ public final class PublicConsent {
 
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-consent");
     /** 동의서 판. 문구(lang 의 public_consent.*)를 바꾸면 올린다. */
-    public static final int REV = 1;
+    public static final int REV = 2; // 2: 초대코드 방을 포함한 모든 멀티플레이로 범위를 넓히고 방 안 기록을 명시
     private static final Path FILE = Path.of("config", "instant-p2p", "public_consent.json");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -73,10 +73,7 @@ public final class PublicConsent {
         SafetyWarningScreen.open(new SafetyWarningScreen(parent,
                 k + ".title", k + ".body", 0xFFFFD866, 0xFF201800,
                 last ? "instant-p2p.public_consent.agree" : "instant-p2p.public_consent.next",
-                last ? () -> {
-                    record(role);
-                    afterAgree.run();
-                } : () -> showPage(parent, role, n + 1, afterAgree)));
+                last ? () -> confirm(role, afterAgree) : () -> showPage(parent, role, n + 1, afterAgree)));
     }
 
     private static synchronized void write(String role) {
@@ -104,36 +101,68 @@ public final class PublicConsent {
         }
     }
 
-    /** 이 PC 에 기록하고, 서버에는 백그라운드로 알린다(실패하면 몇 번 다시 시도 — 서버 기록이 동의의 증빙이다). */
-    private static void record(String role) {
-        write(role);
-        sync("POST", "", "{\"rev\":" + REV + ",\"role\":\"" + role + "\"}");
-    }
-
-    private static void sync(String method, String query, String body) {
+    /**
+     * 동의를 <b>서버에 먼저</b> 기록하고(중계서버가 동의 여부를 쥔다 — 서버에 기록이 없으면 방을 열거나 들어갈 수 없다), 받아 준 뒤에만 이 PC 에 적고 afterAgree 를 실행한다.
+     * 서버에 닿지 못하면 진행하지 않고 알림을 띄운다(어차피 서버에 닿지 않으면 방도 못 연다).
+     */
+    private static void confirm(String role, Runnable afterAgree) {
         Thread t = new Thread(() -> {
-            for (int i = 0; i < 5; i++) {
-                try {
-                    HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(MojangAuth.withToken(P2PConfig.SIGNALING_HTTP_URL + "/api/v1/consent" + query)))
-                            .timeout(Duration.ofSeconds(10));
-                    if (body != null) b.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(body));
-                    else b.method(method, HttpRequest.BodyPublishers.noBody());
-                    HttpResponse<String> res = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
-                    if (res.statusCode() / 100 == 2) return;
-                    if (res.statusCode() == 401 || res.statusCode() == 403) return; // 다시 해도 소용없다
-                } catch (InterruptedException e) {
-                    return;
-                } catch (Exception ignored) {
-                    // 네트워크 문제 — 다시 시도
+            boolean ok = post(role);
+            SafetyWarningScreen.runOnClient(() -> {
+                if (ok) {
+                    write(role);
+                    afterAgree.run();
+                } else {
+                    kfc.udp.client.signaling.StreamerRelay.toast("instant-p2p.consent.save_failed.title", "instant-p2p.consent.save_failed.body");
                 }
-                try {
-                    Thread.sleep(3_000L << i);
-                } catch (InterruptedException e) {
-                    return;
-                }
-            }
+            });
         }, "instant-p2p-consent");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** 서버가 동의 기록을 받아 주면 true — 일시적 실패는 몇 번 다시 시도한다. */
+    private static boolean post(String role) {
+        for (int i = 0; i < 3; i++) {
+            try {
+                HttpRequest req = HttpRequest.newBuilder(URI.create(MojangAuth.withToken(P2PConfig.SIGNALING_HTTP_URL + "/api/v1/consent")))
+                        .timeout(Duration.ofSeconds(8))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"rev\":" + REV + ",\"role\":\"" + role + "\"}"))
+                        .build();
+                HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+                if (res.statusCode() / 100 == 2) return true;
+                if (res.statusCode() == 401 || res.statusCode() == 403 || res.statusCode() == 429) return false; // 다시 해도 소용없다
+            } catch (InterruptedException e) {
+                return false;
+            } catch (Exception ignored) {
+                // 네트워크 문제 — 다시 시도
+            }
+            try {
+                Thread.sleep(1_000);
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** 서버가 "동의가 필요하다"고 거절했다 — 이 PC 의 동의 기록(그 역할)을 지워서 다음 시도에 동의서가 다시 뜨게 한다. */
+    public static synchronized void forget(String role) {
+        String me = MojangAuth.currentUuidOrNull();
+        if (me == null) return;
+        try {
+            if (!Files.exists(FILE)) return;
+            JsonObject o = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8)).getAsJsonObject();
+            if (!o.has(me) || !o.get(me).isJsonObject()) return;
+            JsonObject acc = o.getAsJsonObject(me);
+            acc.remove(role);
+            acc.remove(role + "At");
+            Path tmp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
+            Files.writeString(tmp, o.toString(), StandardCharsets.UTF_8);
+            Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            LOG.warn("[consent] 동의 기록을 지우지 못했다: {}", e.toString());
+        }
     }
 }

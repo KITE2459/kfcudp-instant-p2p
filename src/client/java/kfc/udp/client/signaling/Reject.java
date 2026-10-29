@@ -32,7 +32,7 @@ public final class Reject {
     /** 번역 키(모드 lang 의 {@code err.reject.<코드>}) — 모르는 코드는 일반 거절 안내. */
     public static String key(String code) {
         return switch (code) {
-            case "banned", "no-host-perm", "no-public", "host-blocked", "net-full", "too-many-rooms", "too-old", "unofficial", "cooldown", "java-old" -> "err.reject." + code;
+            case "banned", "no-host-perm", "no-public", "host-blocked", "net-full", "too-many-rooms", "too-old", "unofficial", "cooldown", "java-old", "need-consent-host", "need-consent-join" -> "err.reject." + code;
             default -> "err.refused";
         };
     }
@@ -41,6 +41,7 @@ public final class Reject {
     public static String message(String failure) {
         String code = code(failure);
         if (code == null) return null;
+        if (code.startsWith("need-consent-")) kfc.udp.client.gui.PublicConsent.forget(code.substring("need-consent-".length())); // 다음 시도에 동의서가 다시 뜬다
         String text = L10n.t(key(code));
         long until = untilSec(failure);
         if (until > 0) text += " " + L10n.t("err.reject.until").replace("%s", java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm")

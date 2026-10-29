@@ -34,7 +34,7 @@ public final class StreamerRelay {
         P2PConfig.setStreamerRelayDone(true); // 방송인으로 확인된 이상 한 번 처리한 것으로 친다(이미 켜져 있었어도)
         if (P2PConfig.isRelayOnly()) return;  // 이미 켜져 있으면 알릴 변화가 없다
         P2PConfig.setRelayOnly(true);
-        toast();
+        toast("instant-p2p.toast.streamer_relay.title", "instant-p2p.toast.streamer_relay.body");
     }
 
     private static void runOnClient(Runnable r) {
@@ -45,21 +45,22 @@ public final class StreamerRelay {
         //?}
     }
 
-    private static void toast() {
+    /** 마인크래프트 알림(토스트) 한 줄 — 번역 키 두 개(제목·본문). 클라이언트 스레드에서 부른다. */
+    public static void toast(String titleKey, String bodyKey) {
         //? if >=26.2 {
         /*Minecraft mc = Minecraft.getInstance();
         SystemToast.add(mc.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                Component.translatable("instant-p2p.toast.streamer_relay.title"), Component.translatable("instant-p2p.toast.streamer_relay.body"));
+                Component.translatable(titleKey), Component.translatable(bodyKey));
         *///?}
         //? if >=26.1 <26.2 {
         /*Minecraft mc = Minecraft.getInstance();
         SystemToast.add(mc.getToastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                Component.translatable("instant-p2p.toast.streamer_relay.title"), Component.translatable("instant-p2p.toast.streamer_relay.body"));
+                Component.translatable(titleKey), Component.translatable(bodyKey));
         *///?}
         //? if <26.1 {
         MinecraftClient mc = MinecraftClient.getInstance();
         SystemToast.add(mc.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION,
-                Text.translatable("instant-p2p.toast.streamer_relay.title"), Text.translatable("instant-p2p.toast.streamer_relay.body"));
+                Text.translatable(titleKey), Text.translatable(bodyKey));
         //?}
     }
 }

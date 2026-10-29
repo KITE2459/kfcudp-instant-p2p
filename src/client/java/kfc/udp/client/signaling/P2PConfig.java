@@ -153,7 +153,7 @@ public final class P2PConfig {
      * 안전 경고 문구의 개정 번호 — 문구를 크게 바꿀 때 올리면, 이미 "다시 보지 않기"를 누른 사람에게도 새 문구가
      * 한 번 다시 뜬다. (1 = 개정 번호가 없던 첫 문구, 2 = 개인정보·기록 보관 안내 추가)
      */
-    private static final int SAFETY_WARNING_REV = 5;
+    private static final int SAFETY_WARNING_REV = 6;
 
     /** 커스텀 방 생성·접속 전에 뜨는 안전 경고 팝업의 "다시 보지 않기" — 기본은 매번 뜬다. */
     private static volatile boolean safetyWarningDismissed = loadSafetyWarningDismissed();

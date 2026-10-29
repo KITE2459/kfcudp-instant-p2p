@@ -1059,6 +1059,10 @@ public class CustomRoomScreen extends Screen {
     /** Start 버튼 — 이미 켜진 방이어도 항상 방 재시작(새 초대 코드 발급). 방송 허용 경고는 이제
      * 체크박스를 켜는 순간 뜨므로(buildAllowBroadcastCheckbox 참고) 여기선 신경 쓸 필요 없다. */
     private void onStart() {
+        if (!PublicConsent.has("host")) { // 방을 열기 전에 이용 동의서(초대코드 방 포함) — 동의하면 같은 시작을 다시 한다
+            PublicConsent.ask(this, "host", this::onStart);
+            return;
+        }
         //? if >=26.1 {
         /*assert this.minecraft != null;
         String title = this.publicRoom ? this.titleField.getValue().trim() : null;
