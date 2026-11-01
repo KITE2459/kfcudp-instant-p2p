@@ -148,8 +148,6 @@ public class RoomListScreen extends Screen {
     /*private static final Component TITLE_TEXT      = Component.translatable("instant-p2p.room_list.title");
     private static final Component EMPTY_TEXT      = Component.translatable("instant-p2p.room_list.empty");
     private static final Component PUBLIC_OFF_TEXT = Component.translatable("instant-p2p.room_list.public_off");
-    private static final Component USE_PUBLIC_TEXT = Component.translatable("instant-p2p.room_list.use_public");
-    private static final Component CONSENT_NEEDED_TEXT = Component.translatable("instant-p2p.room_list.public_consent_needed");
     private static final Component CODE_LABEL_TEXT = Component.translatable("instant-p2p.join_room.code_label");
     private static final Component JOIN_TEXT       = Component.translatable("instant-p2p.join_room.join");
     private static final Component FORCE_RELAY_TEXT = Component.translatable("instant-p2p.force_relay");
@@ -170,8 +168,6 @@ public class RoomListScreen extends Screen {
     private static final Text TITLE_TEXT      = Text.translatable("instant-p2p.room_list.title");
     private static final Text EMPTY_TEXT      = Text.translatable("instant-p2p.room_list.empty");
     private static final Text PUBLIC_OFF_TEXT = Text.translatable("instant-p2p.room_list.public_off");
-    private static final Text USE_PUBLIC_TEXT = Text.translatable("instant-p2p.room_list.use_public");
-    private static final Text CONSENT_NEEDED_TEXT = Text.translatable("instant-p2p.room_list.public_consent_needed");
     private static final Text CODE_LABEL_TEXT = Text.translatable("instant-p2p.join_room.code_label");
     private static final Text JOIN_TEXT       = Text.translatable("instant-p2p.join_room.join");
     private static final Text FORCE_RELAY_TEXT = Text.translatable("instant-p2p.force_relay");
@@ -245,17 +241,6 @@ public class RoomListScreen extends Screen {
         this.rows = Math.max(1, avail / ROW_MIN);
         this.rowStep = Math.max(ROW_MIN, Math.min(ROW_MAX, avail / this.rows));
         this.listTop = LIST_Y + Math.max(0, (avail - this.rows * this.rowStep) / 2);
-    }
-
-    /** 공개 방 목록 이용 동의 여부 — 기본은 꺼져 있고(목록을 받아 오지 않는다) 가운데 [공개 방 사용하기]로 동의서를 본 뒤에만 켜진다. 화면을 열 때 한 번 읽는다. */
-    private boolean consented;
-
-    private void publicConsented() {
-        //? if >=26.1 {
-        /*this.rebuildWidgets();
-        *///?} else {
-        this.clearAndInit();
-        //?}
     }
 
     //? if >=26.1 {
@@ -408,15 +393,7 @@ public class RoomListScreen extends Screen {
         );
 
         this.setInitialFocus(this.codeField);
-        this.consented = PublicConsent.has("join");
-        if (this.consented) {
-            this.browser.start();
-        } else {
-            int by = (LIST_Y + this.divider2Y) / 2 - 10;
-            this.emptyLabel.setY(by - 16);
-            this.addRenderableWidget(Button.builder(USE_PUBLIC_TEXT, b -> PublicConsent.ask(this, "join", this::publicConsented))
-                    .bounds(cx - 70, by, 140, 20).build());
-        }
+        this.browser.start();
         this.refreshRooms();
         this.updateCleanupButton();
     }
@@ -582,15 +559,7 @@ public class RoomListScreen extends Screen {
         );
 
         this.setInitialFocus(this.codeField);
-        this.consented = PublicConsent.has("join");
-        if (this.consented) {
-            this.browser.start();
-        } else {
-            int by = (LIST_Y + this.divider2Y) / 2 - 10;
-            this.emptyLabel.setY(by - 16);
-            this.addDrawableChild(ButtonWidget.builder(USE_PUBLIC_TEXT, b -> PublicConsent.ask(this, "join", this::publicConsented))
-                    .dimensions(cx - 70, by, 140, 20).build());
-        }
+        this.browser.start();
         this.refreshRooms();
         this.updateCleanupButton();
     }
@@ -721,7 +690,7 @@ public class RoomListScreen extends Screen {
 
     /** 채널 설정 화면에서 적용을 눌렀을 때 — 새 채널들의 lobby로 다시 구독하고 보이던 목록은 비운다. */
     void onChannelsChanged() {
-        if (this.consented) this.browser.restart();
+        this.browser.restart();
         this.shown.clear();
         this.missingSince.clear();
         this.firstSeen.clear();
@@ -825,7 +794,7 @@ public class RoomListScreen extends Screen {
             this.emptyLabel.visible = rooms.isEmpty();
             // 서버가 공방을 닫아 뒀으면 목록이 비는 게 정상이다 — "방이 없다"로 두면 고장으로
             // 읽힌다(PublicRoomBrowser.publicRoomsEnabled 주석). 초대코드는 그대로 된다.
-            this.emptyLabel.setMessage(!this.consented ? CONSENT_NEEDED_TEXT : PublicRoomBrowser.publicRoomsEnabled() ? EMPTY_TEXT : PUBLIC_OFF_TEXT);
+            this.emptyLabel.setMessage(PublicRoomBrowser.publicRoomsEnabled() ? EMPTY_TEXT : PUBLIC_OFF_TEXT);
             this.emptyLabel.setX(this.width / 2 - this.emptyLabel.getWidth() / 2);
         }
         if (this.quickStartButton != null) this.quickStartButton.active = !this.joinableRooms().isEmpty();

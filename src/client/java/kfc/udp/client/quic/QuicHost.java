@@ -247,6 +247,7 @@ public final class QuicHost {
         LOG.info("[quic-host] listening port={} target={}:{}", agent.localPort(), targetHost, targetPort);
         // 공인 주소가 바뀌었는지 30초마다 확인한다 — 방을 열 때 알아낸 주소가 죽은 주소가 되면 새 접속자만 못 들어온다(QuicIce 의 같은 이름 주석).
         agent.startReflexRefresh(30_000, this::onReflexive);
+        agent.startRelayWatch(60_000, () -> candidates = agent.withCurrentRelay(candidates)); // 중계 경로가 죽으면 새로 잡고, 새 접속자에게는 새 중계 주소를 알린다
 
         openLobby();
     }

@@ -317,13 +317,6 @@ public class CustomRoomScreen extends Screen {
                 .pos(cx - 155, ROW3_Y)
                 .selected(this.publicRoom)
                 .onValueChange((cb, value) -> {
-                    if (value && !PublicConsent.has("host")) { // 공개 방을 처음 켜는 순간 동의서 — 취소하면 이 화면이 다시 그려져 체크가 풀린다
-                        this.publicRoom = false;
-                        this.titleField.visible = false;
-                        this.refreshSettingsApplyButton();
-                        PublicConsent.ask(this, "host", this::publicConsented);
-                        return;
-                    }
                     this.publicRoom = value;
                     this.titleField.visible = value;
                     this.refreshSettingsApplyButton();
@@ -485,13 +478,6 @@ public class CustomRoomScreen extends Screen {
                         .checked(this.publicRoom)
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(PUBLIC_TOOLTIP_TEXT))
                         .callback((cb, value) -> {
-                            if (value && !PublicConsent.has("host")) { // 공개 방을 처음 켜는 순간 동의서 — 취소하면 이 화면이 다시 그려져 체크가 풀린다
-                                this.publicRoom = false;
-                                this.titleField.visible = false;
-                                this.refreshSettingsApplyButton();
-                                PublicConsent.ask(this, "host", this::publicConsented);
-                                return;
-                            }
                             this.publicRoom = value;
                             this.titleField.visible = value;
                             this.refreshSettingsApplyButton();
@@ -656,13 +642,6 @@ public class CustomRoomScreen extends Screen {
                         .checked(this.publicRoom)
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(PUBLIC_TOOLTIP_TEXT))
                         .callback((cb, value) -> {
-                            if (value && !PublicConsent.has("host")) { // 공개 방을 처음 켜는 순간 동의서 — 취소하면 이 화면이 다시 그려져 체크가 풀린다
-                                this.publicRoom = false;
-                                this.titleField.visible = false;
-                                this.refreshSettingsApplyButton();
-                                PublicConsent.ask(this, "host", this::publicConsented);
-                                return;
-                            }
                             this.publicRoom = value;
                             this.titleField.visible = value;
                             this.refreshSettingsApplyButton();
@@ -992,16 +971,6 @@ public class CustomRoomScreen extends Screen {
         }
     }
 
-    /** 동의서에 동의했다 — 공개 방을 켠 상태로 화면을 다시 만든다(체크박스는 만든 뒤 상태를 못 바꾸는 위젯이라 통째로 다시 그린다). */
-    private void publicConsented() {
-        this.publicRoom = true;
-        //? if >=26.1 {
-        /*this.rebuildWidgets();
-        *///?} else {
-        this.clearAndInit();
-        //?}
-    }
-
     /** 경고 팝업 — 취소(Esc/취소 버튼)하면 SafetyWarningScreen이 그냥 이 화면(parent)으로
      * 돌아가고, 그 복귀가 init()을 다시 돌려 체크박스가 (이 값을 아직 안 바꿨으니) 저절로
      * 해제된 채로 다시 그려진다 — 별도 되돌리기 코드가 필요 없다. 확인(계속하기)했을 때만
@@ -1059,10 +1028,6 @@ public class CustomRoomScreen extends Screen {
     /** Start 버튼 — 이미 켜진 방이어도 항상 방 재시작(새 초대 코드 발급). 방송 허용 경고는 이제
      * 체크박스를 켜는 순간 뜨므로(buildAllowBroadcastCheckbox 참고) 여기선 신경 쓸 필요 없다. */
     private void onStart() {
-        if (!PublicConsent.has("host")) { // 방을 열기 전에 이용 동의서(초대코드 방 포함) — 동의하면 같은 시작을 다시 한다
-            PublicConsent.ask(this, "host", this::onStart);
-            return;
-        }
         //? if >=26.1 {
         /*assert this.minecraft != null;
         String title = this.publicRoom ? this.titleField.getValue().trim() : null;

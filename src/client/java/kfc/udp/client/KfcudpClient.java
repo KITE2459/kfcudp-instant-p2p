@@ -341,15 +341,15 @@ public class KfcudpClient implements ClientModInitializer {
                                 boolean publicRoom, String title) {}
     //?}
 
-    // "Custom Room"/"Join Room" 버튼 — 예전엔 안전 경고 팝업을 먼저 보여 줬지만, 그 내용은 이용 동의서 첫 장으로 합쳤다. 동의는 실제로 방을 열거나 들어가는 순간
-    // (CustomRoomScreen.onStart, ConnectScreenMixin → JoinGate)에 받는다.
+    // "Custom Room"/"Join Room" 버튼 — 예전엔 안전 경고 팝업을 먼저 보여 줬지만, 그 내용은 이용 동의서 첫 장으로 합쳤다. 동의는 두 화면에 들어가는 순간
+    // — 커스텀 방 만들기·방 들어가기 화면에 들어갈 때 딱 한 번(PublicConsent.ask) 받는다.
     //? if >=26.1 {
     /*private static void kfcudp$openWithSafetyWarning(net.minecraft.client.Minecraft client, Screen parent, Screen target) {
-        client.setScreenAndShow(target);
+        kfc.udp.client.gui.PublicConsent.ask(parent, () -> client.setScreenAndShow(target));
     }
     *///?} else {
     private static void kfcudp$openWithSafetyWarning(MinecraftClient client, Screen parent, Screen target) {
-        client.setScreen(target);
+        kfc.udp.client.gui.PublicConsent.ask(parent, () -> client.setScreen(target));
     }
     //?}
 
@@ -1183,8 +1183,7 @@ public class KfcudpClient implements ClientModInitializer {
                                        boolean publicRoom, String title) {
     //?}
         if (client.player == null) return;
-        publicRoom = publicRoom && kfc.udp.client.gui.PublicConsent.has("host"); // 동의서에 동의한 계정만 공개 방을 연다(화면 밖 경로로 켜지는 것까지 막는다)
-        if (!kfc.udp.client.gui.PublicConsent.has("host")) return; // 이용 동의서에 동의한 계정만 방을 연다(초대코드 방 포함 — 화면 밖 경로까지 막는다)
+        if (!kfc.udp.client.gui.PublicConsent.hasAll()) return; // 이용 동의서에 동의한 계정만 방을 연다(초대코드 방 포함 — 화면 밖 경로까지 막는다)
 
         IntegratedServer server = kfcudp$hostServer(client);
         if (server == null) {
@@ -1222,8 +1221,7 @@ public class KfcudpClient implements ClientModInitializer {
                                      boolean publicRoom, String title) {
     //?}
         if (client.player == null) return;
-        publicRoom = publicRoom && kfc.udp.client.gui.PublicConsent.has("host"); // 동의서에 동의한 계정만 공개 방을 연다(화면 밖 경로로 켜지는 것까지 막는다)
-        if (!kfc.udp.client.gui.PublicConsent.has("host")) return; // 이용 동의서에 동의한 계정만 방을 연다(초대코드 방 포함 — 화면 밖 경로까지 막는다)
+        if (!kfc.udp.client.gui.PublicConsent.hasAll()) return; // 이용 동의서에 동의한 계정만 방을 연다(초대코드 방 포함 — 화면 밖 경로까지 막는다)
         IntegratedServer server = kfcudp$hostServer(client);
         if (server == null) return;
 
@@ -1344,7 +1342,6 @@ public class KfcudpClient implements ClientModInitializer {
         if (activeInviteCode == null || client.player == null) return false;
         IntegratedServer server = client.getSingleplayerServer();
         if (server == null) return false;
-        publicRoom = publicRoom && kfc.udp.client.gui.PublicConsent.has("host"); // 동의서에 동의한 계정만 공개 방을 연다(화면 밖 경로로 켜지는 것까지 막는다)
 
         int oldMaxPlayers = activeMaxPlayers;
         activeMaxPlayers = maxPlayers;
@@ -1474,7 +1471,6 @@ public class KfcudpClient implements ClientModInitializer {
         if (activeInviteCode == null || client.player == null) return false;
         IntegratedServer server = client.getServer();
         if (server == null) return false;
-        publicRoom = publicRoom && kfc.udp.client.gui.PublicConsent.has("host"); // 동의서에 동의한 계정만 공개 방을 연다(화면 밖 경로로 켜지는 것까지 막는다)
 
         int oldMaxPlayers = activeMaxPlayers;
         activeMaxPlayers = maxPlayers;

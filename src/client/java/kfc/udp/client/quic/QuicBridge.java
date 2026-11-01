@@ -70,6 +70,7 @@ public final class QuicBridge {
      * 그 범위로만 받는다. 길이는 넉넉히 둔다(코드 규칙이 바뀌어도 여기서 막히지 않게).
      */
     private static final java.util.regex.Pattern CODE = java.util.regex.Pattern.compile("[A-Z0-9]{4,32}");
+    private static final java.util.regex.Pattern BARE_CODE = java.util.regex.Pattern.compile("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}");
 
     /**
      * {@code quic.<코드>} 에서 방 코드를 뽑는다. 코드가 아니면 <b>null</b> — 그러면 바닐라가
@@ -85,6 +86,9 @@ public final class QuicBridge {
     public static String parseRoomId(String address) {
         if (address == null) return null;
         String trimmed = address.trim();
+        // 접두사 없이 코드만 붙여 넣은 경우 — 마크 기본 직접 접속 화면에 코드만 치는 실수가 흔하다. 그대로 두면 바닐라가 그 글자를 호스트 이름으로 보고 DNS 를 몇 초 두드리다 실패한다.
+        // 오탐을 피하려고 아주 좁게 본다: 우리가 만드는 코드와 같은 모양(10자, 헷갈리는 글자 뺀 대문자·숫자, 글자와 숫자가 모두 있음)일 때만.
+        if (BARE_CODE.matcher(trimmed).matches() && trimmed.chars().anyMatch(Character::isDigit) && trimmed.chars().anyMatch(Character::isLetter)) return trimmed;
         if (!trimmed.startsWith("quic.")) return null;
         String code = trimmed.substring("quic.".length()).trim()
                 .toUpperCase(java.util.Locale.ROOT);

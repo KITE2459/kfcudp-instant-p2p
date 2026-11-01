@@ -24,7 +24,8 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 
 /**
- * 멀티플레이 이용 동의서(초대코드 방·공개 방 모두). 방장("host")은 방을 처음 열 때(또는 공개 허용을 켤 때), 접속자("join")는 방에 처음 들어가거나 공개 방 목록을 처음 쓸 때 네 쪽짜리 동의서를 본다.
+ * 멀티플레이 이용 동의서(초대코드 방·공개 방 모두) — <b>딱 두 순간에, 한 번만</b> 받는다: ① 커스텀 방 만들기 화면에 들어갈 때 ② 방 들어가기(방 목록) 화면에 들어갈 때. 한 번 동의하면 둘 다 끝이다(방장·접속자 구분 없이 한 장).
+ * 접속하는 순간·공개 허용을 켜는 순간에는 묻지 않는다 — 그 시점에 받으니 제대로 동의가 이뤄지지 않는 경우가 있었다.
  * [동의]를 누르면 이 PC 에 기록하고(계정별), 서버에는 정품 토큰과 함께 보낸다 — 서버가 토큰에서 계정을, 연결에서 IP 를 직접 읽어 적는다(consent.go).
  * 동의서 문구가 바뀌면 {@link #REV} 를 올린다 — 이전 판에 동의한 사람은 다시 본다.
  */
@@ -32,7 +33,7 @@ public final class PublicConsent {
 
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-consent");
     /** 동의서 판. 문구(lang 의 public_consent.*)를 바꾸면 올린다. */
-    public static final int REV = 2; // 2: 초대코드 방을 포함한 모든 멀티플레이로 범위를 넓히고 방 안 기록을 명시
+    public static final int REV = 3; // 3: 방장·접속자·공개 방 동의를 한 장으로 합치고 두 입구에서만 받는다
     private static final Path FILE = Path.of("config", "instant-p2p", "public_consent.json");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -52,28 +53,33 @@ public final class PublicConsent {
         }
     }
 
+    /** 방장·접속자 동의가 모두 있는지 — 서버가 역할별로 기록하므로 둘 다 본다. */
+    public static boolean hasAll() {
+        return has("host") && has("join");
+    }
+
     /**
-     * 동의가 없으면 동의서(두 쪽)를 띄우고, 끝까지 [동의]하면 기록한 뒤 afterAgree 를 실행한다. 이미 동의했으면 곧바로 실행한다.
+     * 동의가 없으면 동의서(네 쪽)를 띄우고, 끝까지 [동의]하면 서버에 기록한 뒤 afterAgree 를 실행한다. 이미 동의했으면 곧바로 실행한다.
      * 취소(Esc/취소)하면 parent 로 돌아갈 뿐 아무것도 기록하지 않는다.
      */
-    public static void ask(Screen parent, String role, Runnable afterAgree) {
-        if (has(role)) {
+    public static void ask(Screen parent, Runnable afterAgree) {
+        if (hasAll()) {
             afterAgree.run();
             return;
         }
-        showPage(parent, role, 1, afterAgree);
+        showPage(parent, 1, afterAgree);
     }
 
     private static final int PAGES = 4;
 
     /** n 번째 장을 띄운다 — 마지막 장만 [동의합니다], 나머지는 [다음]. 취소/Esc 는 어느 장에서든 parent 로 돌아가고 아무것도 기록하지 않는다. */
-    private static void showPage(Screen parent, String role, int n, Runnable afterAgree) {
-        String k = "instant-p2p.public_consent." + role + ".p" + n;
+    private static void showPage(Screen parent, int n, Runnable afterAgree) {
+        String k = "instant-p2p.public_consent.p" + n;
         boolean last = n == PAGES;
         SafetyWarningScreen.open(new SafetyWarningScreen(parent,
                 k + ".title", k + ".body", 0xFFFFD866, 0xFF201800,
                 last ? "instant-p2p.public_consent.agree" : "instant-p2p.public_consent.next",
-                last ? () -> confirm(role, afterAgree) : () -> showPage(parent, role, n + 1, afterAgree)));
+                last ? () -> confirm(afterAgree) : () -> showPage(parent, n + 1, afterAgree)));
     }
 
     private static synchronized void write(String role) {
@@ -105,12 +111,13 @@ public final class PublicConsent {
      * 동의를 <b>서버에 먼저</b> 기록하고(중계서버가 동의 여부를 쥔다 — 서버에 기록이 없으면 방을 열거나 들어갈 수 없다), 받아 준 뒤에만 이 PC 에 적고 afterAgree 를 실행한다.
      * 서버에 닿지 못하면 진행하지 않고 알림을 띄운다(어차피 서버에 닿지 않으면 방도 못 연다).
      */
-    private static void confirm(String role, Runnable afterAgree) {
+    private static void confirm(Runnable afterAgree) {
         Thread t = new Thread(() -> {
-            boolean ok = post(role);
+            boolean ok = post("host") && post("join"); // 서버가 역할별로 기록한다 — 한 번 동의로 둘 다 남긴다
             SafetyWarningScreen.runOnClient(() -> {
                 if (ok) {
-                    write(role);
+                    write("host");
+                    write("join");
                     afterAgree.run();
                 } else {
                     kfc.udp.client.signaling.StreamerRelay.toast("instant-p2p.consent.save_failed.title", "instant-p2p.consent.save_failed.body");
@@ -123,6 +130,12 @@ public final class PublicConsent {
 
     /** 서버가 동의 기록을 받아 주면 true — 일시적 실패는 몇 번 다시 시도한다. */
     private static boolean post(String role) {
+        // 토큰부터 확보한다 — 동의서는 방을 열거나 방 목록을 보기 <b>전에</b> 뜨므로 이 시점엔 토큰이 아직 없을 수 있다(없는 채로 보내면 401 로 바로 실패했다).
+        // 이 스레드는 백그라운드라 네트워크를 기다려도 화면은 멈추지 않는다. 이미 있으면 그대로 쓴다.
+        if (MojangAuth.ensureToken() == null) {
+            LOG.warn("[consent] 계정 확인(토큰)을 못 받아 동의를 서버에 기록하지 못했다: {}", MojangAuth.lastError());
+            return false;
+        }
         for (int i = 0; i < 3; i++) {
             try {
                 HttpRequest req = HttpRequest.newBuilder(URI.create(MojangAuth.withToken(P2PConfig.SIGNALING_HTTP_URL + "/api/v1/consent")))

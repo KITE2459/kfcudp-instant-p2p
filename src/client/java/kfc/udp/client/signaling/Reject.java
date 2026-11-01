@@ -41,7 +41,7 @@ public final class Reject {
     public static String message(String failure) {
         String code = code(failure);
         if (code == null) return null;
-        if (code.startsWith("need-consent-")) kfc.udp.client.gui.PublicConsent.forget(code.substring("need-consent-".length())); // 다음 시도에 동의서가 다시 뜬다
+        if (code.startsWith("need-consent-")) { kfc.udp.client.gui.PublicConsent.forget("host"); kfc.udp.client.gui.PublicConsent.forget("join"); } // 이 PC 의 기록을 지워, 두 화면에 들어갈 때 동의서가 다시 뜬다
         String text = L10n.t(key(code));
         long until = untilSec(failure);
         if (until > 0) text += " " + L10n.t("err.reject.until").replace("%s", java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm")

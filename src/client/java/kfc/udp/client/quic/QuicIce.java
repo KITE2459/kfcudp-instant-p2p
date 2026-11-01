@@ -402,6 +402,73 @@ final class QuicIce {
 
     boolean hasTurn() { return turn != null; }
 
+    // ── 중계 경로 자가 점검 — 방장은 중계 후보를 방을 연 순간 한 번만 잡고 그 뒤로는 새 접속자가 닿는지 아무도 확인하지 않았다. 한번 "새 접속자만 전부 응답 없음"이 되면 방장은 모르고,
+    // 접속자는 15초 뒤 영문 모를 실패를 봤다. 내 relay 주소로 STUN 요청을 중계 서버를 거쳐 보내(권한·채널·인증·전달이 모두 한 번 지난다) 돌아오는지 본다.
+    private volatile String selfTx;
+    private volatile boolean selfSeen;
+
+    /** 내 relay 주소에게 중계를 거쳐 요청을 보내 돌아오는지 본다. 돌아오면 true. */
+    boolean relaySelfCheck(long timeoutMs) {
+        TurnAllocation alloc = turn;
+        InetSocketAddress me = alloc != null ? alloc.relayedAddress() : null;
+        if (me == null || alloc.bindChannel(me) < 0) return false;
+        byte[] tx = Stun.newTransactionId();
+        selfSeen = false;
+        selfTx = key(tx);
+        try {
+            socket.send(Stun.packet(Stun.bindingRequest(tx), me));
+            long end = System.currentTimeMillis() + timeoutMs;
+            while (!selfSeen && System.currentTimeMillis() < end && !closed.get()) Thread.sleep(20);
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } finally {
+            selfTx = null;
+        }
+        return selfSeen;
+    }
+
+    /**
+     * periodMs 마다 중계 경로를 점검하고, <b>전에 한 번이라도 성공했던</b> 경로가 연속 3번 실패하면 중계 할당을 새로 잡는다(onRecycled 로 알린다).
+     * 성공한 적이 없으면 아무것도 하지 않는다 — 서버 구성에 따라 자기 relay 주소로 되돌아오는 길(hairpin)이 아예 없을 수 있고, 그걸 고장으로 오해해 멀쩡한 방을 계속 새로 잡으면 안 된다.
+     */
+    void startRelayWatch(long periodMs, Runnable onRecycled) {
+        Thread t = new Thread(() -> {
+            boolean worked = false;
+            int fails = 0;
+            long first = Math.min(periodMs, 8_000);
+            try {
+                Thread.sleep(first); // 방을 연 직후 한 번은 빨리 — 이 경로가 되는 서버인지 알아 둔다
+                while (!closed.get()) {
+                    if (turn != null) {
+                        boolean ok = relaySelfCheck(3_000);
+                        if (ok) {
+                            if (!worked) LOG.info("[ice] 중계 경로 점검 통과 — 이후 {}초마다 확인한다", periodMs / 1000);
+                            worked = true;
+                            fails = 0;
+                        } else if (worked && ++fails >= 3) {
+                            LOG.warn("[ice] 중계 경로 점검이 연속 {}번 실패했다 — 중계 할당을 새로 잡는다", fails);
+                            TurnAllocation a = turn;
+                            if (a != null && a.recycle()) {
+                                onRecycled.run();
+                                LOG.info("[ice] 중계 할당을 새로 잡았다 — 새 접속자부터 새 중계 주소를 쓴다");
+                                worked = false; // 새 할당에서 다시 확인될 때까지 기다린다
+                            }
+                            fails = 0;
+                        }
+                    }
+                    Thread.sleep(periodMs);
+                }
+            } catch (InterruptedException ignored) {
+                // 종료
+            }
+        }, "quic-ice-relaywatch");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** 지금 상태로 후보를 다시 만든다(STUN 은 다시 묻지 않고 알려 준 srflx 를 쓴다): 로컬 주소(host) + srflx + 현재 중계. */
     List<Candidate> regather(InetSocketAddress srflx) {
         Set<Candidate> out = new LinkedHashSet<>();
@@ -732,6 +799,11 @@ final class QuicIce {
         InetSocketAddress from = (InetSocketAddress) p.getSocketAddress();
 
         if (Stun.isRequest(buf, off)) {
+            String st = selfTx;
+            if (st != null && st.equals(key(Stun.transactionId(buf, off)))) { // 내가 중계로 보낸 자가 점검 요청이 돌아왔다
+                selfSeen = true;
+                return;
+            }
             // 상대의 연결성 확인 — 응답해 줘야 상대도 자기 경로를 확정할 수 있다.
             byte[] resp = Stun.bindingSuccess(Stun.transactionId(buf, off), from);
             if (resp != null) {

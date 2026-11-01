@@ -269,14 +269,32 @@ public final class QuicClient {
         }
     }
 
+    // 선행 협상(warmup)이 시간 제한을 꽉 채워 실패했으면, 마크의 접속 요청이 곧바로 같은 협상을 한 번 더 15초씩 해 봤자 결과가 같다(마크의 로그인 대기도 30초다) —
+    // 같은 실패를 바로 돌려줘서 접속자는 두 배 기다리지 않고, 중계 할당도 두 번 잡지 않는다. 방이 없다·거절됐다처럼 빨리 끝난 실패는 다시 해 볼 수 있으므로 캐시하지 않는다.
+    private volatile Exception lastTimeoutFailure;
+    private volatile long lastTimeoutFailureAt;
+    private static final long TIMEOUT_FAILURE_REUSE_MS = 20_000;
+
     /** 연결을 한 번만 세운다 — start() 의 선행 협상과 첫 accept 가 겹쳐도 한 번만 붙는다. */
     private synchronized QuicClientConnection ensureConnected() throws Exception {
         QuicClientConnection conn = quic;
         if (conn != null && conn.isConnected()) return conn;
+        Exception prev = lastTimeoutFailure;
+        if (prev != null && System.currentTimeMillis() - lastTimeoutFailureAt < TIMEOUT_FAILURE_REUSE_MS) throw prev;
+        lastTimeoutFailure = null;
         // 닫힌 뒤엔 새로 붙지 않는다. 선행 협상이 실패하면 기다리던 serve() 가 여기로 들어오는데, 그 사이
         // close() 됐으면(재접속으로 새 클라이언트가 생김) 유령 협상이 방장 자리와 coturn 할당을 붙잡았다.
         if (!running.get()) throw new IOException("이미 닫힌 연결");
-        conn = connectToHost();
+        long t0 = System.currentTimeMillis();
+        try {
+            conn = connectToHost();
+        } catch (Exception e) {
+            if (System.currentTimeMillis() - t0 >= 10_000) { // 시간 제한을 꽉 채운 실패만 재사용한다
+                lastTimeoutFailure = e;
+                lastTimeoutFailureAt = System.currentTimeMillis();
+            }
+            throw e;
+        }
         quic = conn;
         return conn;
     }

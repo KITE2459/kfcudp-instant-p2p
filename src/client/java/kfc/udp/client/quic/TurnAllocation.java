@@ -93,10 +93,15 @@ final class TurnAllocation {
     /** 권한을 건 상대 — 채널이 없어도 갱신해야 한다(권한 수명 300초, RFC 5766 §8). */
     private final java.util.Set<String> permitted = ConcurrentHashMap.newKeySet();
     /** 권한·채널 개수 상한 — 접속이 쌓일수록 2분마다 다시 보낼 목록이 끝없이 불어나 중계 서버에 요청이 늘고, 채널 번호(약 16000개)도 바닥난다. */
-    private static final int MAX_PERMITTED = 128, MAX_CHANNELS = 64;
+    private static final int MAX_PERMITTED = 256, MAX_CHANNELS = 128; // 채널은 중계로 붙은 접속자 주소마다 하나(중계 강제 방의 동시 접속 한도에 가깝다) — 권한은 채널 없는 상대 몫까지 넉넉히
 
     /** 상대 → 배정된 채널 번호. */
     private final Map<String, Integer> channels = new ConcurrentHashMap<>();
+    /** 채널을 마지막으로 쓴(보내거나 받은) 시각 — 상한에 닿았을 때 가장 오래 놀던 채널을 비우는 기준. */
+    private final Map<String, Long> lastUsed = new ConcurrentHashMap<>();
+    /** 이만큼 안 쓴 채널만 비운다 — 지금 대화 중인 상대의 채널을 빼앗지 않는다. */
+    private static final long CHANNEL_IDLE_MS = 45_000;
+    private volatile long lastChannelCapWarn;
     /** 채널 번호에서 상대 주소를 되찾기 위한 보관소. */
     private final Map<String, InetSocketAddress> addresses = new ConcurrentHashMap<>();
     private final java.util.concurrent.atomic.AtomicInteger nextChannel =
@@ -319,13 +324,22 @@ final class TurnAllocation {
         if (cred == null || relayed == null) return -1;
         Integer existing = channels.get(key(peer));
         if (existing != null) return existing;
-        if (channels.size() >= MAX_CHANNELS) return -1; // 채널이 너무 많다 — Data indication 으로 계속 전달된다
+        if (channels.size() >= MAX_CHANNELS && !evictIdleChannel()) {
+            // 모든 채널이 지금 쓰이는 중이다 — 채널 없는 상대에게는 보낼 길이 없다(IceSocket.send 는 채널로만 보낸다). 조용히 넘기지 말고 남긴다.
+            long now = System.currentTimeMillis();
+            if (now - lastChannelCapWarn > 60_000) {
+                lastChannelCapWarn = now;
+                LOG.warn("[turn] 채널 {}개가 모두 사용 중이라 새 상대에게 채널을 못 준다", MAX_CHANNELS);
+            }
+            return -1;
+        }
         int channel = nextChannel.getAndIncrement();
         if (channel > Turn.CHANNEL_MAX) {
             LOG.warn("[turn] 채널 번호가 고갈됐다");
             return -1;
         }
         addresses.put(key(peer), peer);
+        lastUsed.put(key(peer), System.currentTimeMillis());
         byte[] r = signed((tx, c) -> Turn.channelBind(tx, c, channel, peer));
         boolean ok = r != null && Turn.isSuccess(r, 0);
         if (!ok) {
@@ -375,18 +389,48 @@ final class TurnAllocation {
         return r != null ? Turn.errorCode(r, 0, r.length) : -1;
     }
 
-    /** 이 상대에게 배정된 채널 번호, 없으면 -1. */
+    /** 이 상대에게 배정된 채널 번호, 없으면 -1. 쓸 때마다(보낼 때) 사용 시각을 갱신한다. */
     int channelFor(InetSocketAddress peer) {
-        Integer c = channels.get(key(peer));
-        return c != null ? c : -1;
+        String k = key(peer);
+        Integer c = channels.get(k);
+        if (c == null) return -1;
+        lastUsed.put(k, System.currentTimeMillis());
+        return c;
     }
 
-    /** 이 채널 번호에 붙은 상대, 없으면 null. */
+    /** 이 채널 번호에 붙은 상대, 없으면 null. 받을 때도 사용 시각을 갱신한다. */
     InetSocketAddress peerForChannel(int channel) {
         for (Map.Entry<String, Integer> e : channels.entrySet()) {
-            if (e.getValue() == channel) return addresses.get(e.getKey());
+            if (e.getValue() == channel) {
+                lastUsed.put(e.getKey(), System.currentTimeMillis());
+                return addresses.get(e.getKey());
+            }
         }
         return null;
+    }
+
+    /**
+     * 채널이 상한(MAX_CHANNELS)에 닿았을 때 <b>가장 오래 안 쓴</b> 채널 하나를 비운다(CHANNEL_IDLE_MS 넘게 논 것만). 이전엔 채널이 한 번 차면 영영 안 비워져서, 오래 열어 둔 방(접속 시도마다 접속자 주소가
+     * 새 채널이 된다)에서 어느 순간부터 <b>새 접속자만 전부 응답 없음</b>이 됐다 — 이미 붙은 사람은 멀쩡하고, 방장은 채널 없는 상대에게 아무것도 보내지 못했다.
+     * 비운 채널은 우리 쪽 목록에서만 뺀다(서버에서는 수명이 지나면 사라진다) — 갱신도 더는 하지 않는다.
+     */
+    private synchronized boolean evictIdleChannel() {
+        long now = System.currentTimeMillis();
+        String oldest = null;
+        long oldestAt = Long.MAX_VALUE;
+        for (String k : channels.keySet()) {
+            long at = lastUsed.getOrDefault(k, 0L);
+            if (at < oldestAt) {
+                oldestAt = at;
+                oldest = k;
+            }
+        }
+        if (oldest == null || now - oldestAt < CHANNEL_IDLE_MS) return false;
+        channels.remove(oldest);
+        lastUsed.remove(oldest);
+        if (!permitted.contains(oldest)) addresses.remove(oldest);
+        LOG.info("[turn] 채널 상한({})에 닿아 가장 오래 안 쓴 채널을 비웠다", MAX_CHANNELS);
+        return true;
     }
 
     private static String key(InetSocketAddress a) {
@@ -505,6 +549,21 @@ final class TurnAllocation {
         if (!reallocating.compareAndSet(false, true)) return;
         try {
             reallocate();
+        } finally {
+            lastRealloc = System.currentTimeMillis();
+            reallocating.set(false);
+        }
+    }
+
+    /**
+     * 중계 경로 점검이 계속 실패했다 — 서버의 allocation 을 지우고(수명 0) 새로 잡은 뒤 채널·권한을 다시 건다. 새 relay 주소가 나오므로 부른 쪽이 후보를 갱신해야 한다.
+     * 서버가 allocation 을 잃은 경우(437)는 {@link #onMismatch} 가 이미 다룬다 — 이건 "있는데 못 쓰는" 경우용이다.
+     */
+    boolean recycle() {
+        if (closed.get() || !reallocating.compareAndSet(false, true)) return false;
+        try {
+            signed((tx, c) -> Turn.refresh(tx, c, 0)); // 서버에서 지운다(응답은 보지 않는다)
+            return reallocate();
         } finally {
             lastRealloc = System.currentTimeMillis();
             reallocating.set(false);
