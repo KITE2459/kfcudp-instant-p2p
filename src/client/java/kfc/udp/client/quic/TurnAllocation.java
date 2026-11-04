@@ -124,8 +124,7 @@ final class TurnAllocation {
      * <p>
      * UDP 로 <b>응답이 아예 없으면</b>(재전송까지 다 해도) UDP 가 막힌 망으로 보고 같은 포트의 TCP 로
      * 다시 잡는다. 거절 응답(401·486 등)이 왔다면 UDP 는 통하는 것이므로 TCP 로 가지 않는다.
-     * libwebrtc(TurnPort PROTO_TCP)·Safra 도 같은 우회를 둔다. (80 으로도 받으려 했지만 80 은 인증서
-     * 발급·갱신에 필요해 Caddy 가 가진다 — deploy-caddy.sh 주석.)
+     * libwebrtc(TurnPort PROTO_TCP)·Safra 도 같은 우회를 둔다.
      *
      * @return 성공하면 relayed 주소, 실패하면 null(그 경우 중계 없이 진행한다)
      */

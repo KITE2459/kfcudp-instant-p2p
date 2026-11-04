@@ -32,7 +32,7 @@ loom {
 
     // 디버그: ./gradlew ":<버전>:runClient" -PfakeRooms=84 → 방 목록에 가짜 방 84개(PublicRoomBrowser.FAKE_ROOMS)
     findProperty("fakeRooms")?.let { n -> runs.named("client") { vmArg("-Dkfcudp.debug.fakeRooms=$n") } }
-    // 시그널링 서버 지정(-Psignaling=wss://kite-private-cloud.kro.kr:444 → 테스트 서버) — 기본은 P2PConfig.DEFAULT_SIGNALING. -PfakeRooms 와 함께 써도 된다.
+    // 시그널링 서버 지정(-Psignaling=wss://HOST) — 기본은 P2PConfig.DEFAULT_SIGNALING. -PfakeRooms 와 함께 써도 된다.
     findProperty("signaling")?.let { n -> runs.named("client") { vmArg("-Dkfcudp.signaling=$n") } }
     // 개발 클라이언트 닉네임 고정(-PdevName=KiteDev) — 기본은 실행마다 PlayerNNN 이라 서버의 정품 인증 예외 목록에 못 넣는다.
     findProperty("devName")?.let { n -> runs.named("client") { programArgs("--username", n.toString()) } }

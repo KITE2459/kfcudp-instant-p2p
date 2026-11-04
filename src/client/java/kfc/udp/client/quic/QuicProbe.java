@@ -14,7 +14,7 @@ import java.net.Socket;
  * 시그널링·STUN 주소를 인자로 받기 때문이다 — P2PConfig 는 정적 초기화에서 FabricLoader 를
  * 건드려 게임 밖에서 로드가 실패한다.
  * <p>
- * <b>쓰는 법</b> — 공인 IP 가 있는 서버(예: 오라클 박스)에서 host 를 띄우고, NAT 뒤의 집 PC 에서
+ * <b>쓰는 법</b> — 공인 IP 가 있는 서버에서 host 를 띄우고, NAT 뒤의 집 PC 에서
  * join 을 띄운다. 그러면 사람 둘이 없어도 실제 NAT 를 넘는 경로가 검증된다:
  * <pre>
  *   서버:  java -cp instant-p2p.jar kfc.udp.client.quic.QuicProbe host TESTROOM
@@ -29,7 +29,7 @@ import java.net.Socket;
 public final class QuicProbe {
 
     private static final String DEFAULT_SIGNALING =
-            System.getProperty("kfcudp.signaling", "wss://kite-private-cloud.kro.kr"); // 테스트 서버 — P2PConfig.DEFAULT_SIGNALING 과 같게
+            System.getProperty("kfcudp.signaling", "wss://kite-private-cloud.kro.kr"); // P2PConfig.DEFAULT_SIGNALING 과 같게
     private static final String DEFAULT_STUN =
             System.getProperty("kfcudp.stun", "stun:kite-private-cloud.kro.kr:3490");
     private static final String DEFAULT_TURN =

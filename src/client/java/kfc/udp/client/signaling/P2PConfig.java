@@ -21,12 +21,10 @@ import java.util.List;
  * 서버 배치가 바뀌면 이 파일만 고치면 된다. 빌드 없이 JVM 프로퍼티로도 재정의 가능:
  * <pre>
  *   -Dkfcudp.signaling=wss://HOST   (로컬 테스트 서버면 ws://HOST:PORT)
- *   -Dkfcudp.stun=stun:HOST:3478
- *   -Dkfcudp.turn=turn:HOST:3478
+ *   -Dkfcudp.stun=stun:HOST:PORT
+ *   -Dkfcudp.turn=turn:HOST:PORT
  *   -Dkfcudp.turn.user=USER  -Dkfcudp.turn.pass=PASS
  * </pre>
- * 현재 배치 (오라클 클라우드 kite-private-cloud.kro.kr):
- * mc-signaling → 127.0.0.1:8090 을 Caddy 가 443(TLS)으로 공개, coturn → *:3478.
  */
 public final class P2PConfig {
 
@@ -55,18 +53,16 @@ public final class P2PConfig {
             .orElse("unknown");
 
     /**
-     * 이 빌드가 기본으로 붙는 시그널링 — 운영 서버. 테스트 서버(포트 444)는
-     * {@code -Dkfcudp.signaling=wss://kite-private-cloud.kro.kr:444} 로 붙는다(이 값이 항상 우선한다).
+     * 이 빌드가 기본으로 붙는 시그널링. {@code -Dkfcudp.signaling=wss://HOST} 로 다른 서버에 붙을 수 있다(이 값이 항상 우선한다).
      */
     private static final String DEFAULT_SIGNALING = "wss://kite-private-cloud.kro.kr";
 
     /**
-     * mc-signaling 주소 — <b>TLS(wss)</b>. 같은 서버의 Caddy 가 443 에서 받아 127.0.0.1:8090 으로 넘긴다
-     * ({@code signaling thing/deploy-caddy.sh}).
+     * 시그널링 주소 — <b>TLS(wss)</b>.
      * <p>
-     * 평문(ws://…:8090)이면 인증서 지문·후보(공인 IP)·모장 토큰이 그대로 보여서, 통신 경로 중간에서
+     * 평문(ws://)이면 인증서 지문·후보(공인 IP)·모장 토큰이 그대로 보여서, 통신 경로 중간에서
      * 지문을 바꿔치기하면 QUIC 터널의 지문 대조가 무력해진다. {@link WebSocketClient} 는 wss 일 때
-     * 인증서의 도메인까지 확인한다. 평문 8090 은 밖에 열지 않는다(1.3 부터 구버전과 호환하지 않는다).
+     * 인증서의 도메인까지 확인한다.
      */
     public static final String SIGNALING_URL =
             System.getProperty("kfcudp.signaling", DEFAULT_SIGNALING);
@@ -80,14 +76,12 @@ public final class P2PConfig {
                     : SIGNALING_URL;
 
     /**
-     * 1.4 전용 coturn(3490, 임시 계정 방식) — {@code signaling thing/deploy-coturn-p2p.sh}.
-     * 3478 의 기존 coturn 은 고정 계정을 쓰는 다른 클라이언트(8088)용으로 그대로 남아 있다.
-     * coturn 은 임시 계정 방식을 켜면 고정 계정을 전혀 받지 않아서 한 인스턴스로 둘 다 못 한다.
+     * STUN 주소(임시 계정 방식의 TURN 서버와 같은 곳).
      */
     public static final String STUN_URL =
             System.getProperty("kfcudp.stun", "stun:kite-private-cloud.kro.kr:3490");
 
-    /** 위와 같은 coturn. UDP 가 막힌 망이면 TCP 3490 으로 잡는다(TurnAllocation). */
+    /** 위와 같은 서버. UDP 가 막힌 망이면 같은 포트의 TCP 로 잡는다(TurnAllocation). */
     public static final String TURN_URL =
             System.getProperty("kfcudp.turn", "turn:kite-private-cloud.kro.kr:3490");
 

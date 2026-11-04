@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
 /**
  * 개발자·서포터·방송인 UUID 목록 — mc-signaling의 {@code GET /api/v1/roles}에서 받아온다.
  * 예전엔 DevBadge 클래스에 UUID가 하드코딩돼 있어서 한 명 추가하려면 모드를 다시 빌드·배포해야
- * 했다 — 이제 운영자가 서버의 roles.json만 SSH로 고치면(재시작도 필요 없다, mc-signaling이
+ * 했다 — 이제 서버의 roles.json만 고치면(재시작도 필요 없다, mc-signaling이
  * 요청마다 파일을 새로 읽는다) 다음 새로고침 때 바로 반영된다.
  * <p>
  * DevNameMixin/DevBadgeMixin이 이름 하나 그릴 때마다 {@link #isDev}/{@link #isSupporter}를
