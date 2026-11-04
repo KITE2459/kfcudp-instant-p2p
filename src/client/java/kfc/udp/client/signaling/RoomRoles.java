@@ -129,7 +129,7 @@ public final class RoomRoles {
         received = true;
         // 정원·방장 UUID·방송 허용도 같은 패킷에 실려 온다 — 예전엔 kfcudp:capacity: 마커가 따로
         // 날아와서 도착 순서를 신경 써야 했다.
-        kfc.udp.client.KfcudpClient.applyGuestRoomState(state.maxPlayers(), state.hostUuid(), state.allowBroadcast());
+        kfc.udp.client.KfcudpClient.applyGuestRoomState(state.maxPlayers(), state.hostUuid(), state.allowBroadcast(), state.streamerChannel());
         // 접속마다 여러 번 오는 값이라 INFO로 찍으면 로그만 지저분해진다 — roles.json이 실제로
         // 바뀌었는지는 Roles의 "[roles] updated"가 알려주므로 여기선 DEBUG로 남긴다.
         LOG.debug("[roles] room state from host: max={} ranks={}", state.maxPlayers(), ranks);
@@ -153,6 +153,7 @@ public final class RoomRoles {
                 kfc.udp.client.KfcudpClient.getActiveMaxPlayers(),
                 java.util.Objects.requireNonNullElse(kfc.udp.client.KfcudpClient.currentHostUuid(), new UUID(0L, 0L)), // 방이 없을 땐 null — 인코딩이 NPE 로 접속자를 끊었다
                 P2PConfig.isAllowBroadcast(),
+                P2PConfig.getStreamerChannel(),
                 rankMap(online));
     }
 

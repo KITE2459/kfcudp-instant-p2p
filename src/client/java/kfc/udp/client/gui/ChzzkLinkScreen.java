@@ -125,7 +125,7 @@ public class ChzzkLinkScreen extends Screen {
 
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, b -> this.onClose())
                 .bounds(CORNER_MARGIN, CORNER_MARGIN, CORNER_BTN_W, CORNER_BTN_H).build());
-        this.addRenderableWidget(Button.builder(REFRESH_TEXT, b -> this.refreshStatus())
+        this.addRenderableWidget(Button.builder(REFRESH_TEXT, b -> this.refreshStatus(true))
                 .bounds(this.width - CORNER_MARGIN - CORNER_BTN_W, CORNER_MARGIN, CORNER_BTN_W, CORNER_BTN_H).build());
 
         // 연동 해제 — 뒤로가기/새로고침과 같은 줄(제목 텍스트 위), 높이도 그 둘과 같다(CORNER_BTN_H).
@@ -209,7 +209,7 @@ public class ChzzkLinkScreen extends Screen {
 
         this.addDrawableChild(ButtonWidget.builder(ScreenTexts.BACK, b -> this.close())
                 .dimensions(CORNER_MARGIN, CORNER_MARGIN, CORNER_BTN_W, CORNER_BTN_H).build());
-        this.addDrawableChild(ButtonWidget.builder(REFRESH_TEXT, b -> this.refreshStatus())
+        this.addDrawableChild(ButtonWidget.builder(REFRESH_TEXT, b -> this.refreshStatus(true))
                 .dimensions(this.width - CORNER_MARGIN - CORNER_BTN_W, CORNER_MARGIN, CORNER_BTN_W, CORNER_BTN_H).build());
 
         // 연동 해제 — 뒤로가기/새로고침과 같은 줄(제목 텍스트 위), 높이도 그 둘과 같다(CORNER_BTN_H).
@@ -334,7 +334,19 @@ public class ChzzkLinkScreen extends Screen {
         }));
     }
 
+    private long lastServerRefreshMs;
+
     private void refreshStatus() {
+        this.refreshStatus(false);
+    }
+
+    /** serverRefresh=true 는 새로고침 버튼 — 치지직에서 채널 이름·팔로워를 다시 읽는다(스트리머 채널 이름 갱신). 5초에 한 번만
+     * (서버도 같은 제한을 강제한다) — 그 안의 클릭은 서버 부담 없이 저장된 값만 다시 보여 준다. */
+    private void refreshStatus(boolean serverRefresh) {
+        long now = System.currentTimeMillis();
+        if (serverRefresh && now - this.lastServerRefreshMs < 5_000) serverRefresh = false;
+        if (serverRefresh) this.lastServerRefreshMs = now;
+        final boolean fromServer = serverRefresh;
         this.linked = false;
         this.unlinkButton.visible = false;
         this.statusText.setX(this.panelX());
@@ -345,7 +357,7 @@ public class ChzzkLinkScreen extends Screen {
         java.util.UUID me = net.minecraft.client.MinecraftClient.getInstance().getSession().getUuidOrNull();
         //?}
         if (me == null) return;
-        ChzzkLink.fetchStatus(me).thenAccept(status -> runOnClientThread(() -> {
+        ChzzkLink.fetchStatus(me, fromServer).thenAccept(status -> runOnClientThread(() -> {
             if (!status.linked()) {
                 this.statusText.setMessage(UNLINKED_TEXT);
                 return;

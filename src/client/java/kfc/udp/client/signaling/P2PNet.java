@@ -54,7 +54,7 @@ public final class P2PNet {
 
     //? if >=26.1 {
     /*// ── 방장 -> 접속자: 방 상태 한 묶음 ──────────────────────────────────────
-    public record RoomState(int maxPlayers, UUID hostUuid, boolean allowBroadcast,
+    public record RoomState(int maxPlayers, UUID hostUuid, boolean allowBroadcast, String streamerChannel,
                             Map<UUID, Integer> ranks) implements CustomPacketPayload {
 
         // createType(String)은 문자열을 namespace 없는 path로 보고 minecraft: 를 붙인다 —
@@ -66,13 +66,14 @@ public final class P2PNet {
                 CustomPacketPayload.codec(RoomState::write, RoomState::new);
 
         private RoomState(FriendlyByteBuf buf) {
-            this(buf.readVarInt(), buf.readUUID(), buf.readBoolean(), readRanks(buf));
+            this(buf.readVarInt(), buf.readUUID(), buf.readBoolean(), buf.readUtf(160), readRanks(buf));
         }
 
         private void write(FriendlyByteBuf buf) {
             buf.writeVarInt(this.maxPlayers);
             buf.writeUUID(this.hostUuid);
             buf.writeBoolean(this.allowBroadcast);
+            buf.writeUtf(this.streamerChannel, 160);
             buf.writeVarInt(this.ranks.size());
             for (Map.Entry<UUID, Integer> e : this.ranks.entrySet()) {
                 buf.writeUUID(e.getKey());
@@ -121,7 +122,7 @@ public final class P2PNet {
     }
     *///?} else {
     // ── 방장 -> 접속자: 방 상태 한 묶음 ──────────────────────────────────────
-    public record RoomState(int maxPlayers, UUID hostUuid, boolean allowBroadcast,
+    public record RoomState(int maxPlayers, UUID hostUuid, boolean allowBroadcast, String streamerChannel,
                             Map<UUID, Integer> ranks) implements CustomPayload {
 
         // CustomPayload.id(String)은 문자열을 namespace 없는 path로 보고 minecraft: 를 붙인다 —
@@ -133,13 +134,14 @@ public final class P2PNet {
                 CustomPayload.codecOf(RoomState::write, RoomState::new);
 
         private RoomState(PacketByteBuf buf) {
-            this(buf.readVarInt(), buf.readUuid(), buf.readBoolean(), readRanks(buf));
+            this(buf.readVarInt(), buf.readUuid(), buf.readBoolean(), buf.readString(160), readRanks(buf));
         }
 
         private void write(PacketByteBuf buf) {
             buf.writeVarInt(this.maxPlayers);
             buf.writeUuid(this.hostUuid);
             buf.writeBoolean(this.allowBroadcast);
+            buf.writeString(this.streamerChannel, 160);
             buf.writeVarInt(this.ranks.size());
             for (Map.Entry<UUID, Integer> e : this.ranks.entrySet()) {
                 buf.writeUuid(e.getKey());

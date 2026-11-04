@@ -63,6 +63,9 @@ public final class Roles {
     private static volatile Set<UUID> dev = Set.of();
     private static volatile Set<UUID> supporter = Set.of();
     private static volatile Set<UUID> streamer = Set.of();
+    /** 치지직 연동 방송인의 채널 이름(서버 서명 응답) — 방의 스트리머 채널 태그와 대조하는 근거. */
+    private static volatile java.util.Map<UUID, String> streamerNames = java.util.Map.of();
+    private static volatile boolean loaded = false;
 
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(HTTP_TIMEOUT)
@@ -85,6 +88,16 @@ public final class Roles {
 
     public static boolean isStreamer(UUID id) {
         return id != null && streamer.contains(id);
+    }
+
+    /** 이 방송인의 치지직 채널 이름, 모르면(수동 등록 방송인 포함) null. */
+    /** 서명이 맞는 응답을 한 번이라도 받았는지 — 받기 전에는 "내 채널" 표시를 비워 둔다(잘못된 "조건 부족"을 잠깐 보이지 않게). */
+    public static boolean isLoaded() {
+        return loaded;
+    }
+
+    public static String streamerName(UUID id) {
+        return id == null ? null : streamerNames.get(id);
     }
 
     /** instant-p2p 방을 열거나(QuicBridge.startHost) 들어갈 때(QuicBridge.start)만 부른다 —
@@ -162,10 +175,14 @@ public final class Roles {
         Set<UUID> newDev = parseUuids(o, "dev");
         Set<UUID> newSupporter = parseUuids(o, "supporter");
         Set<UUID> newStreamer = parseUuids(o, "streamer");
-        boolean changed = !newDev.equals(dev) || !newSupporter.equals(supporter) || !newStreamer.equals(streamer);
+        java.util.Map<UUID, String> newNames = parseNames(o);
+        boolean changed = !newDev.equals(dev) || !newSupporter.equals(supporter) || !newStreamer.equals(streamer)
+                || !newNames.equals(streamerNames);
         dev = newDev;
         supporter = newSupporter;
         streamer = newStreamer;
+        streamerNames = newNames;
+        loaded = true;
         if (changed) {
             LOG.debug("[roles] updated: dev={} supporter={} streamer={}", dev.size(), supporter.size(), streamer.size());
         }
@@ -196,6 +213,20 @@ public final class Roles {
             LOG.warn("[roles] signature verification error: {}", e.getMessage());
             return false;
         }
+    }
+
+    private static java.util.Map<UUID, String> parseNames(JsonObject o) {
+        if (!o.has("streamerNames") || !o.get("streamerNames").isJsonObject()) return java.util.Map.of();
+        java.util.Map<UUID, String> out = new java.util.HashMap<>();
+        for (var e : o.getAsJsonObject("streamerNames").entrySet()) {
+            try {
+                String name = P2PConfig.cleanStreamerChannel(e.getValue().getAsString());
+                if (!name.isEmpty()) out.put(UUID.fromString(e.getKey()), name);
+            } catch (Exception ignored) {
+                // 잘못된 한 줄 때문에 나머지를 버리지 않는다.
+            }
+        }
+        return java.util.Map.copyOf(out);
     }
 
     private static Set<UUID> parseUuids(JsonObject o, String key) {

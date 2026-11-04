@@ -162,7 +162,7 @@ public class BlockedPlayersScreen extends Screen {
         return me != null
                 && !kfc.udp.client.DevBadge.isHostPlayer(me)
                 && kfc.udp.client.KfcudpClient.isBroadcastAllowedHere()
-                && kfc.udp.client.signaling.ExpelManager.priority(me) > 0;
+                && kfc.udp.client.signaling.ExpelManager.effectivePriority(me) > 0;
     }
 
     //? if >=26.1 {

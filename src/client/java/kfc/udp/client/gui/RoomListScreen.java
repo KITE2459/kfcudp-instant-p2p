@@ -740,11 +740,12 @@ public class RoomListScreen extends Screen {
             String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
             List<String> mine = kfc.udp.client.signaling.P2PConfig.getChannels();
             boolean mineAnd = kfc.udp.client.signaling.P2PConfig.isChannelAnd();
+            List<String> myStreamer = kfc.udp.client.signaling.P2PConfig.getStreamerChannels();
             boolean hideOtherVersions = kfc.udp.client.signaling.P2PConfig.isHideOtherVersions();
             kfc.udp.client.signaling.P2PConfig.BroadcastFilter broadcastFilter = kfc.udp.client.signaling.P2PConfig.getBroadcastFilter();
             this.filteredRooms = all.stream()
                     .filter(r -> kfc.udp.client.signaling.P2PConfig.roomVisible(
-                            kfc.udp.client.signaling.P2PConfig.stripBroadcastTag(r.channel()), r.channelAnd(), mine, mineAnd))
+                            r.channel(), r.channelAnd(), mine, mineAnd, myStreamer))
                     .filter(r -> !hideOtherVersions || r.sameVersion())
                     .filter(r -> switch (broadcastFilter) {
                         case ALL -> true;

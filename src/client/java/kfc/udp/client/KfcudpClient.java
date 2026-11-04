@@ -237,6 +237,7 @@ public class KfcudpClient implements ClientModInitializer {
     /** 채널 설정 화면(ChannelScreen)에서 적용을 눌렀을 때 — 공개 중인 방이면 새 채널·규칙으로 다시 공지한다. */
     //? if >=26.1 {
     /*public static void republishForChannelChange(Minecraft client) {
+        kfc.udp.client.signaling.ExpelManager.pushRoomState(); // 스트리머 채널은 비공개 방에서도 권한 조건이라 접속자에게 먼저 알린다
         String channel = kfc.udp.client.signaling.P2PConfig.getChannelKey();
         if (activeInviteCode == null || !activePublicRoom || client.player == null || channel.equals(activeChannel)) return;
         // publishPublicRoom(=PublicRoomAnnouncer.publish)이 채널 구성이 바뀐 걸 스스로 감지해 재접속한다 —
@@ -250,6 +251,7 @@ public class KfcudpClient implements ClientModInitializer {
     }
     *///?} else {
     public static void republishForChannelChange(MinecraftClient client) {
+        kfc.udp.client.signaling.ExpelManager.pushRoomState(); // 스트리머 채널은 비공개 방에서도 권한 조건이라 접속자에게 먼저 알린다
         String channel = kfc.udp.client.signaling.P2PConfig.getChannelKey();
         if (activeInviteCode == null || !activePublicRoom || client.player == null || channel.equals(activeChannel)) return;
         // publishPublicRoom(=PublicRoomAnnouncer.publish)이 채널 구성이 바뀐 걸 스스로 감지해 재접속한다 —
@@ -279,13 +281,21 @@ public class KfcudpClient implements ClientModInitializer {
      * 방송인(등급 1)의 강퇴·임시밴 권한이 이 값에 달려 있어서(ExpelManager.handleRequest) 화면이
      * 권한을 실제와 맞게 보여주려면 알아야 한다({@link #isBroadcastAllowedHere}). */
     private static volatile boolean guestAllowBroadcast = false;
+    /** 방장이 이 방에 건 스트리머 채널(없으면 "") — 방송인 권한은 방송 허용 + 이 채널이 그 방송인의 채널 이름일 때만 산다. */
+    private static volatile String guestStreamerChannel = "";
 
     /** 방장이 보낸 {@link kfc.udp.client.signaling.P2PNet.RoomState}를 접속자 쪽에 반영한다 —
      * RoomRoles의 수신 핸들러가 부른다. */
-    public static void applyGuestRoomState(int maxPlayers, java.util.UUID hostUuid, boolean allowBroadcast) {
+    public static void applyGuestRoomState(int maxPlayers, java.util.UUID hostUuid, boolean allowBroadcast, String streamerChannel) {
         guestRoomMaxPlayers = maxPlayers;
         guestHostUuid = hostUuid;
         guestAllowBroadcast = allowBroadcast;
+        guestStreamerChannel = streamerChannel == null ? "" : streamerChannel;
+    }
+
+    /** 지금 붙어 있는 방에 걸린 스트리머 채널 — 방장이면 내 설정, 접속자면 방장이 내려준 값. */
+    public static String roomStreamerChannelHere() {
+        return isRoomActive() ? kfc.udp.client.signaling.P2PConfig.getStreamerChannel() : guestStreamerChannel;
     }
 
     /**
@@ -890,6 +900,7 @@ public class KfcudpClient implements ClientModInitializer {
             guestRoomMaxPlayers = 0;
             guestHostUuid = null;
             guestAllowBroadcast = false;
+            guestStreamerChannel = "";
             warnedBlockedPlayers.clear();
             // 커스텀 방 접속자 세션이었으면, 다음에 뜰 바닐라 멀티플레이 화면을
             // RoomListScreen으로 바꿔치기하도록 표시해 둔다(AFTER_INIT에서 소비).
@@ -1115,6 +1126,7 @@ public class KfcudpClient implements ClientModInitializer {
             guestRoomMaxPlayers = 0;
             guestHostUuid = null;
             guestAllowBroadcast = false;
+            guestStreamerChannel = "";
             warnedBlockedPlayers.clear();
             // 커스텀 방 접속자 세션이었으면, 다음에 뜰 바닐라 멀티플레이 화면을
             // RoomListScreen으로 바꿔치기하도록 표시해 둔다(AFTER_INIT에서 소비).

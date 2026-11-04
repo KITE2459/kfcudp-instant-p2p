@@ -83,15 +83,27 @@ public final class ChzzkLink {
     }
 
     public static CompletableFuture<Status> fetchStatus(UUID me) {
-        return CompletableFuture.supplyAsync(() -> {
+        return fetchStatus(me, false);
+    }
+
+    /** refresh=true 면 서버가 치지직에서 채널 이름·팔로워 수를 다시 읽어 저장한 뒤 답한다(link/refresh, 서버가 계정별 5초 제한).
+     * 제한에 걸리거나 치지직이 실패하면 저장된 값(link/status)으로 대신 답한다. */
+    public static CompletableFuture<Status> fetchStatus(UUID me, boolean refresh) {
+        return CompletableFuture.supplyAsync(() -> statusBlocking(me, refresh), EXECUTOR);
+    }
+
+    // EXECUTOR 스레드에서만 부른다(블로킹 HTTP).
+    private static Status statusBlocking(UUID me, boolean refresh) {
             try {
+                String path = refresh ? "/api/v1/chzzk/link/refresh?uuid=" : "/api/v1/chzzk/link/status?uuid=";
                 HttpRequest req = HttpRequest.newBuilder(URI.create(
-                                P2PConfig.SIGNALING_HTTP_URL + "/api/v1/chzzk/link/status?uuid=" + me
+                                P2PConfig.SIGNALING_HTTP_URL + path + me
                                         + "&viewToken=" + P2PConfig.getOrCreateChzzkViewToken()))
                         .timeout(HTTP_TIMEOUT)
                         .GET()
                         .build();
                 HttpResponse<String> resp = CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
+                if (refresh && (resp.statusCode() == 429 || resp.statusCode() == 502)) return statusBlocking(me, false);
                 if (resp.statusCode() != 200) return Status.UNLINKED;
                 JsonObject o = GSON.fromJson(resp.body(), JsonObject.class);
                 if (o == null || !o.has("linked") || !o.get("linked").getAsBoolean()) return Status.UNLINKED;
@@ -104,7 +116,6 @@ public final class ChzzkLink {
                 LOG.warn("[chzzk] link/status failed: {}", e.getMessage());
                 return Status.UNLINKED;
             }
-        }, EXECUTOR);
     }
 
     /** 지금 연동을 끊는다 — 성공하면 true. 실패(네트워크 오류, 애초에 연동 안 됨 등)면 false. */

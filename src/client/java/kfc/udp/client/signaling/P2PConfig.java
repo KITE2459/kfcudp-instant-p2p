@@ -351,8 +351,97 @@ public final class P2PConfig {
      * 매칭에 쓰기 전에 {@link #stripBroadcastTag}로 먼저 떼어내는 쪽(PublicRoomBrowser)이 책임진다.
      * 방송 허용 여부는 사용자가 정한 채널 목록·and/or 규칙과는 독립적인 별개의 태그로 취급한다. */
     public static String announcedChannel() {
-        String base = getChannel();
-        return allowBroadcast ? base + "," + BROADCAST_TAG : base;
+        StringBuilder base = new StringBuilder(getChannel());
+        for (String s : streamerChannels) base.append(',').append(STREAMER_TAG_PREFIX).append(s);
+        return allowBroadcast ? base + "," + BROADCAST_TAG : base.toString();
+    }
+
+    // ── 스트리머 채널 — 5개짜리 일반 채널과 별개인 칸. 쉼표로 여러 개, 항상 or(and 묶음에 안 들어간다). ──────────────
+    // 이 방에 "이 스트리머를 위한 방"이라는 표시를 단다: 그 채널 이름을 가진 방송인이 들어오면(방송 허용 방에서만) 방 안 권한이 산다
+    // (ExpelManager.streamerEntitled). 판정은 방장 모드가 서버 서명 roles 의 채널 이름과 대조해 내린다 — 공지 문자열은 목록 노출용일 뿐 권한의 근거가 아니다.
+
+    /** 공지 문자열 안의 스트리머 채널 표지 — 일반 채널로 오해되지 않게 {@link #stripBroadcastTag}가 매칭 전에 떼어낸다. */
+    private static final String STREAMER_TAG_PREFIX = "streamer=";
+    /** 치지직 채널 이름 하나의 상한, 그리고 개수 상한(채널마다 lobby 소켓이 샤드 수만큼 필요해서 묶어 둔다). */
+    public static final int MAX_STREAMER_CHANNEL_LENGTH = 30;
+    public static final int MAX_STREAMER_CHANNELS = 5;
+
+    private static volatile List<String> streamerChannels = loadStreamerChannels();
+
+    public static List<String> getStreamerChannels() {
+        return streamerChannels;
+    }
+
+    /** 입력란에 보이는 값("a,b") — 방 상태 전달·비교 키에도 쓴다. */
+    public static String getStreamerChannel() {
+        return String.join(",", streamerChannels);
+    }
+
+    /** 채널 이름 하나를 다듬는다 — 앞뒤 공백, 쉼표·제어 문자 제거, 길이 상한. */
+    public static String cleanStreamerChannel(String s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            if (c == ',' || Character.isISOControl(c) || b.length() >= MAX_STREAMER_CHANNEL_LENGTH) continue;
+            b.append(c);
+        }
+        return b.toString().trim();
+    }
+
+    /** 쉼표로 구분한 입력을 목록으로 — 빈 항목은 버리고(일반 태그와 달리 기본값이 없다) 대소문자 무시 중복 제거, 최대 {@link #MAX_STREAMER_CHANNELS}개. */
+    public static List<String> parseStreamerChannels(String text) {
+        List<String> out = new ArrayList<>();
+        for (String part : (text == null ? "" : text).split(",", -1)) {
+            String t = cleanStreamerChannel(part);
+            if (t.isEmpty() || out.stream().anyMatch(o -> sameStreamerChannel(o, t))) continue;
+            if (out.size() >= MAX_STREAMER_CHANNELS) break;
+            out.add(t);
+        }
+        return List.copyOf(out);
+    }
+
+    public static void setStreamerChannel(String text) {
+        List<String> v = parseStreamerChannels(text);
+        if (v.equals(streamerChannels)) return;
+        streamerChannels = v;
+        updateSettingsFile(o -> o.addProperty("streamerChannel", String.join(",", v)));
+    }
+
+    private static List<String> loadStreamerChannels() {
+        JsonObject o = readSettingsFile();
+        return parseStreamerChannels(o == null || !o.has("streamerChannel") ? null : o.get("streamerChannel").getAsString());
+    }
+
+    /** 채널 이름 비교 — 전각/반각·대소문자·앞뒤 공백 차이는 같은 이름으로 본다. */
+    public static boolean sameStreamerChannel(String a, String b) {
+        if (a == null || b == null) return false;
+        String x = streamerKey(a), y = streamerKey(b);
+        return !x.isEmpty() && x.equals(y);
+    }
+
+    /** 쉼표로 이어 둔 스트리머 채널 목록(방 상태로 받은 값)에 이 이름이 있는지. */
+    public static boolean streamerListHas(String csv, String name) {
+        if (csv == null || name == null) return false;
+        for (String part : csv.split(",")) if (sameStreamerChannel(part, name)) return true;
+        return false;
+    }
+
+    private static String streamerKey(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** 방 목록에서 받은 채널 문자열에 실린 스트리머 채널 이름들(없으면 빈 목록). */
+    public static List<String> streamerTagsOf(String channelStr) {
+        List<String> out = new ArrayList<>();
+        if (channelStr == null) return out;
+        for (String part : channelStr.split(",")) {
+            String t = part.trim();
+            if (t.regionMatches(true, 0, STREAMER_TAG_PREFIX, 0, STREAMER_TAG_PREFIX.length())) {
+                String name = cleanStreamerChannel(t.substring(STREAMER_TAG_PREFIX.length()));
+                if (!name.isEmpty() && out.size() < MAX_STREAMER_CHANNELS) out.add(name);
+            }
+        }
+        return out;
     }
 
     /** 방 목록에서 받은 채널 문자열에 방송 허용 태그가 있는지 — {@link #isBroadcastOnly()} 필터용. */
@@ -371,6 +460,7 @@ public final class P2PConfig {
         StringBuilder out = new StringBuilder();
         for (String part : channelStr.split(",", -1)) {
             if (part.trim().equalsIgnoreCase(BROADCAST_TAG)) continue;
+            if (part.trim().regionMatches(true, 0, STREAMER_TAG_PREFIX, 0, STREAMER_TAG_PREFIX.length())) continue;
             if (out.length() > 0) out.append(',');
             out.append(part);
         }
@@ -442,7 +532,7 @@ public final class P2PConfig {
 
     /** 채널 목록 + 규칙을 한 문자열로 — 방 설정이 바뀌었는지 비교할 때 쓴다. */
     public static String getChannelKey() {
-        return getChannel() + (channelAnd ? "&" : "|");
+        return getChannel() + (channelAnd ? "&" : "|") + (streamerChannels.isEmpty() ? "" : "#s" + getStreamerChannel());
     }
 
     public static boolean isChannelAnd() {
@@ -496,15 +586,26 @@ public final class P2PConfig {
                 .collect(java.util.stream.Collectors.joining(String.valueOf(AND_SEPARATOR))));
     }
 
+    /** lobby 접속·공지에 쓰는 실제 채널 — 규칙을 적용한 채널 목록에 스트리머 채널이 있으면 and/or와 무관하게 하나 더 붙는다(항상 or). */
     public static List<String> getEffectiveChannels() {
-        return effectiveChannels(channels, channelAnd);
+        List<String> eff = effectiveChannels(channels, channelAnd);
+        if (streamerChannels.isEmpty()) return eff;
+        List<String> out = new ArrayList<>(eff);
+        for (String s : streamerChannels) if (out.stream().noneMatch(s::equalsIgnoreCase)) out.add(s);
+        return List.copyOf(out);
     }
 
-    /** 이 방이 내게 보이는지 — 방장의 실제 채널과 내 실제 채널이 하나라도 겹치면. 대소문자 구분 없음. */
-    public static boolean roomVisible(String hostChannels, boolean hostAnd, List<String> mine, boolean mineAnd) {
-        List<String> host = effectiveChannels(parseChannels(hostChannels), hostAnd);
+    /** 이 방이 내게 보이는지 — 방장의 실제 채널과 내 실제 채널이 하나라도 겹치면. 대소문자 구분 없음.
+     * hostChannels 는 공지 문자열 그대로(방송·스트리머 표지는 여기서 뗀다). 스트리머 채널은 양쪽 모두 and/or와 무관하게 or 로 겹침을 본다:
+     * 방의 스트리머 채널이 내 채널 중 하나이거나 내 스트리머 채널 중 하나와 같거나, 내 스트리머 채널이 방의 일반 채널 중 하나이면 보인다. */
+    public static boolean roomVisible(String hostChannels, boolean hostAnd, List<String> mine, boolean mineAnd, List<String> myStreamers) {
+        List<String> host = effectiveChannels(parseChannels(stripBroadcastTag(hostChannels)), hostAnd);
         List<String> me = effectiveChannels(mine, mineAnd);
-        return host.stream().anyMatch(h -> me.stream().anyMatch(h::equalsIgnoreCase));
+        if (host.stream().anyMatch(h -> me.stream().anyMatch(h::equalsIgnoreCase))) return true;
+        for (String hs : streamerTagsOf(hostChannels)) {
+            if (me.stream().anyMatch(hs::equalsIgnoreCase) || myStreamers.stream().anyMatch(m -> sameStreamerChannel(hs, m))) return true;
+        }
+        return myStreamers.stream().anyMatch(m -> host.stream().anyMatch(m::equalsIgnoreCase));
     }
 
     /** and 묶음 채널의 구분 문자 — 입력란으로는 칠 수 없는 제어 문자라 "a&b" 같은 채널 이름과 안 겹친다. */

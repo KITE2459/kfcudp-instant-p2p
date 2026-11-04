@@ -181,7 +181,23 @@ public final class ExpelManager {
         // 방장은 등급이 없어도 최상위 — 화면에도 강퇴 열이 뜨고 아무도 면역이 아니게 된다.
         if (kfc.udp.client.DevBadge.isHostPlayer(id)) return HOST_PRIORITY;
         int p = priority(id);
-        return p == 1 && !kfc.udp.client.KfcudpClient.isBroadcastAllowedHere() ? 0 : p;
+        return p == 1 && !streamerEntitled(id) ? 0 : p;
+    }
+
+    /**
+     * 방송인(등급 1)의 이 방 안 권한 조건 — <b>방송 허용</b>이 켜져 있고, 방장이 건 <b>스트리머 채널</b>이 이 방송인의 치지직 채널 이름과
+     * 같을 때만. 이름은 서버가 서명한 roles 의 값({@link Roles#streamerName})이라 방송인 본인이 말한 값이 아니다(수동 등록 방송인은 이름이 없어 권한이 없다).
+     * 접속자 쪽은 방장이 내려준 채널과 자기 roles 사본으로 화면만 맞춘다 — 실제 판정은 방장({@link #handleRequest})이 자기 값으로 다시 한다.
+     */
+    public static boolean streamerEntitled(UUID id) {
+        if (!kfc.udp.client.KfcudpClient.isBroadcastAllowedHere()) return false;
+        return P2PConfig.streamerListHas(kfc.udp.client.KfcudpClient.roomStreamerChannelHere(), Roles.streamerName(id));
+    }
+
+    /** 방 설정(스트리머 채널 등)이 바뀌었을 때 방장이 접속자 전원에게 방 상태를 다시 내려보낸다 — 방이 안 열려 있으면 아무 일도 안 한다. */
+    public static void pushRoomState() {
+        MinecraftServer server = activeServer;
+        if (server != null && kfc.udp.client.KfcudpClient.isRoomActive()) server.execute(() -> RoomRoles.broadcast(server));
     }
 
     /** 지금 이 UUID가 추방 상태라 재입장이 막혀야 하는지 — P2PBanManager.checkCanJoin에서 부른다. */
@@ -302,8 +318,10 @@ public final class ExpelManager {
         // 스트리머 등급(1)의 추방·강퇴 권한은 방송 허용 방에서만 유효 — 방송 중인 스트리머 보호가
         // 목적이다(CustomRoomScreen의 스트리머 보호 안내 팝업 참고). 해제는 막지 않는다 — 방송
         // 허용을 중간에 껐다고 이미 추방한 사람을 영영 못 풀게 되면 안 된다. 개발자·서포터는 무관하게 그대로.
-        if (action != P2PNet.ACTION_READMIT && senderPriority == 1 && !P2PConfig.isAllowBroadcast()) return;
-        dispatch(server, P2PBanManager.profileId(sender.getGameProfile()), action, target);
+        UUID senderId = P2PBanManager.profileId(sender.getGameProfile());
+        // + 방장이 이 방에 건 스트리머 채널이 그 방송인의 채널 이름일 때만(streamerEntitled).
+        if (action != P2PNet.ACTION_READMIT && senderPriority == 1 && !streamerEntitled(senderId)) return;
+        dispatch(server, senderId, action, target);
     }
 
     /** 등급 검사를 통과한(또는 방장 본인의) 요청을 실제로 실행한다. */
