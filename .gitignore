@@ -51,3 +51,6 @@ replay_*.log
 
 # 패킷 캡쳐 — 공인 IP·방 코드가 들어 있다
 wireshark/
+
+# 협업자 브랜치 검토용 복제본 — 이 저장소와 별개의 git 이 들어 있다
+branches/
