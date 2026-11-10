@@ -724,7 +724,18 @@ public class RoomListScreen extends Screen {
         this.updateCleanupButton();
     }
 
+    /** 서버 질문에 실리는 설정(방송 필터·버전 숨기기)의 마지막 값 — 바뀌면 서버에 곧바로 다시 묻는다. */
+    private String browserFilterKey;
+
     private void refreshRooms() {
+        // 검색어·질문이 바뀌는 설정은 서버가 가려 준다(방 목록은 서버 색인에서 70개씩 온다) — PublicRoomBrowser 클래스 주석.
+        this.browser.setSearch(this.searchQuery);
+        String filterKey = kfc.udp.client.signaling.P2PConfig.isHideOtherVersions() + "#" + kfc.udp.client.signaling.P2PConfig.getBroadcastFilter();
+        if (!filterKey.equals(this.browserFilterKey)) {
+            boolean first = this.browserFilterKey == null;
+            this.browserFilterKey = filterKey;
+            if (!first) this.browser.refreshNow();
+        }
         List<PublicRoomBrowser.RoomEntry> all = this.displayRooms();
         // 채널 목록·버전 숨기기·방송 필터까지 캐시 키에 넣는다 — 안 넣으면 그 값만 바뀌었을 땐
         // all/searchQuery/banVersion이 그대로라 재계산을 건너뛰어서, 체크박스를 눌러도 화면을
@@ -740,11 +751,12 @@ public class RoomListScreen extends Screen {
             String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
             List<String> mine = kfc.udp.client.signaling.P2PConfig.getChannels();
             boolean mineAnd = kfc.udp.client.signaling.P2PConfig.isChannelAnd();
+            boolean seesAll = kfc.udp.client.signaling.P2PConfig.seesAllRooms(); // 기본 채널뿐 = 태그 없음 → 모든 태그의 방
             List<String> myStreamer = kfc.udp.client.signaling.P2PConfig.getStreamerChannels();
             boolean hideOtherVersions = kfc.udp.client.signaling.P2PConfig.isHideOtherVersions();
             kfc.udp.client.signaling.P2PConfig.BroadcastFilter broadcastFilter = kfc.udp.client.signaling.P2PConfig.getBroadcastFilter();
             this.filteredRooms = all.stream()
-                    .filter(r -> kfc.udp.client.signaling.P2PConfig.roomVisible(
+                    .filter(r -> seesAll || kfc.udp.client.signaling.P2PConfig.roomVisible(
                             r.channel(), r.channelAnd(), mine, mineAnd, myStreamer))
                     .filter(r -> !hideOtherVersions || r.sameVersion())
                     .filter(r -> switch (broadcastFilter) {
@@ -768,6 +780,8 @@ public class RoomListScreen extends Screen {
         // 목록이 줄어들면(필터 변경 등) 스크롤 위치를 범위 안으로 당긴다.
         int maxCol = Math.max(0, this.totalCols() - this.cols);
         if (this.scrollCol > maxCol) this.scrollCol = maxCol;
+        // 끝까지(또는 한 열 전까지) 스크롤했고 서버에 더 있으면 70개를 더 받아 온다.
+        if (this.scrollCol >= maxCol - 1 && this.browser.hasMore()) this.browser.loadMore();
 
         // 열 우선 배치 — 화면의 1열에 scrollCol번째 열의 방들(위→아래), 2열에 그다음 열의 방들.
         int listX = this.listX();

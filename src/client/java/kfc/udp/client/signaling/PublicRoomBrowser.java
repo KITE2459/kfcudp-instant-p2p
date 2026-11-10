@@ -3,44 +3,31 @@ package kfc.udp.client.signaling;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
  * 방 목록 화면(RoomListScreen)이 쓰는 공개 방 목록 관전자.
  * <p>
- * lobby는 채널마다 따로 있다({@link P2PConfig#publicRoomsLobbyId(String, int)} — 채널 해시 + 샤드 번호).
- * {@link PublicRoomAnnouncer}는 방장의 채널마다 그 채널 lobby에 방을 올리고, 여기서는 내 채널들의 lobby
- * (채널 수 × {@link P2PConfig#PUBLIC_ROOM_SHARD_COUNT})에 "b" 접두사 peer로 동시 접속한다. 그 lobby에
- * 지금 어떤 방("r" 접두사 peer)이 떠 있는지는 서버가 브로드캐스트하는 peer 목록으로 알고, 각 방의 실제
- * 정보(제목·인원 등)는 방장이 따로 보내는 {@code room_update} 메시지로 받는다(PublicRoomAnnouncer 클래스
- * 주석 참고) — 이 둘을 합쳐 {@link #getCurrentRooms()}로 노출한다. 관심 없는 채널의 방은 애초에 안 받는다
- * — 서버가 보내는 명단이 채널 단위로 작아진다. 같은 방이 여러 채널 lobby에서 오면 코드로 하나로 합친다.
- * and는 채널 전부를 묶은 채널 하나로 친다(P2PConfig.effectiveChannels) — lobby 구독 자체가 필터라서,
- * RoomListScreen의 roomVisible 판정은 같은 규칙의 재확인일 뿐이다.
+ * 방 목록은 서버가 한 곳에 모아 둔다(mc-signaling roomindex.go) — 방장은 공지를 로비에 하나 올리고(PublicRoomAnnouncer), 여기서는
+ * 소켓을 열지 않고 {@code GET /api/v1/rooms}로 <b>오래된 방부터 70개</b>를 물어 온다. 태그는 내 채널(규칙 적용 뒤)·스트리머 채널·
+ * 검색어·방송 필터·버전 숨기기를 질문에 실어 서버가 가려 주고, 기본 채널("normal")뿐이면 태그 없음 = 모든 태그의 방이다.
+ * 화면 끝까지 스크롤하면 {@link #loadMore()}로 70개씩 늘린다 — 갱신은 5초마다 같은 질문을 {@code If-None-Match}로 다시 물어 바뀐 게
+ * 없으면 서버가 304 한 줄만 준다.
  * <p>
- * 채널은 채널 설정 화면에서 "적용"을 눌러야 바뀌므로, 그때 {@link #restart()}로 lobby를 다시 구독한다.
- * <p>
- * <b>연결이 끊긴 peer도 목록에 남아있는 이유와 처리법</b> — villas-signaling
- * 서버는 peer 연결이 끊긴 순간 그 peer가 아직 세션 맵에 남은 채로 control 메시지를
- * 보낼 수 있고, {@code Peer.Marshal()}은 연결이 없으면 {@code remote} 필드 자체를
- * 비워 보낸다(Go 쪽 {@code json:"remote,omitempty"}) — 즉 "그 peer가 목록에 있다"와
- * "그 peer가 지금 연결돼 있다"는 서로 다른 정보이고, 후자는 반드시 remote 필드 유무로
- * 따로 확인해야 한다. {@code QuicHost}의 조인 감지, {@code QuicClient}의 호스트
- * 감지도 같은 이유로 이 필드를 확인한다.
- * <p>
- * <b>연결이 끊기면 재접속해야 하는 이유</b> — 예전엔 lobby 하나가(네트워크
- * 순단 등으로) 끊기면 화면이 열려 있는 동안 다시는 안 붙어서, 거기 걸린 방들만 목록에서
- * 영원히 빠졌다 — {@link PublicRoomAnnouncer}처럼 지수 백오프로 재접속해야 한다.
+ * 방의 정보는 서버 값이다(닉네임·UUID·현재 인원·연 시각은 서버가 덮어쓴다). 닫힌 방은 서버 색인에서 빠지므로 다음 갱신에 사라진다 —
+ * 한 번 실패해도(순단) 마지막 목록을 그대로 두고 다시 시도한다(실패가 이어지면 간격을 늘린다).
  */
 public final class PublicRoomBrowser {
 
@@ -68,58 +55,19 @@ public final class PublicRoomBrowser {
 
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-public");
 
-    private static final long INITIAL_BACKOFF_MS = 2_000;
-    private static final long MAX_BACKOFF_MS     = 30_000;
+    /** 한 번에 보는 방 수 — 끝까지 스크롤하면 이만큼씩 늘린다(서버 상한 700). */
+    public static final int PAGE_SIZE = 70;
+    private static final long POLL_MS = 5_000;
+    private static final long MAX_POLL_MS = 20_000;
+    private static final java.net.http.HttpClient HTTP = java.net.http.HttpClient.newHttpClient();
 
-    /** 재접속 예약용. 예전엔 인스턴스(=방 목록 화면을 열 때마다)마다 스레드 풀을 만들고
-     * 안 닫아서 화면을 열 때마다 스레드가 하나씩 쌓였다 — 전 인스턴스가 하나를 같이 쓴다. */
+    /** 갱신 예약용 — 전 인스턴스가 하나를 같이 쓴다(화면을 열 때마다 스레드가 쌓이지 않게). */
     private static final ScheduledExecutorService SCHEDULER =
             new ScheduledThreadPoolExecutor(1, r -> {
-                Thread t = new Thread(r, "public-room-browse-reconnect");
+                Thread t = new Thread(r, "public-room-browse");
                 t.setDaemon(true);
                 return t;
             });
-
-    /**
-     * 한 번의 start()가 만든 연결 묶음 — lobby(채널×샤드)마다 소켓·백오프·그 lobby에 지금 떠 있는 방
-     * 코드 집합. 채널이 바뀌면 묶음을 통째로 갈아끼운다(restart). 콜백은 자기가 속한 묶음만 만지므로,
-     * 버려진 묶음의 늦은 메시지가 새 묶음의 목록을 되살리거나 크기가 다른 배열을 잘못 건드리는 일이 없다.
-     * <p>
-     * 방의 실제 정보(제목·인원 등)는 peer 목록이 아니라 {@code room_update} 메시지로 따로 온다
-     * (PublicRoomAnnouncer 클래스 주석 참고) — {@link #liveCodesByLobby}는 "지금 이 lobby에 어떤
-     * 방 코드가 떠 있는지"만, {@link #infoByCode}는 "그 코드의 마지막으로 받은 정보"만 담당한다.
-     */
-    private static final class Session {
-        final String[] lobbyIds;
-        final AtomicReferenceArray<WebSocketClient> ws;
-        final AtomicLongArray backoffMs;
-        /** lobby별로 지금 살아 있는(peer 목록에 있는) "r" 코드 집합. null = 아직 control을 못 받음. */
-        final AtomicReferenceArray<Set<String>> liveCodesByLobby;
-        /** 코드 → 마지막으로 받은 방 정보. 여러 lobby(채널)에 걸친 방이면 아무 lobby에서 온 갱신이든 반영. */
-        final java.util.Map<String, RoomEntry> infoByCode = new ConcurrentHashMap<>();
-
-        Session(List<String> channels) {
-            int n = channels.size() * P2PConfig.PUBLIC_ROOM_SHARD_COUNT;
-            this.lobbyIds = new String[n];
-            for (int c = 0; c < channels.size(); c++) {
-                for (int s = 0; s < P2PConfig.PUBLIC_ROOM_SHARD_COUNT; s++) {
-                    this.lobbyIds[c * P2PConfig.PUBLIC_ROOM_SHARD_COUNT + s] = P2PConfig.publicRoomsLobbyId(channels.get(c), s);
-                }
-            }
-            this.ws = new AtomicReferenceArray<>(n);
-            this.backoffMs = new AtomicLongArray(n);
-            this.liveCodesByLobby = new AtomicReferenceArray<>(n);
-            for (int i = 0; i < n; i++) this.backoffMs.set(i, INITIAL_BACKOFF_MS);
-        }
-
-        void close() {
-            for (int i = 0; i < this.ws.length(); i++) {
-                WebSocketClient w = this.ws.getAndSet(i, null);
-                if (w != null) w.close();
-                this.liveCodesByLobby.set(i, null);
-            }
-        }
-    }
 
     // ── 공방이 서버에서 꺼져 있는지 ──────────────────────────────────────────
 
@@ -166,50 +114,48 @@ public final class PublicRoomBrowser {
         }
     }
 
-    /** null이면 멈춘 상태. */
-    private volatile Session session;
+    private volatile boolean running;
+    /** 갱신 세대 — 질문이 바뀌거나 멈추면 올라간다. 이전 세대에서 예약된 갱신은 그냥 사라진다. */
+    private volatile int epoch;
+    private volatile int limit = PAGE_SIZE;
+    private volatile boolean more;
+    private volatile boolean loading;
+    private volatile String search = "";
     private final AtomicReference<List<RoomEntry>> currentRooms = new AtomicReference<>(List.of());
+    /** 마지막으로 받은 답의 ETag와 그때의 질문 — 같은 질문일 때만 If-None-Match 를 보낸다. */
+    private String etag;
+    private String etagQuery;
 
-    /**
-     * 접속 시작 — 내 채널들의 lobby에 백그라운드로 동시 접속하며 즉시 반환.
-     * <p>
-     * 이미 돌고 있으면 아무것도 안 한다 — RoomListScreen의 {@code init()}은 창 크기 변경으로
-     * 화면이 안 닫힌 채 다시 불린다. 아주 예전엔 그때마다 소켓을 4개씩 더 열어 쌓였고, 그다음엔
-     * 매번 끊고 다시 붙어서 목록이 잠깐 비고 서버에도 퇴장·입장 브로드캐스트가 몰렸다.
-     */
+    /** 시작 — 백그라운드에서 토큰을 확보하고 첫 목록을 받아 오며 즉시 반환. 이미 돌고 있으면 아무것도 안 한다(창 크기 변경 등으로 init 이 다시 불린다). */
     public synchronized void start() {
-        if (this.session != null) return;
-        Session s = new Session(P2PConfig.getEffectiveChannels());
-        this.session = s;
-        // 토큰을 먼저 확보한 뒤에 붙는다 — 공방을 테스터 한정으로 돌릴 때, 토큰 없이 붙으면
-        // 서버가 우리를 못 알아보고 빈 목록을 준다. ensureToken 은 네트워크를 기다리므로
-        // 여기서 직접 부르면 안 된다(화면 여는 경로다) — 재접속용 스케줄러에 넘긴다.
-        // 실패해도 그냥 붙는다: 공방이 열려 있으면 토큰 없이도 다 보인다.
+        if (this.running) return;
+        this.running = true;
+        int e = ++this.epoch;
+        this.limit = PAGE_SIZE;
         SCHEDULER.execute(() -> {
+            // 토큰을 먼저 확보한다 — 공방을 테스터 한정으로 돌릴 때 토큰 없이 물으면 빈 목록이 온다. 실패해도 그냥 묻는다.
             MojangAuth.ensureToken();
             // 중계 계정도 여기서 미리 받는다 — 방에 들어가는 순간(렌더 스레드) 기다리지 않게.
             MojangAuth.turnCredentials();
             refreshServerMode();
-            if (this.session != s) return; // 그 사이 화면이 닫혔다
-            for (int i = 0; i < s.lobbyIds.length; i++) connect(s, i);
+            poll(e, 0);
         });
     }
 
     public synchronized void stop() {
-        Session s = this.session;
-        this.session = null;
-        if (s != null) s.close();
-        currentRooms.set(List.of());
+        this.running = false;
+        this.epoch++;
+        this.more = false;
+        this.currentRooms.set(List.of());
     }
 
-    /** 채널이 바뀌었을 때 — 새 채널들의 lobby로 다시 구독한다. */
+    /** 내 채널이 바뀌었을 때 — 질문이 달라졌으니 처음(70개)부터 다시 받는다. */
     public synchronized void restart() {
         stop();
         start();
     }
 
-    /** 지금 이 순간 열려 있는 공개 방 목록 (모든 lobby를 합친 것, 관전 세션 자신은 제외).
-     * 목록이 바뀔 때만 새 리스트로 교체되므로 참조가 같으면 내용도 같다. */
+    /** 지금 보이는 방 목록(오래된 순). 바뀔 때만 새 리스트로 교체되므로 참조가 같으면 내용도 같다. */
     public List<RoomEntry> getCurrentRooms() {
         List<RoomEntry> real = currentRooms.get();
         if (FAKE_ROOMS <= 0) return real;
@@ -241,85 +187,129 @@ public final class PublicRoomBrowser {
     private List<RoomEntry> fakeSource;
     private String fakeChannel;
 
-    private boolean isLive(Session s, int idx, WebSocketClient client) {
-        return this.session == s && s.ws.get(idx) == client;
+    /** 서버에 더 보여 줄 방이 남았는지. */
+    public boolean hasMore() {
+        return this.more;
     }
 
-    private void connect(Session s, int idx) {
-        if (this.session != s) return;
-        String peerName = PublicRoomAnnouncer.randomBrowserPeerName();
-        // 토큰을 붙인다 — 공방을 테스터 한정으로 돌릴 때 서버가 목록을 보여줄지 판단하는 근거다
-        // (MojangAuth.withToken 주석). 없으면 그냥 안 붙고, 공방이 열려 있으면 그래도 다 보인다.
-        String url = MojangAuth.withToken(P2PConfig.SIGNALING_URL + "/" + s.lobbyIds[idx] + "/" + peerName);
-        WebSocketClient client = new WebSocketClient(url) {
-            @Override public void onConnected() {
-                s.backoffMs.set(idx, INITIAL_BACKOFF_MS);
-                send(VillasMsg.hello());
-            }
-            @Override public void onMessage(String type, String json) {
-                // 이미 버려진 연결(또는 묶음)에서 늦게 온 메시지가 목록을 되살리지 않게.
-                if (!isLive(s, idx, this)) return;
-                if (VillasMsg.has(json, "delta")) updateFromDelta(s, idx, json);
-                else if (VillasMsg.has(json, "room_update")) updateFromRoomUpdate(s, json);
-            }
-            @Override protected int readIdleTimeoutMs() {
-                return LIVENESS_TIMEOUT_MS;
-            }
-            @Override public void onDisconnected() {
-                if (!isLive(s, idx, this)) return;
-                // 끊긴 동안 이 lobby 목록은 더는 안 갱신된다 — 그대로 두면 그 사이 닫힌 방이 계속
-                // 보이고 눌러도 접속이 안 된다. 다시 붙으면 서버가 최신 목록을 곧장 보낸다.
-                s.liveCodesByLobby.set(idx, null);
-                recombine(s);
-                scheduleReconnect(s, idx);
-            }
-        };
-        WebSocketClient prev = s.ws.getAndSet(idx, client);
-        if (prev != null) prev.close();
-        Thread t = new Thread(() -> {
-            try {
-                client.connect();
-            } catch (Exception e) {
-                LOG.warn("[public-room] browse connect failed (lobby={}): {}", idx, e.toString());
-                if (isLive(s, idx, client)) scheduleReconnect(s, idx);
-                return;
-            }
-            // 접속하는 사이 화면이 닫혔거나 재시작됐으면 방금 붙은 연결을 닫는다 — 안 닫으면
-            // 소켓·수신 스레드가 남고, 서버는 그 로비 전원에게 계속 브로드캐스트한다.
-            if (!isLive(s, idx, client)) client.close();
-        }, "public-room-browse-" + idx);
-        t.setDaemon(true);
-        t.start();
+    /** 70개를 더 받아 온다 — 이미 받는 중이거나 더 없으면 아무것도 안 한다. 화면 끝까지 스크롤했을 때 부른다. */
+    public void loadMore() {
+        if (!this.running || !this.more || this.loading || this.limit >= 700) return;
+        this.limit += PAGE_SIZE;
+        kick(0);
     }
 
-    private void scheduleReconnect(Session s, int idx) {
-        if (this.session != s) return;
-        long delay = s.backoffMs.getAndUpdate(idx, b -> Math.min(b * 2, MAX_BACKOFF_MS));
-        SCHEDULER.schedule(() -> connect(s, idx), delay, TimeUnit.MILLISECONDS);
+    /** 검색어를 서버에 알린다 — 달라졌을 때만 처음(70개)부터 다시 묻는다(타자 치는 동안 몰리지 않게 0.4초 기다린다). */
+    public void setSearch(String text) {
+        String q = text == null ? "" : text.trim().toLowerCase(java.util.Locale.ROOT);
+        if (q.length() > 40) q = q.substring(0, 40);
+        if (q.equals(this.search)) return;
+        this.search = q;
+        this.limit = PAGE_SIZE;
+        kick(400);
     }
 
-    /** control(peer 목록) 메시지 — "이 lobby에 지금 어떤 방 코드가 떠 있는지"만 갱신한다. 방의
-     * 실제 정보는 여기 안 실려 있다(room_update로 따로 온다) — remote가 없으면 연결이 끊긴 채 아직
-     * 세션 맵에서만 안 지워진 잔여 항목이라 방으로 치지 않는다. */
-    /** delta 메시지 — mc-signaling이 공개 방 목록 lobby에 한해 control(전체 목록) 대신 이걸
-     * 보낸다(입/퇴장마다 전체를 다시 보내면 로비 인원수의 제곱만큼 비용이 커지기 때문 —
-     * VillasMsg 클래스 주석, mc-signaling의 connection.go 참고). full=true면 joined가 "지금
-     * 전원"이라 이전 집합을 버리고 통째로 갈아끼우고(최초 접속 직후·재접속 직후·서버의 주기적
-     * keyframe), 아니면 이전 집합에 joined를 더하고 left를 뺀다. */
-    private void updateFromDelta(Session s, int idx, String json) {
-        boolean full = VillasMsg.isFullDelta(json);
-        Set<String> prev = s.liveCodesByLobby.get(idx);
-        Set<String> codes = full || prev == null ? new java.util.HashSet<>() : new java.util.HashSet<>(prev);
-        for (String[] p : VillasMsg.joined(json)) {
-            String name = p[0], remote = p[1];
-            if (name == null || remote == null || !name.startsWith("r")) continue;
-            codes.add(name.substring(1));
+    /** 방송 필터·버전 숨기기처럼 질문이 바뀌는 설정이 바뀌었을 때 — 곧바로 다시 묻는다. */
+    public void refreshNow() {
+        this.limit = PAGE_SIZE;
+        kick(0);
+    }
+
+    private void kick(long delayMs) {
+        if (!this.running) return;
+        int e = ++this.epoch;
+        SCHEDULER.schedule(() -> poll(e, 0), delayMs, TimeUnit.MILLISECONDS);
+    }
+
+    private String queryString() {
+        StringBuilder q = new StringBuilder("/api/v1/rooms?v=").append(P2PConfig.modVersionTag())
+                .append("&limit=").append(this.limit);
+        if (!P2PConfig.seesAllRooms()) {
+            for (String t : P2PConfig.effectiveChannels(P2PConfig.getChannels(), P2PConfig.isChannelAnd())) {
+                q.append("&t=").append(URLEncoder.encode(t, StandardCharsets.UTF_8));
+            }
+            for (String s : P2PConfig.getStreamerChannels()) {
+                q.append("&s=").append(URLEncoder.encode(s, StandardCharsets.UTF_8));
+            }
         }
-        for (String name : VillasMsg.left(json)) {
-            if (name != null && name.startsWith("r")) codes.remove(name.substring(1));
+        if (!this.search.isEmpty()) q.append("&q=").append(URLEncoder.encode(this.search, StandardCharsets.UTF_8));
+        switch (P2PConfig.getBroadcastFilter()) {
+            case ALLOWED_ONLY -> q.append("&bc=only");
+            case DISALLOWED_ONLY -> q.append("&bc=not");
+            default -> { }
         }
-        s.liveCodesByLobby.set(idx, codes);
-        this.recombine(s);
+        if (P2PConfig.isHideOtherVersions()) q.append("&mc=").append(URLEncoder.encode(P2PConfig.MC_VERSION, StandardCharsets.UTF_8));
+        return q.toString();
+    }
+
+    /** 한 번 묻고 다음을 예약한다. fails 는 연속 실패 수(간격을 늘리는 데 쓴다). 스케줄러 스레드에서만 돈다. */
+    private void poll(int e, int fails) {
+        if (!this.running || e != this.epoch) return;
+        boolean ok = true;
+        this.loading = true;
+        try {
+            String query = queryString();
+            java.net.http.HttpRequest.Builder req = java.net.http.HttpRequest
+                    .newBuilder(java.net.URI.create(MojangAuth.withToken(P2PConfig.SIGNALING_HTTP_URL + query)))
+                    .timeout(java.time.Duration.ofSeconds(8)).GET();
+            if (this.etag != null && query.equals(this.etagQuery)) req.header("If-None-Match", this.etag);
+            java.net.http.HttpResponse<String> res = HTTP.send(req.build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (e == this.epoch) { // 그 사이 질문이 바뀌었으면 늦게 온 답은 버린다
+                if (res.statusCode() == 200) {
+                    applyBody(res.body());
+                    this.etag = res.headers().firstValue("ETag").orElse(null);
+                    this.etagQuery = query;
+                } else if (res.statusCode() != 304) {
+                    ok = false;
+                }
+            }
+        } catch (Exception ex) {
+            ok = false;
+            LOG.debug("[public-room] 목록 갱신 실패(무시하고 다시 시도): {}", ex.toString());
+        } finally {
+            this.loading = false;
+        }
+        if (!this.running || e != this.epoch) return;
+        int f = ok ? 0 : fails + 1;
+        long delay = Math.min(POLL_MS * (1L << Math.min(f, 2)), MAX_POLL_MS);
+        SCHEDULER.schedule(() -> poll(e, f), delay, TimeUnit.MILLISECONDS);
+    }
+
+    /** 서버 답을 목록으로 — 내용이 그대로면 새 리스트를 내보내지 않는다(RoomListScreen 의 캐시가 참조 비교라서). */
+    private void applyBody(String body) {
+        JsonObject o = JsonParser.parseString(body).getAsJsonObject();
+        JsonArray arr = o.has("rooms") && o.get("rooms").isJsonArray() ? o.getAsJsonArray("rooms") : new JsonArray();
+        List<RoomEntry> all = new ArrayList<>(arr.size());
+        for (JsonElement el : arr) {
+            if (!el.isJsonObject()) continue;
+            RoomEntry r = parseRoom(el.getAsJsonObject());
+            if (r != null) all.add(r);
+        }
+        this.more = o.has("more") && o.get("more").getAsBoolean();
+        if (!all.equals(currentRooms.get())) currentRooms.set(List.copyOf(all));
+    }
+
+    private static RoomEntry parseRoom(JsonObject o) {
+        String code = str(o, "code");
+        if (code.isEmpty()) return null;
+        return new RoomEntry(code,
+                clean(str(o, "title"), 100), clean(str(o, "nickname"), 40),
+                clean(str(o, "channel"), 200), o.has("channel_and") && o.get("channel_and").getAsBoolean(),
+                (int) num(o, "current", 0), (int) num(o, "max", 0), clean(str(o, "version"), 24),
+                canonicalUuid(str(o, "host_uuid")), str(o, "banned_hashes"),
+                num(o, "host_rtt_ms", -1), num(o, "opened_at_ms", Long.MAX_VALUE));
+    }
+
+    private static String str(JsonObject o, String k) {
+        return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : "";
+    }
+
+    private static long num(JsonObject o, String k, long fallback) {
+        try {
+            return o.has(k) ? o.get(k).getAsLong() : fallback;
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     /** 바깥(다른 플레이어)에서 온 글자를 화면에 올리기 전에 거른다 — 마인크래프트 서식 코드(§)와 제어 문자를 빼고 길이를 자른다
@@ -342,70 +332,5 @@ public final class PublicRoomBrowser {
         } catch (IllegalArgumentException e) {
             return "";
         }
-    }
-
-    /** room_update 메시지 — 코드 하나의 정보를 갱신한다. code는 본문에 직접 실려 있다(릴레이엔
-     * 보낸 peer 이름이 안 실리므로 — PublicRoomAnnouncer 클래스 주석 참고). */
-    private void updateFromRoomUpdate(Session s, String json) {
-        String obj = VillasMsg.object(json, "room_update");
-        if (obj == null) return;
-        String code = VillasMsg.field(obj, "code");
-        if (code == null || code.isEmpty()) return;
-        int current = parseInt(VillasMsg.field(obj, "current"), 0);
-        int max = parseInt(VillasMsg.field(obj, "max"), 0);
-        long hostRtt = parseLong(VillasMsg.field(obj, "host_rtt_ms"), -1);
-        long openedAt = parseLong(VillasMsg.field(obj, "opened_at_ms"), Long.MAX_VALUE);
-        boolean channelAnd = "true".equals(VillasMsg.field(obj, "channel_and"));
-        s.infoByCode.put(code, new RoomEntry(code,
-                clean(VillasMsg.field(obj, "title"), 100), clean(VillasMsg.field(obj, "nickname"), 40),
-                clean(VillasMsg.field(obj, "channel"), 200), channelAnd, current, max,
-                clean(VillasMsg.field(obj, "version"), 24),
-                canonicalUuid(VillasMsg.field(obj, "host_uuid")),
-                nullToEmpty(VillasMsg.field(obj, "banned_hashes")), hostRtt, openedAt));
-        this.recombine(s);
-    }
-
-    private static String nullToEmpty(String s) { return s == null ? "" : s; }
-    private static int parseInt(String s, int fallback) {
-        try { return Integer.parseInt(s); } catch (Exception e) { return fallback; }
-    }
-    private static long parseLong(String s, long fallback) {
-        try { return Long.parseLong(s); } catch (Exception e) { return fallback; }
-    }
-
-    /**
-     * 모든 lobby에서 지금 살아 있는 코드를 합쳐 {@link #currentRooms}를 다시 만든다 — 아직 정보
-     * (room_update)를 못 받은 코드는 잠깐(대개 한 왕복 이내) 목록에서 빠져 있다가 정보가 도착하면
-     * 나타난다. 연 시각 순으로 정렬해 순서를 고정한다(같은 시각이면 코드 순) — 그래야 다른 관전자가
-     * 들고나며 브로드캐스트가 올 때마다 화면에서 방 순서가 이유 없이 뒤섞이지 않는다. 더는 어느
-     * lobby에도 없는 코드는 {@code infoByCode}에서도 지운다(그대로 두면 세션이 오래갈수록 계속 쌓인다).
-     * <p>
-     * lobby마다 수신 스레드가 달라 동시에 불릴 수 있어 직렬화한다.
-     * <p>
-     * <b>내용이 실제로 그대로면 새 리스트를 내보내지 않는다</b> — 서버는 로비에 "b"(관전) peer가
-     * 들고나기만 해도 로비 전원에게 다시 뿌린다(session.go의 SendControlMessageToAllConnectedPeers).
-     * 즉 방 목록 화면을 보는 사람이 느는 것 자체가 다른 모든 시청자에게 재계산을 유발한다.
-     * {@link #currentRooms}를 구독하는 쪽(RoomListScreen)은 참조가 같으면 다시 거르지도 다시
-     * 그리지도 않는 캐시를 이미 갖고 있는데, 매번 새 리스트를 내보내면 그 캐시가 무력화된다 —
-     * 시청자 수만큼 낭비가 늘어나는 구조라 RoomEntry(record라 equals가 내용 비교)로 비교해서
-     * 바뀐 게 없으면 참조를 그대로 둔다.
-     */
-    private synchronized void recombine(Session s) {
-        if (this.session != s) return;
-        Set<String> liveCodes = new java.util.HashSet<>();
-        for (int i = 0; i < s.liveCodesByLobby.length(); i++) {
-            Set<String> codes = s.liveCodesByLobby.get(i);
-            if (codes != null) liveCodes.addAll(codes);
-        }
-        s.infoByCode.keySet().retainAll(liveCodes);
-
-        List<RoomEntry> all = new ArrayList<>();
-        for (String code : liveCodes) {
-            RoomEntry e = s.infoByCode.get(code);
-            if (e != null) all.add(e);
-        }
-        // 연 시각 순(오래된 방이 앞) — 새 방은 뒤에 붙어 이미 보던 방들을 밀지 않는다. 같은 시각이면 코드 순.
-        all.sort(Comparator.comparingLong(RoomEntry::openedAtMs).thenComparing(RoomEntry::code));
-        if (!all.equals(currentRooms.get())) currentRooms.set(all);
     }
 }

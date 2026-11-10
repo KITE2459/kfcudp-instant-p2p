@@ -30,7 +30,7 @@ import java.util.List;
 /**
  * 태그 및 채널 설정 — 방 목록(접속자)과 방 설정(방장) 어디서 열어도 같은 화면.
  * <p>
- * <b>태그</b>는 쉼표로 여러 개("normal,kite2459,loggamja")를 적고, 아래에 칸으로 나뉘어 보인다. or면 태그 하나하나가 각각 채널이고, and면 전부를
+ * <b>태그</b>는 쉼표로 여러 개("kite2459,loggamja")를 적고, 아래에 칸으로 나뉘어 보인다. or면 태그 하나하나가 각각 채널이고, and면 전부를
  * 묶은 채널 하나로 친다 — 방장이든 접속자든 실제 채널이 하나라도 겹쳐야 서로 보인다(P2PConfig.effectiveChannels/roomVisible).
  * <p>
  * 그 아래의 <b>스트리머 채널</b>은 같은 입력란·칸 모양이고 항상 or 로만 동작한다(규칙 버튼은 위쪽 태그에만 걸린다). 둘 다 최대 5개이고, 각자의 제목줄에
@@ -252,7 +252,7 @@ public class ChannelScreen extends Screen {
         this.field = new EditBox(this.font, x, this.fieldY, w, 20, TITLE_TEXT);
         this.field.setMaxLength(TEXT_MAX_LENGTH);
         this.field.setValue(this.text);
-        this.field.setHint(Component.literal("normal,kite2459,loggamja").withStyle(ChatFormatting.DARK_GRAY));
+        this.field.setHint(Component.literal("kite2459,loggamja").withStyle(ChatFormatting.DARK_GRAY));
         this.field.setResponder(t -> this.text = t);
         this.addRenderableWidget(this.field);
 
@@ -395,7 +395,7 @@ public class ChannelScreen extends Screen {
         this.field = new TextFieldWidget(this.textRenderer, x, this.fieldY, w, 20, TITLE_TEXT);
         this.field.setMaxLength(TEXT_MAX_LENGTH);
         this.field.setText(this.text);
-        this.field.setPlaceholder(Text.literal("normal,kite2459,loggamja").formatted(Formatting.DARK_GRAY));
+        this.field.setPlaceholder(Text.literal("kite2459,loggamja").formatted(Formatting.DARK_GRAY));
         this.field.setChangedListener(t -> this.text = t);
         this.addDrawableChild(this.field);
 

@@ -345,9 +345,10 @@ public final class P2PConfig {
      * 매칭에 쓰기 전에 {@link #stripBroadcastTag}로 먼저 떼어내는 쪽(PublicRoomBrowser)이 책임진다.
      * 방송 허용 여부는 사용자가 정한 채널 목록·and/or 규칙과는 독립적인 별개의 태그로 취급한다. */
     public static String announcedChannel() {
-        StringBuilder base = new StringBuilder(getChannel());
-        for (String s : streamerChannels) base.append(',').append(STREAMER_TAG_PREFIX).append(s);
-        return allowBroadcast ? base + "," + BROADCAST_TAG : base.toString();
+        List<String> parts = new ArrayList<>(channels);
+        for (String s : streamerChannels) parts.add(STREAMER_TAG_PREFIX + s);
+        if (allowBroadcast) parts.add(BROADCAST_TAG);
+        return String.join(",", parts);
     }
 
     // ── 스트리머 채널 — 5개짜리 일반 채널과 별개인 칸. 쉼표로 여러 개, 항상 or(and 묶음에 안 들어간다). ──────────────
@@ -504,7 +505,7 @@ public final class P2PConfig {
      * 것만 추려서 보여준다. 필터를 여기로 뺀 이유는, 그렇게 안 하면 채널을
      * 입력란에서 바로 바꿔도 다음 서버 브로드캐스트가 올 때까지 목록이 안
      * 바뀌어 보였기 때문) — 서로 다른 커뮤니티가 같은 공유 시그널링 relay
-     * lobby를 나눠 써도 목록이 섞이지 않게 하기 위함. 기본값 "normal", 대소문자는
+     * lobby를 나눠 써도 목록이 섞이지 않게 하기 위함. 기본값은 없다(태그 없음 = 모든 방), 대소문자는
      * 구분하지 않는다(오타로 채널이 갈리는 걸 막기 위한 선택 — 필요하면 나중에
      * 구분하게 바꿀 수 있다). 빈 문자열은 저장 시 기본값으로 되돌린다.
      */
@@ -514,7 +515,7 @@ public final class P2PConfig {
     /** 내 방을 공개할 때의 규칙 — true(and)면 접속자가 내 채널을 전부 갖고 있어야 보이고, false(or)면 하나만 겹쳐도 보인다. */
     private static volatile boolean channelAnd = loadChannelAnd();
 
-    /** 내 채널 목록 — 비어 있지 않다(기본 "normal"). */
+    /** 내 채널(태그) 목록 — 비어 있으면 태그 없음. */
     public static List<String> getChannels() {
         return channels;
     }
@@ -533,6 +534,16 @@ public final class P2PConfig {
         return channelAnd;
     }
 
+    /** 태그도 스트리머 채널도 없으면 방 목록이 모든 태그의 방을 한꺼번에 본다(서버가 모아 준다). */
+    public static boolean seesAllRooms() {
+        return streamerChannels.isEmpty() && channels.isEmpty();
+    }
+
+    /** 방 목록 질문에 실리는 모드 버전 해시 — 모드 버전이 다른 방은 서로 안 보인다(publicRoomsLobbyId 주석). */
+    public static String modVersionTag() {
+        return versionTag();
+    }
+
     public static void setChannelAnd(boolean value) {
         if (channelAnd == value) return;
         channelAnd = value;
@@ -545,17 +556,14 @@ public final class P2PConfig {
      * 없이 들어가고 공지 payload 크기를 예측 가능하게 두기 위함. */
     public static final int MAX_CHANNEL_LENGTH = 24;
 
-    /** 쉼표로 구분한 입력을 목록으로 — 공백은 걷어내고, 빈 항목("a,,b"의 가운데, 맨 앞)은 기본 채널로 친다.
-     * 맨 끝 쉼표 하나("a,")는 아직 입력 중인 것으로 보고 무시한다. 대소문자 무시 중복 제거, MAX_CHANNELS개까지,
-     * 채널 하나당 MAX_CHANNEL_LENGTH자까지(넘으면 자른다). */
+    /** 쉼표로 구분한 입력을 목록으로 — 공백은 걷어내고 빈 항목은 버린다(태그가 없으면 빈 목록 = 태그 없음).
+     * 대소문자 무시 중복 제거, MAX_CHANNELS개까지, 채널 하나당 MAX_CHANNEL_LENGTH자까지(넘으면 자른다). */
     public static List<String> parseChannels(String text) {
         List<String> out = new ArrayList<>();
         String[] parts = (text == null ? "" : text).split(",", -1);
-        int n = parts.length;
-        if (n > 1 && parts[n - 1].isBlank()) n--;
-        for (int i = 0; i < n; i++) {
-            String t = parts[i].trim();
-            if (t.isEmpty()) t = DEFAULT_CHANNEL;
+        for (String part : parts) {
+            String t = part.trim();
+            if (t.isEmpty()) continue;
             if (t.length() > MAX_CHANNEL_LENGTH) t = t.substring(0, MAX_CHANNEL_LENGTH);
             if (out.stream().anyMatch(t::equalsIgnoreCase)) continue;
             if (out.size() >= MAX_CHANNELS) break;
@@ -604,8 +612,6 @@ public final class P2PConfig {
 
     /** and 묶음 채널의 구분 문자 — 입력란으로는 칠 수 없는 제어 문자라 "a&b" 같은 채널 이름과 안 겹친다. */
     private static final char AND_SEPARATOR = '\u001F';
-
-    private static final String DEFAULT_CHANNEL = "normal";
 
     private static List<String> loadChannels() {
         JsonObject o = readSettingsFile();

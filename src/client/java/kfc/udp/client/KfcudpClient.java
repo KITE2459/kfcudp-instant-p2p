@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import kfc.udp.client.gui.RoomListScreen;
+import kfc.udp.client.gui.RoomWizardScreen;
 //? if >=26.1 {
 /*import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -1627,54 +1628,153 @@ public class KfcudpClient implements ClientModInitializer {
     }
 
     /**
-     * 일시정지 화면(ESC)에 방장/접속자용 위젯(Custom Room 버튼, 초대 코드 복사,
-     * 인원 표시, 방 닫기)을 그려 넣는다 — ScreenEvents.AFTER_INIT에서도 부르고,
-     * "방 닫기" 버튼 클릭 직후에도 같은 화면 인스턴스에 대해 다시 불러서 즉시
-     * 갱신한다(재시작/재오픈 없이 그 자리에서 "방 만들기 전" 상태로 되돌아가게).
+     * 일시정지 화면(ESC)에 방장/접속자용 버튼을 넣는다 — ScreenEvents.AFTER_INIT과 0.5초마다 도는 인원 갱신
+     * (PAUSE_REFRESH_INTERVAL_TICKS)에서 같은 화면 인스턴스에 대해 다시 불린다.
      * <p>
-     * 각 줄의 세로 위치는 앞줄이 실제로 추가됐는지에 따라 누적(nextY)해서
-     * 정하지, 고정 슬롯을 미리 다 확보해두지 않는다 — 예전엔 인원 표시 줄이
-     * 텍스트 한 줄뿐인데도 버튼 한 줄만큼(22px) 자리를 차지해서, 그 아래 "방
-     * 닫기" 버튼이 필요 이상으로 아래로 밀려 화면 중앙의 바닐라 일시정지 메뉴
-     * 버튼들과 겹치는 문제가 있었다.
+     * 방 버튼은 바닐라 버튼 그리드 안에 넣는다(2026-11-09 결정 — 예전엔 오른쪽 위 구석에 따로 떠 있었다).
+     * <ul>
+     * <li>1.21~26.1: "설정" 옆 칸은 바닐라가 LAN에 안 열린 싱글이면 "LAN으로 열기", 아니면 "신고하기"를 놓는
+     *     한 칸이다. 그 칸을 방장은 방이 없으면 "방 만들기", 방이 열려 있으면 "방 설정 변경"으로, 접속자는
+     *     "플레이어 차단"으로 바꾼다(바닐라 버튼은 숨긴다). 방이 열려 있으면 "나가기" 위에 [플레이어 차단 | 방 닫기]
+     *     줄을 더한다.</li>
+     * <li>26.2부터는 그 칸이 없다("설정 | 월드 옵션", 신고하기는 작은 아이콘) — 같은 버튼들을 "나가기" 위에 줄로 더한다.</li>
+     * </ul>
+     * 칸은 버전 분기 대신 번역 키(menu.shareToLan / menu.playerReporting)와 폭으로 찾는다 — 26.2+의 신고하기
+     * 아이콘은 키가 같지만 폭이 좁아 걸러진다. 다시 불릴 때마다 숨긴 바닐라 버튼과 내린 위치를 먼저
+     * 되돌리고(kfcudp$vanillaUndo) 새로 적용하므로 몇 번을 불러도 결과가 같다.
+     * <p>
+     * 인원 표시(N/M)·역할 표시·초대 코드 복사는 오른쪽 위에 그대로 둔다. 각 줄의 세로 위치는 앞줄이 실제로
+     * 추가됐는지에 따라 누적(nextY)한다 — 고정 슬롯을 미리 다 잡아 두면 텍스트 한 줄짜리 인원 표시가 버튼 한 줄만큼
+     * 자리를 차지해 아래 버튼이 바닐라 메뉴와 겹쳤다.
      */
+    private static final java.util.Map<Screen, Runnable> kfcudp$vanillaUndo = new java.util.WeakHashMap<>();
+    /** 바닐라 일시정지 그리드의 줄 간격(버튼 20 + 위 여백 4)과 두 칸 사이 간격(양옆 여백 4+4). */
+    private static final int PAUSE_GRID_ROW_H = 24;
+    private static final int PAUSE_GRID_GAP = 8;
+
     //? if >=26.1 {
     /*private static void refreshPauseMenuWidgets(Minecraft client, Screen screen) {
         java.util.List<net.minecraft.client.gui.components.AbstractWidget> previous = kfcudp$injectedWidgets.remove(screen);
         if (previous != null) Screens.getWidgets(screen).removeAll(previous);
+        Runnable undo = kfcudp$vanillaUndo.remove(screen);
+        if (undo != null) undo.run();
 
         if (!(screen instanceof PauseScreen gameMenu)) return;
         if (!gameMenu.showsPauseMenu()) return;
 
         boolean isHost = client.isLocalServer();
-        // 접속자 쪽엔 Custom Room 버튼이 없으니, "커스텀 방에 접속자로 들어와 있는
+        // 접속자 쪽엔 방 만들기 버튼이 없으니, "커스텀 방에 접속자로 들어와 있는
         // 세션인지"는 활성 quic 연결 여부로 판별한다 — JOIN 메시지에서 쓰는
         // 것과 동일한 신호(QuicBridge.getActiveConnectionUsesRelay()).
         boolean isGuestSession = !isHost && QuicBridge.getActiveConnectionUsesRelay() != null;
         if (!isHost && !isGuestSession) return;
+        boolean roomOpen = isHost && activeInviteCode != null;
 
+        java.util.List<net.minecraft.client.gui.components.AbstractWidget> added = new java.util.ArrayList<>();
+        java.util.List<Runnable> undos = new java.util.ArrayList<>();
+
+        // 바닐라 그리드에서 바꿔 낄 칸(LAN으로 열기/신고하기)과 맨 아래 "나가기"(가장 넓은 버튼 중 가장 아래)를 찾는다.
+        Button slot = null;
+        Button quit = null;
+        for (net.minecraft.client.gui.components.AbstractWidget w : Screens.getWidgets(screen)) {
+            if (!(w instanceof Button b)) continue;
+            if (b.getWidth() >= 60
+                    && b.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                    && (t.getKey().equals("menu.shareToLan") || t.getKey().equals("menu.playerReporting"))) {
+                slot = b;
+            }
+            if (quit == null || b.getWidth() > quit.getWidth()
+                    || (b.getWidth() == quit.getWidth() && b.getY() > quit.getY())) {
+                quit = b;
+            }
+        }
+
+        // 플레이어 차단 — 방장·접속자 공통, 다른 사람이 들어올 수 있는 세션일 때만. 같은 월드에 있는 사람을 골라
+        // 차단/해제한다(BlockedPlayersScreen 접속자 모드) — 채팅이 가려지고, 앞으로 내가 여는 방에도 못 들어온다.
+        // 목록엔 지금 접속한 사람 다음에 이미 차단해 나간(밴된) 사람도 이어서 나오고, 접속자의 강퇴·임시밴 권한도
+        // 이 화면 안에 있다(BlockedPlayersScreen 클래스 주석 참고).
+        java.util.function.Supplier<Button> blockPlayersBtn = () -> Button.builder(
+                        Component.translatable("instant-p2p.pause.block_players"),
+                        button -> client.setScreenAndShow(new kfc.udp.client.gui.BlockedPlayersScreen(screen, true)))
+                .build();
+
+        // 방장은 추방 대상이 될 수 없다(ExpelManager 클래스 주석 참고) — 그래서 방 버튼을 잠글 이유가 없다.
+        Button primary = isHost
+                ? Button.builder(
+                        Component.translatable(roomOpen ? "instant-p2p.custom_room.edit_title" : "instant-p2p.custom_room.title"),
+                        button -> kfcudp$openWithSafetyWarning(client, screen,
+                                roomOpen ? new CustomRoomScreen(screen) : new RoomWizardScreen(screen)))
+                    .build()
+                : blockPlayersBtn.get();
+
+        java.util.List<java.util.List<Button>> rows = new java.util.ArrayList<>();
+        if (roomOpen) {
+            // 방 닫기 — 한 번 누르면 접속자가 전부 끊기니 바닐라 확인 화면을 거친다. 취소하면 이 일시정지 화면으로 돌아온다.
+            Button closeBtn = Button.builder(
+                            Component.translatable("instant-p2p.pause.close_room").append(" ")
+                                    .append(Component.literal("🚫").withStyle(ChatFormatting.RED)),
+                            button -> client.setScreenAndShow(new net.minecraft.client.gui.screens.ConfirmScreen(
+                                    yes -> {
+                                        if (yes) closeRoomFromMenu();
+                                        else client.setScreenAndShow(screen);
+                                    },
+                                    Component.translatable("instant-p2p.pause.close_room_confirm.title"),
+                                    Component.translatable("instant-p2p.pause.close_room_confirm.message"),
+                                    Component.translatable("instant-p2p.pause.close_room"),
+                                    net.minecraft.network.chat.CommonComponents.GUI_CANCEL)))
+                    .build();
+            rows.add(java.util.List.of(blockPlayersBtn.get(), closeBtn));
+        }
+
+        if (slot != null) {
+            Button hidden = slot;
+            hidden.visible = false;
+            undos.add(() -> hidden.visible = true);
+            primary.setX(slot.getX());
+            primary.setY(slot.getY());
+            primary.setWidth(slot.getWidth());
+            Screens.getWidgets(screen).add(primary);
+            added.add(primary);
+        } else {
+            rows.add(0, java.util.List.of(primary));
+        }
+
+        // "나가기"와 그 아래를 줄 수만큼 내리고, 비운 자리에 줄을 넣는다(한 개면 꽉 찬 폭, 두 개면 바닐라처럼 반씩).
+        if (!rows.isEmpty() && quit != null) {
+            int baseY = quit.getY();
+            int shift = rows.size() * PAUSE_GRID_ROW_H;
+            for (net.minecraft.client.gui.components.AbstractWidget w : Screens.getWidgets(screen)) {
+                int y = w.getY();
+                if (y < baseY) continue;
+                w.setY(y + shift);
+                // 그 사이 바닐라가 창 크기 변경 등으로 다시 배치했으면 그 위치를 존중한다 — 우리가 내린 자리 그대로일 때만 되돌린다.
+                undos.add(() -> { if (w.getY() == y + shift) w.setY(y); });
+            }
+            int fullW = quit.getWidth();
+            int halfW = (fullW - PAUSE_GRID_GAP) / 2;
+            for (int i = 0; i < rows.size(); i++) {
+                java.util.List<Button> row = rows.get(i);
+                for (int c = 0; c < row.size(); c++) {
+                    Button b = row.get(c);
+                    b.setWidth(row.size() == 1 ? fullW : halfW);
+                    b.setX(c == 0 ? quit.getX() : quit.getX() + fullW - halfW);
+                    b.setY(baseY + i * PAUSE_GRID_ROW_H);
+                    Screens.getWidgets(screen).add(b);
+                    added.add(b);
+                }
+            }
+        }
+        if (!undos.isEmpty()) kfcudp$vanillaUndo.put(screen, () -> undos.forEach(Runnable::run));
+
+        // ---- 오른쪽 위: 역할·인원 표시, 초대 코드 복사 ----
         int btnW = 100;
         int btnH = 20;
         int btnX = screen.width - btnW - 10;
         int nextY = 10;
         int rowGap = btnH + 2;
 
-        java.util.List<net.minecraft.client.gui.components.AbstractWidget> added = new java.util.ArrayList<>();
-
-        if (isHost) {
-            // 방장은 추방 대상이 될 수 없다(ExpelManager 클래스 주석 참고 — 방장을 내보낼 방법이
-            // 없어서 애초에 시도 자체를 안 한다) — 그래서 이 버튼을 잠글 이유가 없다.
-            Button customRoomBtn = Button.builder(
-                            Component.translatable(activeInviteCode != null
-                                    ? "instant-p2p.custom_room.edit_title"
-                                    : "instant-p2p.custom_room.title"),
-                            button -> kfcudp$openWithSafetyWarning(client, screen, new CustomRoomScreen(screen))
-                    ).bounds(btnX, nextY, btnW, btnH).build();
-            Screens.getWidgets(screen).add(customRoomBtn);
-            added.add(customRoomBtn);
-            nextY += rowGap;
-        } else {
-            // 접속자가 제작자·서포터면 방장의 "방 설정 변경" 자리에 역할을 표시한다 — 본인 화면에만 보인다.
+        if (isGuestSession) {
+            // 접속자가 제작자·서포터·방송인이면 역할을 표시한다 — 본인 화면에만 보인다.
             java.util.UUID me = client.player == null ? null : client.player.getUUID();
             // 역할 판정·순서·색은 전부 DevBadge에 맡긴다 — 여기서 직접 3분기를 늘어놓았다가
             // 개발자 → 방송인 → 서포터 순이 되어, 서포터 겸 방송인에게 "스트리머"라고 떴다
@@ -1687,7 +1787,7 @@ public class KfcudpClient implements ClientModInitializer {
                                 Component.translatable(roleKey).withStyle(roleColor),
                                 client.font);
                 roleText.setX(btnX + (btnW - roleText.getWidth()) / 2);
-                roleText.setY(nextY + (btnH - 9) / 2); // 방장의 버튼 한 줄 높이 가운데
+                roleText.setY(nextY + 2);
                 // 개발자·서포터는 인원수 무시 특혜 설명까지 같이(특혜가 꺼져 있으면 그 줄은 안 붙인다 —
                 // 안내와 실제가 달라지면 안 된다), 셋 다 공통으로 추방(ExpelManager) 안내를 붙인다.
                 Component tooltipText = Component.translatable("instant-p2p.pause.expel_tooltip");
@@ -1698,14 +1798,14 @@ public class KfcudpClient implements ClientModInitializer {
                 roleText.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tooltipText));
                 Screens.getWidgets(screen).add(roleText);
                 added.add(roleText);
+                nextY += 12;
             }
-            nextY += rowGap; // 접속자도 인원 표시가 방장(방 설정 변경 아래)과 같은 높이에 오게
         }
 
         // 인원 표시(N/M) — 버튼이 아니라 작은 흰색 그림자 텍스트로 표시한다. 방장은 직접 아는 값,
         // 접속자는 JOIN 시점에 몰래 받아 캐시해 둔 값(guestRoomMaxPlayers)을 쓴다.
         Integer current = null, max = null;
-        if (isHost && activeInviteCode != null) {
+        if (roomOpen) {
             IntegratedServer server = client.getSingleplayerServer();
             if (server != null) {
                 current = P2PBanManager.countedPlayers(server);
@@ -1728,25 +1828,8 @@ public class KfcudpClient implements ClientModInitializer {
             nextY += 12; // 텍스트 한 줄(9px) + 여백 — 버튼 한 줄(22px)보다 훨씬 얇다
         }
 
-        // 플레이어 차단 — 인원수 바로 아래(호스트·접속자 공통). 방장·접속자 모두, 다른 사람이 들어올 수
-        // 있는 세션일 때만. 같은 월드에 있는 사람을 골라 차단/해제한다(BlockedPlayersScreen 접속자 모드)
-        // — 채팅이 가려지고, 앞으로 내가 여는 방에도 못 들어온다. 목록엔 지금 접속한 사람 다음에 이미
-        // 차단해 나간(밴된) 사람도 이어서 나온다(BlockedPlayersScreen 클래스 주석 참고) — 버튼을 두 개로
-        // 나누는 대신 한 화면에서 다 보이게.
-        if (activeInviteCode != null || isGuestSession) {
-            Button blockPlayersBtn = Button.builder(
-                            Component.translatable("instant-p2p.pause.block_players"),
-                            button -> client.setScreenAndShow(new kfc.udp.client.gui.BlockedPlayersScreen(screen, true))
-                    ).bounds(btnX, nextY, btnW, btnH).build();
-            Screens.getWidgets(screen).add(blockPlayersBtn);
-            added.add(blockPlayersBtn);
-            nextY += rowGap;
-        }
-
-        // 초대 코드 다시 복사 — 이제 플레이어 차단 버튼 자리를 이어받는다(호스트만, 코드 자체는 안 보여준다).
-        // 접속자의 강퇴·임시밴 권한은 이제 별도 화면 없이 "플레이어 차단"(위에서 이미 추가됨) 안에
-        // 통합돼 있다(BlockedPlayersScreen 클래스 주석 참고) — 그래서 여기선 호스트일 때만 버튼을 둔다.
-        if (isHost && activeInviteCode != null) {
+        // 초대 코드 다시 복사 — 방장만(코드 자체는 안 보여준다).
+        if (roomOpen) {
             String code = activeInviteCode;
             Button codeBtn = Button.builder(
                             Component.translatable("instant-p2p.pause.copy_invite").withStyle(ChatFormatting.YELLOW),
@@ -1763,6 +1846,8 @@ public class KfcudpClient implements ClientModInitializer {
     private static void refreshPauseMenuWidgets(MinecraftClient client, Screen screen) {
         java.util.List<net.minecraft.client.gui.widget.ClickableWidget> previous = kfcudp$injectedWidgets.remove(screen);
         if (previous != null) Screens.getButtons(screen).removeAll(previous);
+        Runnable undo = kfcudp$vanillaUndo.remove(screen);
+        if (undo != null) undo.run();
 
         if (!(screen instanceof GameMenuScreen gameMenu)) return;
         if (!gameMenu.shouldShowMenu()) return;
@@ -1770,33 +1855,112 @@ public class KfcudpClient implements ClientModInitializer {
         boolean isHost = client.isInSingleplayer();
         boolean isGuestSession = !isHost && QuicBridge.getActiveConnectionUsesRelay() != null;
         if (!isHost && !isGuestSession) return;
+        boolean roomOpen = isHost && activeInviteCode != null;
 
+        java.util.List<net.minecraft.client.gui.widget.ClickableWidget> added = new java.util.ArrayList<>();
+        java.util.List<Runnable> undos = new java.util.ArrayList<>();
+
+        // 바닐라 그리드에서 바꿔 낄 칸(LAN으로 열기/신고하기)과 맨 아래 "나가기"(가장 넓은 버튼 중 가장 아래)를 찾는다.
+        ButtonWidget slot = null;
+        ButtonWidget quit = null;
+        for (net.minecraft.client.gui.widget.ClickableWidget w : Screens.getButtons(screen)) {
+            if (!(w instanceof ButtonWidget b)) continue;
+            if (b.getWidth() >= 60
+                    && b.getMessage().getContent() instanceof net.minecraft.text.TranslatableTextContent t
+                    && (t.getKey().equals("menu.shareToLan") || t.getKey().equals("menu.playerReporting"))) {
+                slot = b;
+            }
+            if (quit == null || b.getWidth() > quit.getWidth()
+                    || (b.getWidth() == quit.getWidth() && b.getY() > quit.getY())) {
+                quit = b;
+            }
+        }
+
+        // 플레이어 차단 — 26.1 분기 주석 참고.
+        java.util.function.Supplier<ButtonWidget> blockPlayersBtn = () -> ButtonWidget.builder(
+                        Text.translatable("instant-p2p.pause.block_players"),
+                        button -> client.setScreen(new kfc.udp.client.gui.BlockedPlayersScreen(screen, true)))
+                .build();
+
+        // 방장은 추방 대상이 될 수 없다(ExpelManager 클래스 주석 참고) — 그래서 방 버튼을 잠글 이유가 없다.
+        ButtonWidget primary = isHost
+                ? ButtonWidget.builder(
+                        Text.translatable(roomOpen ? "instant-p2p.custom_room.edit_title" : "instant-p2p.custom_room.title"),
+                        button -> kfcudp$openWithSafetyWarning(client, screen,
+                                roomOpen ? new CustomRoomScreen(screen) : new RoomWizardScreen(screen)))
+                    .build()
+                : blockPlayersBtn.get();
+
+        java.util.List<java.util.List<ButtonWidget>> rows = new java.util.ArrayList<>();
+        if (roomOpen) {
+            // 방 닫기 — 한 번 누르면 접속자가 전부 끊기니 바닐라 확인 화면을 거친다. 취소하면 이 일시정지 화면으로 돌아온다.
+            ButtonWidget closeBtn = ButtonWidget.builder(
+                            Text.translatable("instant-p2p.pause.close_room").append(" ")
+                                    .append(Text.literal("🚫").formatted(Formatting.RED)),
+                            button -> client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(
+                                    yes -> {
+                                        if (yes) closeRoomFromMenu();
+                                        else client.setScreen(screen);
+                                    },
+                                    Text.translatable("instant-p2p.pause.close_room_confirm.title"),
+                                    Text.translatable("instant-p2p.pause.close_room_confirm.message"),
+                                    Text.translatable("instant-p2p.pause.close_room"),
+                                    net.minecraft.screen.ScreenTexts.CANCEL)))
+                    .build();
+            rows.add(java.util.List.of(blockPlayersBtn.get(), closeBtn));
+        }
+
+        if (slot != null) {
+            ButtonWidget hidden = slot;
+            hidden.visible = false;
+            undos.add(() -> hidden.visible = true);
+            primary.setX(slot.getX());
+            primary.setY(slot.getY());
+            primary.setWidth(slot.getWidth());
+            Screens.getButtons(screen).add(primary);
+            added.add(primary);
+        } else {
+            rows.add(0, java.util.List.of(primary));
+        }
+
+        // "나가기"와 그 아래를 줄 수만큼 내리고, 비운 자리에 줄을 넣는다(한 개면 꽉 찬 폭, 두 개면 바닐라처럼 반씩).
+        if (!rows.isEmpty() && quit != null) {
+            int baseY = quit.getY();
+            int shift = rows.size() * PAUSE_GRID_ROW_H;
+            for (net.minecraft.client.gui.widget.ClickableWidget w : Screens.getButtons(screen)) {
+                int y = w.getY();
+                if (y < baseY) continue;
+                w.setY(y + shift);
+                // 그 사이 바닐라가 창 크기 변경 등으로 다시 배치했으면 그 위치를 존중한다 — 우리가 내린 자리 그대로일 때만 되돌린다.
+                undos.add(() -> { if (w.getY() == y + shift) w.setY(y); });
+            }
+            int fullW = quit.getWidth();
+            int halfW = (fullW - PAUSE_GRID_GAP) / 2;
+            for (int i = 0; i < rows.size(); i++) {
+                java.util.List<ButtonWidget> row = rows.get(i);
+                for (int c = 0; c < row.size(); c++) {
+                    ButtonWidget b = row.get(c);
+                    b.setWidth(row.size() == 1 ? fullW : halfW);
+                    b.setX(c == 0 ? quit.getX() : quit.getX() + fullW - halfW);
+                    b.setY(baseY + i * PAUSE_GRID_ROW_H);
+                    Screens.getButtons(screen).add(b);
+                    added.add(b);
+                }
+            }
+        }
+        if (!undos.isEmpty()) kfcudp$vanillaUndo.put(screen, () -> undos.forEach(Runnable::run));
+
+        // ---- 오른쪽 위: 역할·인원 표시, 초대 코드 복사 ----
         int btnW = 100;
         int btnH = 20;
         int btnX = screen.width - btnW - 10;
         int nextY = 10;
         int rowGap = btnH + 2;
 
-        java.util.List<net.minecraft.client.gui.widget.ClickableWidget> added = new java.util.ArrayList<>();
-
-        if (isHost) {
-            // 방장은 추방 대상이 될 수 없다(ExpelManager 클래스 주석 참고 — 방장을 내보낼 방법이
-            // 없어서 애초에 시도 자체를 안 한다) — 그래서 이 버튼을 잠글 이유가 없다.
-            ButtonWidget customRoomBtn = ButtonWidget.builder(
-                            Text.translatable(activeInviteCode != null
-                                    ? "instant-p2p.custom_room.edit_title"
-                                    : "instant-p2p.custom_room.title"),
-                            button -> kfcudp$openWithSafetyWarning(client, screen, new CustomRoomScreen(screen))
-                    ).dimensions(btnX, nextY, btnW, btnH).build();
-            Screens.getButtons(screen).add(customRoomBtn);
-            added.add(customRoomBtn);
-            nextY += rowGap;
-        } else {
-            // 접속자가 제작자·서포터면 방장의 "방 설정 변경" 자리에 역할을 표시한다 — 본인 화면에만 보인다.
+        if (isGuestSession) {
+            // 접속자가 제작자·서포터·방송인이면 역할을 표시한다 — 본인 화면에만 보인다.
             java.util.UUID me = client.player == null ? null : client.player.getUuid();
-            // 역할 판정·순서·색은 전부 DevBadge에 맡긴다 — 여기서 직접 3분기를 늘어놓았다가
-            // 개발자 → 방송인 → 서포터 순이 되어, 서포터 겸 방송인에게 "스트리머"라고 떴다
-            // (DevBadge.roleSuffix 주석 참고).
+            // 역할 판정·순서·색은 전부 DevBadge에 맡긴다(DevBadge.roleSuffix 주석 참고).
             String roleKey = me == null ? null : DevBadge.rolePauseKey(me);
             if (roleKey != null) {
                 Formatting roleColor = DevBadge.roleColor(me);
@@ -1805,7 +1969,7 @@ public class KfcudpClient implements ClientModInitializer {
                                 Text.translatable(roleKey).formatted(roleColor),
                                 client.textRenderer);
                 roleText.setX(btnX + (btnW - roleText.getWidth()) / 2);
-                roleText.setY(nextY + (btnH - 9) / 2); // 방장의 버튼 한 줄 높이 가운데
+                roleText.setY(nextY + 2);
                 // 개발자·서포터는 인원수 무시 특혜 설명까지 같이(특혜가 꺼져 있으면 그 줄은 안 붙인다 —
                 // 안내와 실제가 달라지면 안 된다), 셋 다 공통으로 추방(ExpelManager) 안내를 붙인다.
                 Text tooltipText = Text.translatable("instant-p2p.pause.expel_tooltip");
@@ -1816,12 +1980,12 @@ public class KfcudpClient implements ClientModInitializer {
                 roleText.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(tooltipText));
                 Screens.getButtons(screen).add(roleText);
                 added.add(roleText);
+                nextY += 12;
             }
-            nextY += rowGap; // 접속자도 인원 표시가 방장(방 설정 변경 아래)과 같은 높이에 오게
         }
 
         Integer current = null, max = null;
-        if (isHost && activeInviteCode != null) {
+        if (roomOpen) {
             IntegratedServer server = client.getServer();
             if (server != null) {
                 current = P2PBanManager.countedPlayers(server);
@@ -1844,25 +2008,8 @@ public class KfcudpClient implements ClientModInitializer {
             nextY += 12;
         }
 
-        // 플레이어 차단 — 인원수 바로 아래(호스트·접속자 공통). 방장·접속자 모두, 다른 사람이 들어올 수
-        // 있는 세션일 때만. 같은 월드에 있는 사람을 골라 차단/해제한다(BlockedPlayersScreen 접속자 모드)
-        // — 채팅이 가려지고, 앞으로 내가 여는 방에도 못 들어온다. 목록엔 지금 접속한 사람 다음에 이미
-        // 차단해 나간(밴된) 사람도 이어서 나온다(BlockedPlayersScreen 클래스 주석 참고) — 버튼을 두 개로
-        // 나누는 대신 한 화면에서 다 보이게.
-        if (activeInviteCode != null || isGuestSession) {
-            ButtonWidget blockPlayersBtn = ButtonWidget.builder(
-                            Text.translatable("instant-p2p.pause.block_players"),
-                            button -> client.setScreen(new kfc.udp.client.gui.BlockedPlayersScreen(screen, true))
-                    ).dimensions(btnX, nextY, btnW, btnH).build();
-            Screens.getButtons(screen).add(blockPlayersBtn);
-            added.add(blockPlayersBtn);
-            nextY += rowGap;
-        }
-
-        // 초대 코드 다시 복사 — 이제 플레이어 차단 버튼 자리를 이어받는다(호스트만, 코드 자체는 안 보여준다).
-        // 접속자의 강퇴·임시밴 권한은 이제 별도 화면 없이 "플레이어 차단"(위에서 이미 추가됨) 안에
-        // 통합돼 있다(BlockedPlayersScreen 클래스 주석 참고) — 그래서 여기선 호스트일 때만 버튼을 둔다.
-        if (isHost && activeInviteCode != null) {
+        // 초대 코드 다시 복사 — 방장만(코드 자체는 안 보여준다).
+        if (roomOpen) {
             String code = activeInviteCode;
             ButtonWidget codeBtn = ButtonWidget.builder(
                             Text.translatable("instant-p2p.pause.copy_invite").formatted(Formatting.YELLOW),
@@ -1878,7 +2025,7 @@ public class KfcudpClient implements ClientModInitializer {
     //?}
 
     /**
-     * 방 설정 변경 화면(CustomRoomScreen)의 "방 닫기" — 방을 완전히 닫고 알린 뒤 곧장 게임 화면으로 돌아간다
+     * 일시정지 화면(ESC)의 "방 닫기"(확인 화면에서 예) — 방을 완전히 닫고 알린 뒤 곧장 게임 화면으로 돌아간다
      * (초대코드 재생성·설정 적용과 같은 흐름). 다음에 ESC를 열면 새 일시정지 화면이라 버튼도 새로 그려진다.
      * <p>
      * kickBlockedPlayer: 방장이 "플레이어 차단"(BlockedPlayersScreen 접속자 모드)으로 차단하면 지금 방에 있는

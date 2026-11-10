@@ -3,7 +3,6 @@ package kfc.udp.client.signaling;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -62,11 +61,9 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
     private volatile boolean running = false;
     /** 접속(재접속) 세대 — 이전 세대에서 예약된 재접속/재연결 시도는 무시한다. */
     private final AtomicInteger generation = new AtomicInteger();
-    /** 채널마다 하나씩 — 같은 방 정보를 각 채널 lobby에 올린다. 교체는 통째로(불변 리스트). */
+    /** 공지를 올리는 로비 연결(하나). 교체는 통째로(불변 리스트). */
     private volatile List<WebSocketClient> ws = List.of();
     private volatile long backoffMs = INITIAL_BACKOFF_MS;
-    /** 지금 ws가 물려 있는 채널 구성 — publish()가 이게 최신 채널과 다르면 재접속을 건다. */
-    private List<String> connectedChannels = List.of();
 
     private volatile String roomCode;
     private volatile String title;
@@ -106,12 +103,12 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
         this.currentPlayers = currentPlayers;
         this.maxPlayers = maxPlayers;
 
-        List<String> channels = P2PConfig.getEffectiveChannels();
-        if (firstTime || !channels.equals(connectedChannels)) {
+        // 소켓은 하나다 — 태그는 공지 안의 채널 문자열로 가고, 서버가 색인해서 시청자에게 태그별로 내준다(채널 구성이 바뀌어도 재접속이 필요 없다).
+        if (firstTime) {
             this.backoffMs = INITIAL_BACKOFF_MS;
             int gen = generation.incrementAndGet();
             LOG.info("[public-room] announcing: title={}", title);
-            scheduler.execute(() -> connect(gen, channels));
+            scheduler.execute(() -> connect(gen));
         } else {
             LOG.debug("[public-room] updating (no reconnect): title={}", title);
             sendUpdate();
@@ -125,7 +122,6 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
         LOG.info("[public-room] un-announcing");
         List<WebSocketClient> old = ws;
         ws = List.of();
-        connectedChannels = List.of();
         for (WebSocketClient w : old) w.close();
     }
 
@@ -160,37 +156,26 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
         return running && gen == generation.get();
     }
 
-    /** scheduler 스레드에서만 호출된다 — 이전 연결을 닫고(채널 구성이 바뀌었을 수 있음) 채널마다
-     * 새로 붙는다. 하나라도 실패하거나 끊기면 묶음 전체를 다시 붙인다(재접속 자체가 드문 이벤트라
-     * 채널별로 따로 관리할 이유가 없다). */
-    private void connect(int gen, List<String> channels) {
+    /** scheduler 스레드에서만 호출된다 — 이전 연결을 닫고 새로 붙는다. 끊기면 다시 붙인다. */
+    private void connect(int gen) {
         if (!isCurrent(gen)) return;
         List<WebSocketClient> old = ws;
         ws = List.of();
         for (WebSocketClient w : old) w.close();
-        connectedChannels = channels;
 
-        int shard = P2PConfig.publicRoomShardFor(roomCode);
-        List<WebSocketClient> clients = new ArrayList<>();
-        for (String channel : channels) {
-            clients.add(newClient(gen, P2PConfig.publicRoomsLobbyId(channel, shard)));
+        WebSocketClient client = newClient(gen, P2PConfig.publicRoomsLobbyId("", P2PConfig.publicRoomShardFor(roomCode)));
+        ws = List.of(client);
+        try {
+            client.connect();
+        } catch (Exception e) {
+            LOG.warn("[public-room] connect failed: {}", e.toString());
+            if (ws.contains(client)) scheduleReconnect(gen);
+            return;
         }
-        ws = List.copyOf(clients);
-        for (WebSocketClient client : clients) {
-            try {
-                client.connect();
-            } catch (Exception e) {
-                LOG.warn("[public-room] connect failed: {}", e.toString());
-                if (ws.contains(client)) scheduleReconnect(gen);
-                return;
-            }
-            if (!isCurrent(gen) || !ws.contains(client)) {
-                client.close();
-                return;
-            }
+        if (!isCurrent(gen) || !ws.contains(client)) {
+            client.close();
+            return;
         }
-        // 채널 전부가 다 붙은 뒤 한 번만 — 채널마다 onConnected에서 따로 보내면 매번 ws 전체(그때까지
-        // 붙은 채널 전부)에 보내서 채널 수만큼 중복 전송된다(N개 채널이면 최대 N번 중복).
         sendUpdate();
     }
 
@@ -207,15 +192,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
                 send(VillasMsg.hello());
             }
             @Override public void onMessage(String type, String json) {
-                // 공개 방 목록 lobby는 control 대신 delta로 온다(mc-signaling, VillasMsg 클래스
-                // 주석 참고). joined가 비어있지 않으면(=새로 들어온 사람이 있으면) 그쪽이 아직
-                // 내 정보를 못 받았을 수 있으니 다시 보낸다 — full(키프레임)도 joined에 항상
-                // 자기 자신이 실려 있어서 자연히 여기 걸린다. left만 있는 델타(나가기만 함)는
-                // 캐치업할 사람이 없으므로 재전송하지 않는다 — 방장 여럿이 같은 로비에 있으면
-                // 나가는 이벤트마다 방장 수만큼 곱해지던 중복 트래픽이 이걸로 절반 가까이 준다.
-                if (isCurrent(gen) && VillasMsg.has(json, "delta") && !VillasMsg.joined(json).isEmpty()) {
-                    sendUpdate();
-                }
+                // 시청자는 로비에 붙지 않는다(서버 색인으로 읽는다) — 받을 메시지가 없다.
             }
             @Override protected int readIdleTimeoutMs() {
                 return LIVENESS_TIMEOUT_MS;
@@ -233,7 +210,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
         long delay = backoffMs;
         backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
         try {
-            scheduler.schedule(() -> connect(gen, connectedChannels), delay, TimeUnit.MILLISECONDS);
+            scheduler.schedule(() -> connect(gen), delay, TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException ignored) {}
     }
 

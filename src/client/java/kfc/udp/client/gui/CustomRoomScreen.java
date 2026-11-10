@@ -46,8 +46,6 @@ public class CustomRoomScreen extends Screen {
     private static final int APPLY_BUTTON_Y = 10;
     private static final int APPLY_BUTTON_H = 20;
     private static final int APPLY_BUTTON_W = 100;
-    /** "방 닫기 🚫" 버튼 폭 — 라벨(약 45px)에 양옆 여백만 남긴다. */
-    private static final int CLOSE_ROOM_W = 64;
     private static final int TITLE_Y = APPLY_BUTTON_Y + (APPLY_BUTTON_H - 9) / 2;
     private static final int ROW1_Y  = 55;
     private static final int DIVIDER1_Y = ROW1_Y + 28;
@@ -249,16 +247,6 @@ public class CustomRoomScreen extends Screen {
         this.startButton = startBuilder.build();
         this.addRenderableWidget(this.startButton);
 
-        // 방 닫기 — 호스팅 중에만, 화면 제목("방 설정 변경") 바로 아래 가운데. 🚫는 빨간색(1.21~ 게임 안에서 표시 확인).
-        if (this.editingActiveRoom) {
-            this.addRenderableWidget(Button.builder(
-                            Component.translatable("instant-p2p.pause.close_room").append(" ")
-                                    .append(Component.literal("🚫").withStyle(ChatFormatting.RED)),
-                            b -> KfcudpClient.closeRoomFromMenu())
-                    .bounds(cx - CLOSE_ROOM_W / 2, APPLY_BUTTON_Y + APPLY_BUTTON_H + 2, CLOSE_ROOM_W, APPLY_BUTTON_H)
-                    .build());
-        }
-
         // 채널 설정 버튼 — 위 재생성/시작 버튼(우측 상단 자리)과 중심 기준 좌우반전된 위치(좌측 상단).
         // RoomListScreen과 똑같은 좌표라 호스트/접속자 화면 어디서든 같은 자리에 뜬다. 채널 값은 그 화면(ChannelScreen)
         // 안에서만 보이고, 적용하면 공개 중인 방은 바로 다시 공지된다 — 이 화면의 적용 버튼과는 무관하다.
@@ -410,16 +398,6 @@ public class CustomRoomScreen extends Screen {
         }
         this.startButton = startBuilder.build();
         this.addDrawableChild(this.startButton);
-
-        // 방 닫기 — 호스팅 중에만, 화면 제목("방 설정 변경") 바로 아래 가운데. 🚫는 빨간색(1.21~ 게임 안에서 표시 확인).
-        if (this.editingActiveRoom) {
-            this.addDrawableChild(ButtonWidget.builder(
-                            Text.translatable("instant-p2p.pause.close_room").append(" ")
-                                    .append(Text.literal("🚫").formatted(Formatting.RED)),
-                            b -> KfcudpClient.closeRoomFromMenu())
-                    .dimensions(cx - CLOSE_ROOM_W / 2, APPLY_BUTTON_Y + APPLY_BUTTON_H + 2, CLOSE_ROOM_W, APPLY_BUTTON_H)
-                    .build());
-        }
 
         // 채널 설정 버튼 — 위 재생성/시작 버튼(우측 상단 자리)과 중심 기준 좌우반전된 위치(좌측 상단).
         // RoomListScreen과 똑같은 좌표라 호스트/접속자 화면 어디서든 같은 자리에 뜬다. 채널 값은 그 화면(ChannelScreen)
@@ -574,16 +552,6 @@ public class CustomRoomScreen extends Screen {
         }
         this.startButton = startBuilder.build();
         this.addDrawableChild(this.startButton);
-
-        // 방 닫기 — 호스팅 중에만, 화면 제목("방 설정 변경") 바로 아래 가운데. 🚫는 빨간색(1.21~ 게임 안에서 표시 확인).
-        if (this.editingActiveRoom) {
-            this.addDrawableChild(ButtonWidget.builder(
-                            Text.translatable("instant-p2p.pause.close_room").append(" ")
-                                    .append(Text.literal("🚫").formatted(Formatting.RED)),
-                            b -> KfcudpClient.closeRoomFromMenu())
-                    .dimensions(cx - CLOSE_ROOM_W / 2, APPLY_BUTTON_Y + APPLY_BUTTON_H + 2, CLOSE_ROOM_W, APPLY_BUTTON_H)
-                    .build());
-        }
 
         // 채널 설정 버튼 — 위 재생성/시작 버튼(우측 상단 자리)과 중심 기준 좌우반전된 위치(좌측 상단).
         // RoomListScreen과 똑같은 좌표라 호스트/접속자 화면 어디서든 같은 자리에 뜬다. 채널 값은 그 화면(ChannelScreen)

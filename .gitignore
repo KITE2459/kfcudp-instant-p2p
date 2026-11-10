@@ -8,8 +8,13 @@ gradle.*
 *.zip
 kartriderpack*
 *.md
+# 에이전트 안내(AGENTS.md)와 스킬은 저장소에 올린다 — *.md · .claude/ 무시의 예외
+!/AGENTS.md
+!/.agents/skills/**
 bin
-.claude/
+.claude/*
+!/.claude/skills/
+!/.claude/skills/**
 signaling thing/
 
 # eclipse
