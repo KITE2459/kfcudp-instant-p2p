@@ -6,7 +6,6 @@ section 5 (Q), review B and review C section 7.
 
 ## Draft deadlines already passed (as of 2026-11-03)
 - Q01 key handover: stop sending private keys, exchange public keys instead (D9).
-- Q02 D4′: give logs only for lawful agency requests, nothing to private reporters.
 - Q03 how much time 꼴드 and 카이트 can give before the opening.
 - Q04 admin tool tier for the opening.
 - Q05 a limited emergency account for 꼴드.
@@ -16,11 +15,13 @@ section 5 (Q), review B and review C section 7.
 
 ## Due soon
 - Q09 money inside invite rooms (D11; the draft recommends allowing private settlement but banning trading
-  businesses and illegal trades) - 2026-11-04.
+  businesses and illegal trades) - 2026-11-04. Settled 2026-11-15 (`decisions.md` D11): cash trading is banned in
+  every room, invite rooms included.
 - Q10 players under 14 - 2026-11-04.
 - Q11 how logging consent is collected - 2026-11-04.
-- Q12 chat content logging on or off (draft default off) - 2026-11-05 evening.
-- Q13 lawyer consultation - 2026-11-05 evening.
+- Q12 chat content logging on or off (draft default off) - 2026-11-05 evening. Settled for public rooms on
+  2026-11-14 (`decisions.md`, "AI pre-detection"); invite-room chat logging is still open.
+- Q13 lawyer consultation - 2026-11-05 evening. Includes the wording of D4′, which 꼴드 adopted on 2026-11-11.
 
 ## Code vs draft - each needs a decision before anyone changes it
 - Content logging: the code uploads content events from every room and keeps them 30 days; the draft wants content
@@ -30,7 +31,7 @@ section 5 (Q), review B and review C section 7.
   manually listed streamers get no in-room powers (they have no Chzzk name), so a manual cohort would need a new mechanism.
 - D10 live-only powers: not implemented (1.5.2 added the streamer channel tag condition instead); Chzzk live detection
   unverified.
-- Consent revision: the server accepts revision 2, the client shows revision 3.
+- Consent revision: the server accepts revision 2, the client shows revision 4 (2026-11-15). Raising the server minimum to 4 at the launch is decided (꼴드); doing it is 카이트's deploy step.
 - Invite codes: `java.util.Random` today; whether to switch to a secure generator.
 - Sanction ladder, report SLA hours, protection and appeal periods, retention numbers: draft values only (Q17, Q31).
 - `autoRestrict`: whether the signature-verified automatic restriction stays under the new policy (review C).
@@ -48,3 +49,23 @@ section 5 (Q), review B and review C section 7.
   forward, pardon).
 - Audit design: failure handling, chaining, off-site anchoring, retention.
 - Test-server secrets shared with production (role signing key, TURN, Chzzk) and the plan to separate them.
+
+## Settled since this list was made
+- 2026-11-11, 꼴드: Q02 D4′ adopted (`decisions.md` D4); the invite-room automatic-filter exception (D11); the
+  public-room for-profit line (D5); the chat part of the detection scope and the 12-tag title rule (D6); what "allow
+  broadcast" means for joiners, what the public rules say about actions, the report channels, false-report handling
+  and where warnings and sanction notices appear (`decisions.md`, "Public-room rules discussion").
+- 2026-11-15, 꼴드, while writing the player rules: Q09 (cash trading banned in every room, `decisions.md` D11)
+  and hate incitement (banned in public rooms only, D6).
+
+## Raised 2026-11-14 (AI pre-detection)
+- Per-rule precision bar for turning alerts on after shadow mode.
+- Hourly or daily batch as the starting cadence; which machine hosts the worker.
+- Consent wording for chat collection (REV 5 — REV 4 went to the in-mod rules and terms on 2026-11-15); whether collecting whispers counts as interception (add to Q13).
+- Whether the host can capture whisper signatures (카이트).
+- The ML graduation bar and random-sample rate per rule; the retraining cadence (proposed: weekly). The training
+  excerpt retention (30 days) and training on LLM outputs were settled on 2026-11-14 (`decisions.md`).
+
+## Raised 2026-11-11 (public-room rules discussion)
+- The legal-request email address (the operator name Team.GB and the Discord invite were set by 꼴드 on 2026-11-15).
+- How a Discord notice reaches a player: nothing links a Minecraft account to a Discord account.

@@ -5,7 +5,7 @@ description: Use before changing anything that carries an operations/safety poli
 
 # Operations policy (운영 정책)
 
-State on 2026-11-05. Only decided rules and verified code behaviour are written here as rules. Everything else is
+State on 2026-11-11. Only decided rules and verified code behaviour are written here as rules. Everything else is
 listed as open.
 
 The policy texts are local working notes in `temp-docs/` (`*.md` is gitignored, so other clones may not have them):
@@ -23,7 +23,7 @@ digest and the real constants table is `context.md` - do not treat 01 or constan
 | Meeting decision D1-D12 (🟢) and later owner decisions | decided | follow it - `references/decisions.md` |
 | Current code behaviour | fact | keep it unless a recorded decision changes it - `references/enforced-today.md` |
 | Draft proposal (🟡, about 210 rules in the bundle) | not a rule | do not implement it as policy; cite it only as background |
-| Open decision (🔴) or legal check (⚖) | undecided | never settle it in code; ask 꼴드/카이트 - `references/open-decisions.md` |
+| Open decision (🔴) or legal check (⚖) | undecided | never settle it in code; ask 꼴드 (operations policy) or 카이트 (server and code) - `references/open-decisions.md` |
 
 When a draft and the code disagree, the code is the current behaviour and the draft is a change request that needs a
 human decision. Do not copy draft numbers (SLA hours, retention days, sanction ladders, thresholds) into code.
@@ -34,7 +34,11 @@ human decision. Do not copy draft numbers (SLA hours, retention days, sanction l
   delist anything by themselves. The automatic actions that exist are listed in `references/enforced-today.md`.
 - No real-time human monitoring to punish people (D4); activity is logged (D3).
 - Public rooms (공방) are checked: automatic detection and the ban on donation/for-profit servers (D5, D6, D11).
-  Invite rooms (초방) are not checked proactively; they are logged and handled when someone reports from outside (D11).
+  Invite rooms (초방) are not checked proactively by people; they are logged and handled when someone reports from
+  outside (D11). The stated exception (꼴드, 2026-11-11): the automatic strict filter (child-targeted sexual
+  approaches, drug deals, scams) runs in every room.
+- Logs leave only on a lawful request from a court or an investigative agency, within its scope, never to private
+  reporters (D4′, 꼴드 2026-11-11).
 - Do not assume players or streamers live in Korea (D2).
 - Admin tool: a website reached directly from the internet; never propose Tailscale, VPNs or SSH tunnels as the
   access model; never `innerHTML`; keep the strict CSP; audit every admin action, and make each action attributable to
@@ -49,12 +53,19 @@ human decision. Do not copy draft numbers (SLA hours, retention days, sanction l
 They record the meeting of 2026-10-25..11-04 (`meeting-새로운-행성-지배자들의-모임-20261025-0100.md`, local). New
 decisions from it: 4 grades only; streamer tag is a separate option picked by channel name and refreshed by trigger
 lookup (no polling); organization-invite repo access; deploy to the test server first. Open from it: live-only
-powers, invite-room donations, YouTube. Later (2026-11-05, 꼴드): the opening was postponed one week.
+powers, invite-room donations, YouTube. Later (2026-11-05, 꼴드): the opening was postponed one week. Later
+(2026-11-11, 꼴드): D4′ adopted, the invite-room automatic-filter exception, the public-room for-profit line, the
+12-tag title rule, what "allow broadcast" means for joiners, what the public rules say about actions, the report
+channels, false-report handling and where notices appear (`references/decisions.md` D4, D5, D6, D11 and
+"Public-room rules discussion"). Later (2026-11-15, 꼴드): trading accounts or in-game goods for real money is
+banned in every room, invite rooms included (Q09), and hate incitement is banned in public rooms only
+(`references/decisions.md` D11, D6).
 
 ## People and change flow
 
 - 카이트 (KITE2459): main developer, owns the server and deployment.
-- 꼴드 (goldfrosch): operations, policy and rulebook, the admin tool.
+- 꼴드 (goldfrosch): operations, policy and rulebook, the admin tool. 꼴드 owns operations and decides operations
+  policy (stated 2026-11-11); server code changes still go through 카이트.
 - Server changes go to the test server first; production only when 카이트 says so.
 
 ## Updating this skill

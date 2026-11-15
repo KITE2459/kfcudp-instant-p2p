@@ -138,6 +138,34 @@ public final class P2PConfig {
         return o != null && o.has("streamerRelayDone") && o.get("streamerRelayDone").getAsBoolean();
     }
 
+    /**
+     * 중계 통신 강제 안내 팝업(RelayNoticeScreen)에서 "다시 보지 않기"를 누른 마크 계정 UUID 목록 — 계정별로 따로 둔다(같은 PC 의 다른 계정에는 다시 뜬다).
+     * 이 PC 의 settings.json 에만 남고 서버로 보내지 않는다.
+     */
+    private static final java.util.Set<String> relayNoticeHidden = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static { relayNoticeHidden.addAll(loadRelayNoticeHidden()); }
+
+    public static boolean isRelayNoticeHidden(String uuid) {
+        return relayNoticeHidden.contains(uuid);
+    }
+
+    public static void hideRelayNotice(String uuid) {
+        if (!relayNoticeHidden.add(uuid)) return;
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        relayNoticeHidden.stream().sorted().forEach(arr::add);
+        updateSettingsFile(o -> o.add("relayNoticeHidden", arr));
+    }
+
+    private static java.util.List<String> loadRelayNoticeHidden() {
+        JsonObject o = readSettingsFile();
+        if (o == null || !o.has("relayNoticeHidden") || !o.get("relayNoticeHidden").isJsonArray()) return java.util.List.of();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (com.google.gson.JsonElement e : o.getAsJsonArray("relayNoticeHidden")) {
+            if (e.isJsonPrimitive()) out.add(e.getAsString());
+        }
+        return out;
+    }
+
     private static boolean loadRelayOnly() {
         JsonObject o = readSettingsFile();
         return o != null && o.has("relayOnly") && o.get("relayOnly").getAsBoolean();

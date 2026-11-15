@@ -36,7 +36,9 @@ import java.util.function.Consumer;
  * 이용 동의도 지금처럼 이 화면에 들어오기 전에 받고(PublicConsent.ask), 확인 단계는 동의 상태만 보여 준다. 초대 코드 방은 방 목록에 안 뜨니
  * 태그 단계를 건너뛴다.
  * <p>
- * 시안의 평면 색 디자인을 옮기려고 위젯을 거의 안 쓰고 {@link SafetyWarningScreen}처럼 손으로 그리며 클릭·키 판정도 직접 한다. 글자 입력만 바닐라
+ * 시안의 배치(칩·드롭다운·단계 표시)는 바닐라 위젯에 없어서 {@link SafetyWarningScreen}처럼 손으로 그리며 클릭·키 판정도 직접 한다.
+ * 생김새는 바닐라를 따른다(2026-11-14) — 버튼·입력란·체크박스·스크롤바는 바닐라 스프라이트, 본문은 바닐라 목록 화면처럼 목록
+ * 배경 텍스처와 위아래 구분선, 색은 다른 화면(ConfirmPopup·FilterPopup·ChannelScreen·RoomListScreen)과 같은 바닐라 색. 글자 입력만 바닐라
  * 입력란(테두리 없이)을 우리가 그린 상자 안에 얹어 쓴다 — 커서·선택·붙여넣기·한글 입력을 다시 만들 수는 없어서다. 화면은 매 프레임 상태에서 다시
  * 그리고(즉시 모드), 그리면서 누를 수 있는 자리({@link #hits})를 적어 둔다 — 클릭은 직전 프레임에 그린 그대로 판정된다.
  * 버전마다 다른 코드는 그리기 어댑터(Gfx)·키/마우스 콜백·입력란 도우미·번역 도우미에만 있다.
@@ -49,24 +51,21 @@ public class RoomWizardScreen extends Screen {
 
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-wizard");
 
-    // ---- 배치(마크 GUI 픽셀) — 시안 v3 와 같은 값. 본문 열 폭 310 은 CustomRoomScreen 의 cx-155..cx+155 와 같다 ----
-    private static final int COL_W = 310, HEAD_H = 30, FOOT_H = 30;
+    // ---- 배치(마크 GUI 픽셀) — 본문 열 폭 310 은 CustomRoomScreen 의 cx-155..cx+155 와 같다. 머리는 제목 + 단계 줄, 꼬리는 바닐라
+    //      바닥글(33)과 같은 높이. 체크박스는 바닐라 크기(17) — 줄이면 스프라이트 픽셀이 뭉개진다 ----
+    private static final int COL_W = 310, HEAD_H = 36, FOOT_H = 33;
     private static final int PAD_TOP = 10, GAP = 14, LINE_H = 10;
-    private static final int FIELD_H = 20, BTN_H = 20, BTN_W = 64, CARD_H = 36;
-    private static final int CHIP_H = 14, CHIP_GAP = 4, CHIP_TEXT_MAX = 120, SUGGEST_H = 12;
-    private static final int STEP_BOX = 13, ROW_H = 18, ROW_HEAD_H = 12, OPT_ROW_H = 13, SUM_ROW_H = 16;
+    private static final int FIELD_H = 20, BTN_H = 20, BTN_W = 100, SMALL_BTN_H = 14, CARD_H = 36, CHECK = 17;
+    private static final int CHIP_H = 14, CHIP_GAP = 4, CHIP_TEXT_MAX = 120;
+    private static final int STEP_BOX = 13, ROW_H = 18, ROW_HEAD_H = 12, SUM_ROW_H = 16;
     private static final int SCROLL_STEP = 12, SEARCH_DELAY_TICKS = 3, MAX_DROP_RESULTS = 5;
     private static final int MIN_PLAYERS = 2, MAX_PLAYERS = 100;
 
-    // ---- 색(ARGB) — 시안 v3 의 CSS 변수와 같은 값. 꼴드가 다시 다듬는다 ----
-    private static final int C_PANEL = 0xFF1A1F2D, C_BAR = 0xFF161A26, C_FIELD = 0xFF0D1018, C_INFO = 0xFF141A26;
-    private static final int C_LINE = 0xFF2F3750, C_LINE_STRONG = 0xFF4A5878;
-    private static final int C_FG = 0xFFE8EAF2, C_MUTED = 0xFF9AA2B8, C_PLACEHOLDER = 0xFF7A8299;
-    private static final int C_ACCENT = 0xFFFFB547, C_ACCENT_HOVER = 0xFFFFC266, C_ACCENT_INK = 0xFF2A1A00,
-            C_ACCENT_LINE = 0xFF7A5A22, C_ACCENT_BG = 0xFF3A2A10, C_ACCENT_SHADOW = 0xFF9A6516, C_ACCENT_BORDER = 0xFFFFCF80;
-    private static final int C_STREAMER = 0xFF6FD3FF, C_STREAMER_BG = 0xFF12313F, C_STREAMER_LINE = 0xFF2A6A88;
-    private static final int C_OK = 0xFF5FE0A0, C_ERR = 0xFFFF7A88;
-    private static final int C_BTN = 0xFF232A3B, C_BTN_HOVER = 0xFF2C3449, C_DROP = 0xFF1E2435, C_DROP_SEL = 0xFF273049, C_SHADOW = 0xFF07080C;
+    // ---- 색(ARGB) — 바닐라 글자색(§e 노랑·§b 하늘·§a 초록·§c 빨강)과 다른 화면의 상자색(검정 바탕·A0A0A0 테두리, 칩 303030) ----
+    private static final int C_FG = 0xFFFFFFFF, C_LABEL = 0xFFE0E0E0, C_MUTED = 0xFFA0A0A0, C_HINT = 0xFF808080, C_DIM = 0xFF707070;
+    private static final int C_YELLOW = 0xFFFFFF55, C_AQUA = 0xFF55FFFF, C_OK = 0xFF55FF55, C_ERR = 0xFFFF5555;
+    private static final int C_BOX = 0xFF000000, C_BORDER = 0xFFA0A0A0, C_BORDER_HOVER = 0xFFFFFFFF, C_DIVIDER = 0xFF555555;
+    private static final int C_SEL_BG = 0xFF1D1D1D, C_CHIP = 0xFF303030, C_ROW_SEL = 0xFF303030;
     /** 채널 첫 글자 상자 색 — id(없으면 이름)로 고른다. 이름이 같은 채널끼리도 색이 갈린다. */
     private static final int[] AVATAR_COLORS = {0xFF8E5A3C, 0xFF3C8E6B, 0xFF3C5F8E, 0xFF7A3C8E, 0xFF8E3C5A, 0xFF5A8E3C, 0xFF3C838E, 0xFF8E7A3C};
 
@@ -461,7 +460,7 @@ public class RoomWizardScreen extends Screen {
             if (out.size() >= MAX_DROP_RESULTS) break;
             out.add(new Row(h.channelName(), h.channelId(), h.sameNameCount(), false));
         }
-        // 목록에 없는 이름도 그대로 넣을 수 있다 — 실 API 가 붙기 전에도 진짜 치지직 채널을 넣을 수 있게. 다듬는 규칙은 설정 저장과 같다.
+        // 목록에 없는 이름도 그대로 넣을 수 있다 — 검색은 모드에 연동한 방송인 채널만 찾아 주므로, 그 밖의 진짜 치지직 채널도 넣을 수 있게. 다듬는 규칙은 설정 저장과 같다.
         String name = P2PConfig.cleanStreamerChannel(q.startsWith("@") ? q.substring(1) : q);
         boolean listed = out.stream().anyMatch(r -> P2PConfig.sameStreamerChannel(r.name(), name));
         if (!name.isEmpty() && !listed) out.add(new Row(name, null, 0, true));
@@ -621,7 +620,7 @@ public class RoomWizardScreen extends Screen {
                 return true;
             }
             if (enter) {
-                // 쉬는 중인 검색은 바로 돌리고(목업은 곧장 끝난다), 결과가 와 있으면 고른 줄을 넣는다
+                // 쉬는 중인 검색은 바로 돌리고, 결과가 와 있으면 고른 줄을 넣는다(서버 응답을 기다리는 중이면 이번 Enter 는 넘긴다)
                 if (this.searchDueTick >= 0) this.startSearch();
                 if (this.pending != null && this.pending.isDone()) this.finishSearch();
                 if (this.pending == null) this.choose(this.activeRow);
@@ -686,26 +685,24 @@ public class RoomWizardScreen extends Screen {
         boolean overDrop = inRect(this.dropRect, mouseX, mouseY);
         int mx = overDrop ? -1 : mouseX, my = overDrop ? -1 : mouseY;
         int x = this.width / 2 - COL_W / 2;
-        g.fill(0, 0, this.width, this.height, C_PANEL);
+        // 바탕은 바닐라 화면 배경(super 가 그린 흐림·어둠) 그대로 — 머리·꼬리는 칠하지 않는다
         this.drawBody(g, x, mx, my);
-        this.drawHeader(g, x);
+        this.drawHeader(g);
         this.drawFooter(g, x, mx, my);
     }
 
-    private void drawHeader(Gfx g, int x) {
-        g.fill(0, 0, this.width, HEAD_H - 1, C_PANEL);
-        g.fill(0, HEAD_H - 1, this.width, HEAD_H, C_LINE);
-        g.text2x(tr("instant-p2p.wizard.title"), x, 7, C_FG);
-        // 단계 칸 — 지금 단계는 채우고, 지난 단계는 앰버 테두리, 건너뛰는 단계(초대 코드 방의 태그)는 흐리게
+    // 머리 — 바닐라처럼 가운데 제목, 그 아래 단계 줄. 지금 단계는 흰 테두리(바닐라 목록의 선택 표시), 지난 단계는 초록 숫자,
+    // 건너뛰는 단계(초대 코드 방의 태그)는 흐리게.
+    private void drawHeader(Gfx g) {
+        String title = tr("instant-p2p.wizard.title");
+        g.text(title, (this.width - this.textW(title)) / 2, 7, C_FG);
         String cur = tr("instant-p2p.wizard.step." + this.step.key);
-        int bx = x + COL_W - this.textW(cur) - 4 - (Step.values().length * (STEP_BOX + 2) - 2);
-        int by = (HEAD_H - 1 - STEP_BOX) / 2;
+        int groupW = Step.values().length * (STEP_BOX + 2) - 2 + 4 + this.textW(cur);
+        int bx = (this.width - groupW) / 2, by = 19;
         for (Step s : Step.values()) {
             boolean now = s == this.step, skip = this.skipped(s), done = !skip && s.ordinal() < this.step.ordinal();
-            int fill = now ? C_ACCENT : skip ? C_PANEL : C_FIELD;
-            int border = now ? C_ACCENT : done ? C_ACCENT_LINE : skip ? C_LINE : C_LINE_STRONG;
-            int fg = now ? C_ACCENT_INK : done ? C_ACCENT : skip ? C_LINE_STRONG : C_MUTED;
-            box(g, bx, by, STEP_BOX, STEP_BOX, fill, border);
+            int fg = now ? C_FG : done ? C_OK : skip ? C_DIVIDER : C_MUTED;
+            box(g, bx, by, STEP_BOX, STEP_BOX, C_BOX, now ? C_BORDER_HOVER : C_DIVIDER);
             String n = String.valueOf(s.ordinal() + 1);
             g.textFlat(n, bx + (STEP_BOX - this.textW(n)) / 2 + 1, by + 3, fg);
             bx += STEP_BOX + 2;
@@ -714,16 +711,13 @@ public class RoomWizardScreen extends Screen {
     }
 
     private void drawFooter(Gfx g, int x, int mx, int my) {
-        int top = this.height - FOOT_H;
-        g.fill(0, top, this.width, this.height, C_BAR);
-        g.fill(0, top, this.width, top + 1, C_LINE);
-        int y = top + 5;
+        int y = this.height - FOOT_H + (FOOT_H - BTN_H) / 2 + 1; // 구분선(2) 아래 가운데
         boolean first = this.step == Step.ROOM, last = this.step == Step.CONFIRM;
-        this.button(g, x, y, BTN_W, tr(first ? "gui.cancel" : "instant-p2p.wizard.prev"), false, mx, my,
+        this.button(g, x, y, BTN_W, BTN_H, tr(first ? "gui.cancel" : "instant-p2p.wizard.prev"), true, mx, my,
                 first ? this::closeWizard : this::prev);
         String where = tr("instant-p2p.wizard.progress", this.visibleIndex(), this.visibleCount());
         g.text(where, x + (COL_W - this.textW(where)) / 2, y + 6, C_MUTED);
-        this.button(g, x + COL_W - BTN_W, y, BTN_W, tr(last ? "instant-p2p.wizard.open" : "instant-p2p.wizard.next"), true, mx, my, this::next);
+        this.button(g, x + COL_W - BTN_W, y, BTN_W, BTN_H, tr(last ? "instant-p2p.wizard.open" : "instant-p2p.wizard.next"), true, mx, my, this::next);
     }
 
     // 본문 — 머리·아래 막대 사이를 잘라 그리고, 넘치면 휠로 내린다(작은 창·큰 GUI 배율).
@@ -731,6 +725,7 @@ public class RoomWizardScreen extends Screen {
         int top = HEAD_H, bottom = this.height - FOOT_H;
         int maxScroll = Math.max(0, this.contentH - (bottom - top));
         this.scrollY = Math.max(0, Math.min(this.scrollY, maxScroll));
+        g.menuList(0, top, this.width, bottom, this.scrollY);
         this.clipTop = top;
         this.clipBottom = bottom;
         g.scissor(0, top, this.width, bottom);
@@ -748,10 +743,11 @@ public class RoomWizardScreen extends Screen {
         this.contentH = end + this.scrollY - top + PAD_TOP;
         if (maxScroll > 0) {
             int view = bottom - top;
-            int thumb = Math.max(16, view * view / Math.max(view, this.contentH));
+            int thumb = Math.max(32, view * view / Math.max(view, this.contentH)); // 바닐라 목록과 같은 최소 32
             int ty = top + (view - thumb) * this.scrollY / maxScroll;
-            g.fill(this.width - 5, top, this.width - 2, bottom, C_BAR);
-            g.fill(this.width - 5, ty, this.width - 2, ty + thumb, C_LINE_STRONG);
+            int sx = this.width - RoomListScreen.SCROLLBAR_W;
+            g.sprite("widget/scroller_background", sx, top, RoomListScreen.SCROLLBAR_W, view);
+            g.sprite("widget/scroller", sx, ty, RoomListScreen.SCROLLBAR_W, thumb);
         }
     }
 
@@ -766,19 +762,22 @@ public class RoomWizardScreen extends Screen {
                 this.title.length() + " / " + max, this.title.length() >= max);
         y += LINE_H + 3;
         boolean focused = this.titleField != null && this.titleField.isFocused();
-        this.fieldBox(g, x, y, COL_W, this.publicRoom, focused, false, () -> this.setFocused(this.titleField));
+        this.fieldBox(g, x, y, COL_W, FIELD_H, this.publicRoom, focused, false, () -> this.setFocused(this.titleField));
         if (this.titleField != null) place(this.titleField, x + 4, y + 6, COL_W - 8, this.inView(y, FIELD_H), this.publicRoom);
         y += FIELD_H + 4;
         return this.lines(g, x, y, tr(this.publicRoom ? "instant-p2p.wizard.room.title_note" : "instant-p2p.wizard.room.title_note_invite"), C_MUTED);
     }
 
-    // 초대 코드 방 / 공개 방 카드 — 고른 쪽은 앰버.
+    // 초대 코드 방 / 공개 방 카드 — 방 목록 칸과 같은 상자(검정 바탕·회색 테두리, 가리키면 흰 테두리). 고른 쪽은 흰 테두리에
+    // 바닐라 체크박스가 켜져 둘 중 하나만 고르는 칸임을 보여 준다.
     private void choice(Gfx g, int x, int y, int w, boolean pub, int mx, int my) {
         boolean sel = this.publicRoom == pub, hover = !sel && inside(mx, my, x, y, w, CARD_H);
-        box(g, x, y, w, CARD_H, sel ? C_ACCENT_BG : C_FIELD, sel ? C_ACCENT : hover ? C_LINE_STRONG : C_LINE);
+        box(g, x, y, w, CARD_H, sel ? C_SEL_BG : C_BOX, sel || hover ? C_BORDER_HOVER : C_BORDER);
+        g.sprite(checkboxSprite(sel, hover), x + 5, y + (CARD_H - CHECK) / 2, CHECK, CHECK);
         String base = pub ? "instant-p2p.wizard.room.public" : "instant-p2p.wizard.room.invite";
-        g.text(this.ellipsis(tr(base), w - 10), x + 5, y + 7, sel ? C_ACCENT : C_FG);
-        g.text(this.ellipsis(tr(base + ".desc"), w - 10), x + 5, y + 20, C_MUTED);
+        int tx = x + 5 + CHECK + 5;
+        g.text(this.ellipsis(tr(base), x + w - 5 - tx), tx, y + 8, C_FG);
+        g.text(this.ellipsis(tr(base + ".desc"), x + w - 5 - tx), tx, y + 20, C_MUTED);
         if (!sel) this.hit(x, y, x + w, y + CARD_H, () -> this.setPublic(pub));
     }
 
@@ -791,25 +790,16 @@ public class RoomWizardScreen extends Screen {
         y = this.lines(g, x, y, tr("instant-p2p.wizard.tags.hint", P2PConfig.MAX_CHANNEL_LENGTH), C_MUTED);
         if (!this.tagError.isEmpty()) y = this.lines(g, x, y, this.tagError, C_ERR);
         y += GAP - 4;
-        // 규칙 — 오른쪽 끝의 두 칸 선택(ChannelScreen 의 규칙 버튼과 같은 값 P2PConfig.channelAnd)
-        g.text(tr("instant-p2p.wizard.tags.rule"), x, y + 3, C_FG);
+        // 규칙 — 누를 때마다 바뀌는 버튼(게임 모드와 같은 바닐라 CycleButton 동작). 값은 ChannelScreen 의 규칙 버튼과 같은 P2PConfig.channelAnd
+        g.text(tr("instant-p2p.wizard.tags.rule"), x, y + 6, C_FG);
         String or = tr("instant-p2p.wizard.tags.rule.or"), and = tr("instant-p2p.wizard.tags.rule.and");
-        int wOr = this.textW(or) + 8, wAnd = this.textW(and) + 8;
-        int sx = x + COL_W - wOr - wAnd;
-        this.segment(g, sx, y, wOr, or, !this.tagsAnd, mx, my, () -> this.tagsAnd = false);
-        this.segment(g, sx + wOr, y, wAnd, and, this.tagsAnd, mx, my, () -> this.tagsAnd = true);
-        y += CHIP_H + 4;
+        int rw = Math.max(this.textW(or), this.textW(and)) + 16;
+        this.button(g, x + COL_W - rw, y, rw, BTN_H, this.tagsAnd ? and : or, true, mx, my, () -> this.tagsAnd = !this.tagsAnd);
+        y += BTN_H + 4;
         return this.lines(g, x, y, tr(this.tagsAnd ? "instant-p2p.channel.rule.desc.and" : "instant-p2p.channel.rule.desc.or"), C_MUTED);
     }
 
-    private void segment(Gfx g, int x, int y, int w, String label, boolean on, int mx, int my, Runnable action) {
-        boolean hover = !on && inside(mx, my, x, y, w, CHIP_H);
-        box(g, x, y, w, CHIP_H, on ? C_ACCENT_BG : C_PANEL, on ? C_ACCENT_LINE : hover ? C_LINE_STRONG : C_LINE);
-        g.text(label, x + 4, y + 3, on ? C_ACCENT : C_MUTED);
-        if (!on) this.hit(x, y, x + w, y + CHIP_H, action);
-    }
-
-    // 추천 태그 — 이미 넣은 건 빼고, 다 차면 흐리게. 다 넣어서 보일 게 없으면 줄 자체를 없앤다(뒤에서 4 를 더한다).
+    // 추천 태그 — 작은 바닐라 버튼. 이미 넣은 건 빼고, 다 차면 비활성. 다 넣어서 보일 게 없으면 줄 자체를 없앤다(뒤에서 4 를 더한다).
     private int suggestions(Gfx g, int x, int y, int mx, int my) {
         boolean full = this.tags.size() >= P2PConfig.MAX_CHANNELS;
         int cx = x, cy = y;
@@ -817,19 +807,16 @@ public class RoomWizardScreen extends Screen {
         for (String s : SUGGESTED_TAGS) {
             if (this.hasTag(s)) continue;
             String label = "+ " + s;
-            int w = this.textW(label) + 6;
+            int w = this.textW(label) + 10;
             if (cx + w > x + COL_W && cx > x) {
                 cx = x;
-                cy += SUGGEST_H + 3;
+                cy += SMALL_BTN_H + 3;
             }
-            boolean hover = !full && inside(mx, my, cx, cy, w, SUGGEST_H);
-            box(g, cx, cy, w, SUGGEST_H, C_PANEL, hover ? C_ACCENT_LINE : C_LINE);
-            g.text(label, cx + 3, cy + 2, full ? C_LINE_STRONG : hover ? C_ACCENT : C_MUTED);
-            if (!full) this.hit(cx, cy, cx + w, cy + SUGGEST_H, () -> this.addTags(s));
+            this.button(g, cx, cy, w, SMALL_BTN_H, label, !full, mx, my, () -> this.addTags(s));
             cx += w + 3;
             any = true;
         }
-        return any ? cy + SUGGEST_H : y - 4;
+        return any ? cy + SMALL_BTN_H : y - 4;
     }
 
     private int drawStreamers(Gfx g, int x, int y, int mx, int my) {
@@ -842,11 +829,11 @@ public class RoomWizardScreen extends Screen {
         y = this.lines(g, x, y + 4, tr("instant-p2p.wizard.streamers.hint"), C_MUTED);
         if (!this.streamerError.isEmpty()) y = this.lines(g, x, y, this.streamerError, C_ERR);
         y += GAP - 4;
-        // 안내 상자(왼쪽 시안 띠) — 문구는 꼴드가 나중에 다듬는다
+        // 안내 상자(왼쪽 하늘색 띠 — 스트리머 보호 경고와 같은 §b) — 문구는 꼴드가 나중에 다듬는다
         List<String> info = this.wrap(tr("instant-p2p.wizard.streamers.info"), COL_W - 12);
         int h = info.size() * LINE_H + 6;
-        box(g, x, y, COL_W, h, C_INFO, C_LINE);
-        g.fill(x, y, x + 2, y + h, C_STREAMER);
+        box(g, x, y, COL_W, h, C_BOX, C_DIVIDER);
+        g.fill(x, y, x + 2, y + h, C_AQUA);
         int ty = y + 4;
         for (String line : info) {
             g.text(line, x + 7, ty, C_MUTED);
@@ -878,7 +865,7 @@ public class RoomWizardScreen extends Screen {
         int h = fy + CHIP_H + 3 - y;
         boolean focused = st ? this.streamerField != null && this.streamerField.isFocused()
                 : this.tagField != null && this.tagField.isFocused();
-        box(g, x, y, COL_W, h, C_FIELD, focused ? (st ? C_STREAMER : C_ACCENT) : C_LINE);
+        g.sprite(focused ? "widget/text_field_highlighted" : "widget/text_field", x, y, COL_W, h);
         this.hitQuiet(x, y, x + COL_W, y + h, st ? this::focusStreamerField : () -> this.setFocused(this.tagField));
         for (int i = 0; i < count; i++) this.drawChip(g, at[i], st, i, mx, my);
         boolean view = this.inView(fy, CHIP_H);
@@ -902,21 +889,22 @@ public class RoomWizardScreen extends Screen {
         return 4 + this.textW(this.trimTo(this.tags.get(i), CHIP_TEXT_MAX)) + close;
     }
 
+    // 칩 — ChannelScreen 의 태그 칩과 같은 색(303030 바탕·A0A0A0 테두리). × 를 가리키면 테두리가 희고 × 가 빨간다.
     private void drawChip(Gfx g, int[] r, boolean st, int i, int mx, int my) {
         int x = r[0], y = r[1], w = r[2];
-        box(g, x, y, w, CHIP_H, st ? C_STREAMER_BG : C_ACCENT_BG, st ? C_STREAMER_LINE : C_ACCENT_LINE);
+        int cx = x + w - 3 - this.textW("×");
+        boolean hover = inside(mx, my, cx - 3, y, x + w - (cx - 3), CHIP_H);
+        box(g, x, y, w, CHIP_H, C_CHIP, hover ? C_BORDER_HOVER : C_BORDER);
         if (st) {
             Streamer s = this.streamers.get(i);
             this.avatar(g, x + 2, y + 2, 10, s.name(), s.id());
             String main = this.trimTo(s.name(), CHIP_TEXT_MAX);
             g.text(main, x + 16, y + 3, C_FG);
-            if (s.id() != null) g.text(this.trimTo(" (" + s.id() + ")", CHIP_TEXT_MAX), x + 16 + this.textW(main), y + 3, C_STREAMER);
+            if (s.id() != null) g.text(this.trimTo(" (" + s.id() + ")", CHIP_TEXT_MAX), x + 16 + this.textW(main), y + 3, C_AQUA);
         } else {
-            g.text(this.trimTo(this.tags.get(i), CHIP_TEXT_MAX), x + 4, y + 3, C_ACCENT);
+            g.text(this.trimTo(this.tags.get(i), CHIP_TEXT_MAX), x + 4, y + 3, C_FG);
         }
-        int cx = x + w - 3 - this.textW("×");
-        boolean hover = inside(mx, my, cx - 3, y, x + w - (cx - 3), CHIP_H);
-        g.text("×", cx, y + 3, hover ? C_FG : st ? C_STREAMER : C_ACCENT);
+        g.text("×", cx, y + 3, hover ? C_ERR : C_MUTED);
         this.hit(cx - 3, y, x + w, y + CHIP_H, () -> this.removeChip(st, i));
     }
 
@@ -936,14 +924,14 @@ public class RoomWizardScreen extends Screen {
         this.labelRow(g, rx, y, half, tr("instant-p2p.wizard.game.max_label"), MIN_PLAYERS + "~" + MAX_PLAYERS, null, false);
         y += LINE_H + 3;
         // 게임 모드 — 누를 때마다 다음 모드(바닐라 CycleButton 과 같은 동작)
-        this.button(g, x, y, half, tr("instant-p2p.wizard.game.mode_value", modeName(this.mode)), false, mx, my,
+        this.button(g, x, y, half, BTN_H, tr("instant-p2p.wizard.game.mode_value", modeName(this.mode)), true, mx, my,
                 () -> this.mode = (this.mode + 1) % MODES.length);
         // 최대 인원 — [-] 입력란 [+]
-        this.button(g, rx, y, 20, "-", false, mx, my, () -> this.stepMax(-1));
-        this.button(g, rx + half - 20, y, 20, "+", false, mx, my, () -> this.stepMax(1));
-        int fx = rx + 19, fw = half - 38;
+        this.button(g, rx, y, 20, BTN_H, "-", true, mx, my, () -> this.stepMax(-1));
+        this.button(g, rx + half - 20, y, 20, BTN_H, "+", true, mx, my, () -> this.stepMax(1));
+        int fx = rx + 22, fw = half - 44;
         boolean focused = this.maxField != null && this.maxField.isFocused();
-        this.fieldBox(g, fx, y, fw, true, focused, !this.maxError.isEmpty(), () -> this.setFocused(this.maxField));
+        this.fieldBox(g, fx, y, fw, FIELD_H, true, focused, !this.maxError.isEmpty(), () -> this.setFocused(this.maxField));
         if (this.maxField != null) place(this.maxField, fx + 4, y + 6, fw - 8, this.inView(y, FIELD_H), true);
         y += FIELD_H;
         if (!this.maxError.isEmpty()) y = this.lines(g, x, y + 3, this.maxError, C_ERR);
@@ -952,26 +940,26 @@ public class RoomWizardScreen extends Screen {
         y += LINE_H + 3;
         this.hoverOption = -1;
         for (int i = 0; i < OPTIONS.length; i++) {
-            this.checkbox(g, x + (i % 2) * (half + 6), y + (i / 2) * (OPT_ROW_H + 4), half, i, mx, my);
+            this.checkbox(g, x + (i % 2) * (half + 6), y + (i / 2) * (CHECK + 3), half, i, mx, my);
         }
-        y += 2 * OPT_ROW_H + 4 + 5;
+        y += 2 * CHECK + 3 + 5;
         // 설명 칸 — 가리킨 옵션의 설명(마크 툴팁 자리). 높이는 가장 긴 설명에 맞춰 고정해 아래가 들썩이지 않게 한다.
         int lineCount = 1;
         for (String[] o : OPTIONS) lineCount = Math.max(lineCount, this.wrap(tr(o[1]), COL_W - 8).size());
         int h = lineCount * LINE_H + 5;
-        box(g, x, y, COL_W, h, C_FIELD, C_LINE);
+        box(g, x, y, COL_W, h, C_BOX, C_DIVIDER);
         String desc = this.hoverOption >= 0 ? tr(OPTIONS[this.hoverOption][1]) : tr("instant-p2p.wizard.game.options_hint");
         this.lines(g, x + 4, y + 3, desc, C_MUTED, COL_W - 8);
         return y + h;
     }
 
+    // 바닐라 체크박스 — 스프라이트·글자색(E0E0E0)·간격(상자 뒤 4)이 바닐라 Checkbox 와 같다.
     private void checkbox(Gfx g, int x, int y, int w, int i, int mx, int my) {
-        boolean on = this.option(i), hover = inside(mx, my, x, y, w, OPT_ROW_H);
+        boolean on = this.option(i), hover = inside(mx, my, x, y, w, CHECK);
         if (hover) this.hoverOption = i;
-        box(g, x, y + 1, 11, 11, on ? C_ACCENT : C_FIELD, on ? C_ACCENT : hover ? C_FG : C_LINE_STRONG);
-        if (on) g.textFlat("✓", x + 2, y + 2, C_ACCENT_INK);
-        g.text(this.ellipsis(tr(OPTIONS[i][0]), w - 16), x + 16, y + 3, C_FG);
-        this.hit(x, y, x + w, y + OPT_ROW_H, () -> this.toggleOption(i));
+        g.sprite(checkboxSprite(on, hover), x, y, CHECK, CHECK);
+        g.text(this.ellipsis(tr(OPTIONS[i][0]), w - CHECK - 4), x + CHECK + 4, y + (CHECK - 8) / 2 + 1, C_LABEL);
+        this.hit(x, y, x + w, y + CHECK, () -> this.toggleOption(i));
     }
 
     private int drawConfirm(Gfx g, int x, int y, int mx, int my) {
@@ -980,29 +968,29 @@ public class RoomWizardScreen extends Screen {
         int labelW = 0;
         for (SumRow r : sum) labelW = Math.max(labelW, this.textW(r.label()));
         String edit = tr("instant-p2p.wizard.confirm.edit");
-        int ew = this.textW(edit);
+        int ew = this.textW(edit) + 10; // 줄마다 작은 바닐라 버튼 [수정]
         int h = sum.size() * SUM_ROW_H + 1;
-        box(g, x, y, COL_W, h, C_FIELD, C_LINE);
+        box(g, x, y, COL_W, h, C_BOX, C_BORDER);
         for (int i = 0; i < sum.size(); i++) {
             SumRow r = sum.get(i);
             int ry = y + i * SUM_ROW_H;
-            if (i > 0) g.fill(x + 1, ry, x + COL_W - 1, ry + 1, C_LINE);
+            if (i > 0) g.fill(x + 1, ry, x + COL_W - 1, ry + 1, C_DIVIDER);
             g.text(r.label(), x + 5, ry + 4, C_MUTED);
-            int vx = x + 12 + labelW, ex = x + COL_W - 5 - ew;
+            int vx = x + 12 + labelW, ex = x + COL_W - 2 - ew;
             g.text(this.ellipsis(r.value(), ex - 6 - vx), vx, ry + 4, C_FG);
-            boolean hover = inside(mx, my, ex - 2, ry, ew + 4, SUM_ROW_H);
-            int color = hover ? C_FG : C_STREAMER;
-            g.text(edit, ex, ry + 4, color);
-            g.fill(ex, ry + 13, ex + ew, ry + 14, color);
             Step target = r.target();
-            this.hit(ex - 2, ry, ex + ew + 2, ry + SUM_ROW_H, () -> this.go(target));
+            this.button(g, ex, ry + 1 + (SUM_ROW_H - 1 - SMALL_BTN_H) / 2, ew, SMALL_BTN_H, edit, true, mx, my, () -> this.go(target));
         }
         y += h + GAP;
         String label = tr("instant-p2p.wizard.confirm.consent");
         g.text(label, x, y, C_FG);
+        // 줄 오른쪽 끝에 약관 전문을 여는 작은 버튼 — 모양은 위 [수정]과 같다
+        String view = tr("instant-p2p.wizard.confirm.view_terms");
+        int vw = this.textW(view) + 10;
+        this.button(g, x + COL_W - 2 - vw, y - 3, vw, SMALL_BTN_H, view, true, mx, my, () -> TermsScreen.open(this, false));
         String state = " · " + tr(this.consentOk ? "instant-p2p.wizard.confirm.consent_ok" : "instant-p2p.wizard.confirm.consent_need");
-        g.text(this.ellipsis(state, COL_W - this.textW(label)), x + this.textW(label), y, this.consentOk ? C_OK : C_ACCENT);
-        return y + LINE_H;
+        g.text(this.ellipsis(state, COL_W - 2 - vw - 6 - this.textW(label)), x + this.textW(label), y, this.consentOk ? C_OK : C_YELLOW);
+        return y + LINE_H + 1;
     }
 
     // 스트리머 검색 목록 — 입력란 글자 위에 오도록 다른 레이어에 맨 나중에 그린다.
@@ -1025,8 +1013,8 @@ public class RoomWizardScreen extends Screen {
                 : tr("instant-p2p.wizard.streamers.results", found);
         int h = 2 + ROW_HEAD_H + shown * ROW_H + 2;
         g.raise();
-        box(g, x, y, w, h, C_DROP, C_LINE_STRONG);
-        g.fill(x + 1, y + h, x + w + 1, y + h + 2, C_SHADOW);
+        // 다른 팝업(ConfirmPopup·FilterPopup)과 같은 검정 바탕·A0A0A0 테두리, 고른 줄은 바닐라 명령어 제안처럼 노랑 글자
+        box(g, x, y, w, h, C_BOX, C_BORDER);
         g.text(this.ellipsis(head, w - 8), x + 4, y + 3, this.searchFailed && !loading ? C_ERR : C_MUTED);
         this.hitQuiet(x, y, x + w, y + h, () -> { }); // 드롭다운 위 클릭이 아래 요소로 새지 않게
         // 마우스가 실제로 움직였을 때만 가리킨 줄로 옮긴다 — 커서를 목록 위에 둔 채 ↑↓ 로 고른 걸 매 프레임 덮어쓰지 않게
@@ -1039,10 +1027,8 @@ public class RoomWizardScreen extends Screen {
             int ry = y + 2 + ROW_HEAD_H + i * ROW_H;
             boolean added = this.isAdded(r.name());
             if (moved && !added && inside(mx, my, x + 1, ry, w - 2, ROW_H)) this.activeRow = idx;
-            if (idx == this.activeRow) {
-                g.fill(x + 1, ry, x + w - 1, ry + ROW_H, C_DROP_SEL);
-                g.fill(x + 1, ry, x + 2, ry + ROW_H, C_STREAMER);
-            }
+            boolean active = idx == this.activeRow;
+            if (active) g.fill(x + 1, ry, x + w - 1, ry + ROW_H, C_ROW_SEL);
             int right = x + w - 5;
             if (added) {
                 String a = tr("instant-p2p.wizard.streamers.added");
@@ -1051,63 +1037,65 @@ public class RoomWizardScreen extends Screen {
                 right -= 4;
             }
             if (r.direct()) {
-                g.text(this.ellipsis(tr("instant-p2p.wizard.streamers.direct", r.name()), right - x - 9), x + 5, ry + 5, added ? C_MUTED : C_STREAMER);
+                g.text(this.ellipsis(tr("instant-p2p.wizard.streamers.direct", r.name()), right - x - 9), x + 5, ry + 5,
+                        added ? C_MUTED : active ? C_YELLOW : C_AQUA);
             } else {
                 if (r.sameNameCount() > 1) {
                     String d = tr("instant-p2p.wizard.streamers.same_name", r.sameNameCount());
                     int bw = this.textW(d) + 4;
                     right -= bw;
-                    box(g, right, ry + 3, bw, 12, C_DROP, C_ACCENT_LINE);
-                    g.text(d, right + 2, ry + 5, C_ACCENT);
+                    box(g, right, ry + 3, bw, 12, C_BOX, C_DIVIDER);
+                    g.text(d, right + 2, ry + 5, C_YELLOW);
                     right -= 4;
                 }
                 this.avatar(g, x + 5, ry + 3, 12, r.name(), r.id());
                 int tx = x + 21;
                 String name = this.trimTo(r.name(), Math.max(0, right - tx));
-                g.text(name, tx, ry + 5, added ? C_MUTED : C_FG);
+                g.text(name, tx, ry + 5, added ? C_MUTED : active ? C_YELLOW : C_FG);
                 tx += this.textW(name);
                 if (r.id() != null && tx < right) g.text(this.trimTo(" (" + r.id() + ")", right - tx), tx, ry + 5, C_MUTED);
             }
             if (!added) this.hit(x + 1, ry, x + w - 1, ry + ROW_H, () -> this.choose(idx));
         }
         g.lower();
-        this.dropRect = new int[]{x, y, x + w + 1, y + h + 2};
+        this.dropRect = new int[]{x, y, x + w, y + h};
     }
 
     // ---- 그리기 조각 ----
 
     private int heading(Gfx g, int x, int y, String key, String descKey) {
-        g.text(tr(key), x, y, C_ACCENT);
+        g.text(tr(key), x, y, C_YELLOW);
         y += LINE_H + 1;
         return descKey == null ? y : this.lines(g, x, y, tr(descKey), C_MUTED);
     }
 
-    // 항목 제목줄 — 이름(흰색) · 덧말(회색), 오른쪽 끝에 개수(가득 차면 앰버).
+    // 항목 제목줄 — 이름(흰색) · 덧말(회색), 오른쪽 끝에 개수(가득 차면 노랑 — ChannelScreen 의 HINT_FULL_COLOR 와 같다).
     private void labelRow(Gfx g, int x, int y, int w, String label, String extra, String count, boolean full) {
         g.text(label, x, y, C_FG);
         if (extra != null) g.text(" · " + extra, x + this.textW(label), y, C_MUTED);
-        if (count != null) g.text(count, x + w - this.textW(count), y, full ? C_ACCENT : C_MUTED);
+        if (count != null) g.text(count, x + w - this.textW(count), y, full ? C_YELLOW : C_MUTED);
     }
 
-    // 입력란 상자 — 바닐라 입력란(테두리 없음)을 그 안에 얹는다. 상자를 눌러도 그 입력란으로 간다.
-    private void fieldBox(Gfx g, int x, int y, int w, boolean enabled, boolean focused, boolean invalid, Runnable onClick) {
-        box(g, x, y, w, FIELD_H, enabled ? C_FIELD : C_INFO, invalid ? C_ERR : focused ? C_ACCENT : C_LINE);
-        if (enabled) this.hitQuiet(x, y, x + w, y + FIELD_H, onClick);
+    // 입력란 상자 — 바닐라 입력란 스프라이트(초점이면 흰 테두리)를 그리고 바닐라 입력란(테두리 없음)을 그 안에 얹는다.
+    // 잘못된 값이면 빨간 테두리(CustomRoomScreen 의 INVALID_COLOR 와 같은 §c). 상자를 눌러도 그 입력란으로 간다.
+    private void fieldBox(Gfx g, int x, int y, int w, int h, boolean enabled, boolean focused, boolean invalid, Runnable onClick) {
+        g.sprite(focused && enabled ? "widget/text_field_highlighted" : "widget/text_field", x, y, w, h);
+        if (invalid) frame(g, x, y, w, h, C_ERR);
+        if (enabled) this.hitQuiet(x, y, x + w, y + h, onClick);
     }
 
-    private void button(Gfx g, int x, int y, int w, String label, boolean primary, int mx, int my, Runnable action) {
-        boolean hover = inside(mx, my, x, y, w, BTN_H);
+    // 바닐라 버튼 — 다른 화면(ConfirmPopup·FilterPopup)처럼 바닐라 스프라이트와 흰 글자, 비활성이면 button_disabled 와 회색 글자.
+    private void button(Gfx g, int x, int y, int w, int h, String label, boolean active, int mx, int my, Runnable action) {
+        boolean hover = active && inside(mx, my, x, y, w, h);
+        g.sprite(!active ? "widget/button_disabled" : hover ? "widget/button_highlighted" : "widget/button", x, y, w, h);
         String shown = this.ellipsis(label, w - 6);
-        int tx = x + (w - this.textW(shown)) / 2;
-        if (primary) {
-            g.fill(x, y + BTN_H, x + w, y + BTN_H + 2, C_ACCENT_SHADOW);
-            box(g, x, y, w, BTN_H, hover ? C_ACCENT_HOVER : C_ACCENT, C_ACCENT_BORDER);
-            g.textFlat(shown, tx, y + 6, C_ACCENT_INK);
-        } else {
-            box(g, x, y, w, BTN_H, hover ? C_BTN_HOVER : C_BTN, C_LINE_STRONG);
-            g.text(shown, tx, y + 6, C_FG);
-        }
-        this.hit(x, y, x + w, y + BTN_H, action);
+        g.text(shown, x + (w - this.textW(shown)) / 2, y + (h - 8) / 2, active ? C_FG : C_MUTED);
+        if (active) this.hit(x, y, x + w, y + h, action);
+    }
+
+    private static String checkboxSprite(boolean checked, boolean hovered) {
+        if (checked) return hovered ? "widget/checkbox_selected_highlighted" : "widget/checkbox_selected";
+        return hovered ? "widget/checkbox_highlighted" : "widget/checkbox";
     }
 
     private int lines(Gfx g, int x, int y, String text, int color) {
@@ -1178,6 +1166,13 @@ public class RoomWizardScreen extends Screen {
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
     }
 
+    private static void frame(Gfx g, int x, int y, int w, int h, int color) {
+        g.fill(x, y, x + w, y + 1, color);
+        g.fill(x, y + h - 1, x + w, y + h, color);
+        g.fill(x, y + 1, x + 1, y + h - 1, color);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+    }
+
     private static boolean inside(int mx, int my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
@@ -1225,8 +1220,8 @@ public class RoomWizardScreen extends Screen {
         f.setBordered(false);
         f.setMaxLength(maxLength);
         f.setValue(value);
-        f.setTextColor(C_FG);
-        f.setTextColorUneditable(C_MUTED);
+        f.setTextColor(C_LABEL); // 바닐라 입력란 기본색(E0E0E0·707070)
+        f.setTextColorUneditable(C_DIM);
         f.setResponder(onChange);
         f.visible = false; // 첫 프레임이 자리를 잡기 전엔 숨긴다
         return this.addWidget(f);
@@ -1249,13 +1244,13 @@ public class RoomWizardScreen extends Screen {
     }
 
     private static void setHintOf(EditBox f, String hint) {
-        if (f != null) f.setHint(Component.literal(hint).withColor(C_PLACEHOLDER));
+        if (f != null) f.setHint(Component.literal(hint).withColor(C_HINT));
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-        Gfx g = new Gfx(context, this.font);
+        Gfx g = new Gfx(context, this.font, Objects.requireNonNull(this.minecraft).level != null);
         this.drawAll(g, mouseX, mouseY);
         for (EditBox f : new EditBox[]{this.titleField, this.tagField, this.streamerField, this.maxField}) {
             if (f != null && f.visible) f.extractRenderState(context, mouseX, mouseY, deltaTicks);
@@ -1268,13 +1263,16 @@ public class RoomWizardScreen extends Screen {
         this.closeWizard();
     }
 
-    private static final class Gfx {
+    // 약관 화면(TermsScreen)도 같이 쓴다.
+    static final class Gfx {
         private final GuiGraphicsExtractor ctx;
         private final Font font;
+        private final boolean inWorld;
 
-        Gfx(GuiGraphicsExtractor ctx, Font font) {
+        Gfx(GuiGraphicsExtractor ctx, Font font, boolean inWorld) {
             this.ctx = ctx;
             this.font = font;
+            this.inWorld = inWorld;
         }
 
         void fill(int x1, int y1, int x2, int y2, int color) {
@@ -1289,11 +1287,20 @@ public class RoomWizardScreen extends Screen {
             this.ctx.text(this.font, s, x, y, color, false);
         }
 
-        void text2x(String s, int x, int y, int color) {
-            this.ctx.pose().pushMatrix();
-            this.ctx.pose().scale(2f, 2f);
-            this.ctx.text(this.font, s, x / 2, y / 2, color);
-            this.ctx.pose().popMatrix();
+        void sprite(String id, int x, int y, int w, int h) {
+            RoomListScreen.drawSprite(this.ctx, id, x, y, w, h);
+        }
+
+        // 바닐라 목록 화면(옵션·서버 목록)과 같은 본문 바탕 — 목록 배경 텍스처(스크롤을 따라 같이 움직임)와 위아래 구분선.
+        // 월드 안이면 바닐라처럼 inworld_* 텍스처를 쓴다.
+        void menuList(int x1, int y1, int x2, int y2, int scroll) {
+            Screen.extractMenuBackgroundTexture(this.ctx, net.minecraft.resources.Identifier.withDefaultNamespace(this.inWorld
+                    ? "textures/gui/inworld_menu_list_background.png" : "textures/gui/menu_list_background.png"),
+                    x1, y1, 0f, scroll, x2 - x1, y2 - y1);
+            this.ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                    this.inWorld ? Screen.INWORLD_HEADER_SEPARATOR : Screen.HEADER_SEPARATOR, x1, y1 - 2, 0f, 0f, x2 - x1, 2, 32, 2);
+            this.ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                    this.inWorld ? Screen.INWORLD_FOOTER_SEPARATOR : Screen.FOOTER_SEPARATOR, x1, y2, 0f, 0f, x2 - x1, 2, 32, 2);
         }
 
         void scissor(int x1, int y1, int x2, int y2) {
@@ -1349,8 +1356,8 @@ public class RoomWizardScreen extends Screen {
         f.setDrawsBackground(false);
         f.setMaxLength(maxLength);
         f.setText(value);
-        f.setEditableColor(C_FG);
-        f.setUneditableColor(C_MUTED);
+        f.setEditableColor(C_LABEL); // 바닐라 입력란 기본색(E0E0E0·707070)
+        f.setUneditableColor(C_DIM);
         f.setChangedListener(onChange);
         f.visible = false; // 첫 프레임이 자리를 잡기 전엔 숨긴다
         return this.addSelectableChild(f);
@@ -1373,13 +1380,13 @@ public class RoomWizardScreen extends Screen {
     }
 
     private static void setHintOf(TextFieldWidget f, String hint) {
-        if (f != null) f.setPlaceholder(Text.literal(hint).withColor(C_PLACEHOLDER));
+        if (f != null) f.setPlaceholder(Text.literal(hint).withColor(C_HINT));
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        Gfx g = new Gfx(context, this.textRenderer);
+        Gfx g = new Gfx(context, this.textRenderer, Objects.requireNonNull(this.client).world != null);
         this.drawAll(g, mouseX, mouseY);
         for (TextFieldWidget f : new TextFieldWidget[]{this.titleField, this.tagField, this.streamerField, this.maxField}) {
             if (f != null && f.visible) f.render(context, mouseX, mouseY, deltaTicks);
@@ -1392,13 +1399,16 @@ public class RoomWizardScreen extends Screen {
         this.closeWizard();
     }
 
-    private static final class Gfx {
+    // 약관 화면(TermsScreen)도 같이 쓴다.
+    static final class Gfx {
         private final DrawContext ctx;
         private final TextRenderer font;
+        private final boolean inWorld;
 
-        Gfx(DrawContext ctx, TextRenderer font) {
+        Gfx(DrawContext ctx, TextRenderer font, boolean inWorld) {
             this.ctx = ctx;
             this.font = font;
+            this.inWorld = inWorld;
         }
 
         void fill(int x1, int y1, int x2, int y2, int color) {
@@ -1413,19 +1423,33 @@ public class RoomWizardScreen extends Screen {
             this.ctx.drawText(this.font, s, x, y, color, false);
         }
 
-        // 제목용 2배 글자 — 행렬 API 가 1.21.6(MatrixStack → Matrix3x2fStack)에서 바뀌었다.
-        void text2x(String s, int x, int y, int color) {
+        void sprite(String id, int x, int y, int w, int h) {
+            RoomListScreen.drawSprite(this.ctx, id, x, y, w, h);
+        }
+
+        // 바닐라 목록 화면(옵션·서버 목록)과 같은 본문 바탕 — 목록 배경 텍스처(스크롤을 따라 같이 움직임)와 위아래 구분선.
+        // 월드 안이면 바닐라처럼 inworld_* 텍스처를 쓴다.
+        void menuList(int x1, int y1, int x2, int y2, int scroll) {
+            Screen.renderBackgroundTexture(this.ctx, net.minecraft.util.Identifier.ofVanilla(this.inWorld
+                    ? "textures/gui/inworld_menu_list_background.png" : "textures/gui/menu_list_background.png"),
+                    x1, y1, 0f, scroll, x2 - x1, y2 - y1);
+            this.separator(this.inWorld ? Screen.INWORLD_HEADER_SEPARATOR_TEXTURE : Screen.HEADER_SEPARATOR_TEXTURE, x1, y1 - 2, x2 - x1);
+            this.separator(this.inWorld ? Screen.INWORLD_FOOTER_SEPARATOR_TEXTURE : Screen.FOOTER_SEPARATOR_TEXTURE, x1, y2, x2 - x1);
+        }
+
+        // 32x2 구분선 텍스처를 가로로 이어 그린다(바닐라 목록과 같은 호출) — 그리는 API 가 1.21.2·1.21.6 에서 바뀌었다.
+        private void separator(net.minecraft.util.Identifier id, int x, int y, int w) {
             //? if >=1.21.6 {
-            /*this.ctx.getMatrices().pushMatrix();
-            this.ctx.getMatrices().scale(2f, 2f);
-            this.ctx.drawTextWithShadow(this.font, s, x / 2, y / 2, color);
-            this.ctx.getMatrices().popMatrix();
-            *///?} else {
-            this.ctx.getMatrices().push();
-            this.ctx.getMatrices().scale(2f, 2f, 1f);
-            this.ctx.drawTextWithShadow(this.font, s, x / 2, y / 2, color);
-            this.ctx.getMatrices().pop();
+            /*this.ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, w, 2, 32, 2);
+            *///?}
+            //? if >=1.21.2 <1.21.6 {
+            this.ctx.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured, id, x, y, 0f, 0f, w, 2, 32, 2);
             //?}
+            //? if <1.21.2 {
+            /*com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            this.ctx.drawTexture(id, x, y, 0f, 0f, w, 2, 32, 2);
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            *///?}
         }
 
         void scissor(int x1, int y1, int x2, int y2) {

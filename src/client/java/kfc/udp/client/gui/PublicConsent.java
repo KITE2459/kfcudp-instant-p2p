@@ -33,7 +33,7 @@ public final class PublicConsent {
 
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-consent");
     /** 동의서 판. 문구(lang 의 public_consent.*)를 바꾸면 올린다. */
-    public static final int REV = 3; // 3: 방장·접속자·공개 방 동의를 한 장으로 합치고 두 입구에서만 받는다
+    public static final int REV = 4; // 4: 네 쪽을 한 쪽 약식으로 줄이고 규칙·약관 전문(TermsScreen)을 [전문 보기]로 붙였다 — 새 출시 때 모두 다시 동의(서버 -consent-min-rev 도 4로). 3: 방장·접속자·공개 방 동의를 한 장으로 합치고 두 입구에서만 받는다
     private static final Path FILE = Path.of("config", "instant-p2p", "public_consent.json");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -59,7 +59,7 @@ public final class PublicConsent {
     }
 
     /**
-     * 동의가 없으면 동의서(네 쪽)를 띄우고, 끝까지 [동의]하면 서버에 기록한 뒤 afterAgree 를 실행한다. 이미 동의했으면 곧바로 실행한다.
+     * 동의가 없으면 동의서를 띄우고, 끝까지 [동의]하면 서버에 기록한 뒤 afterAgree 를 실행한다. 이미 동의했으면 곧바로 실행한다.
      * 취소(Esc/취소)하면 parent 로 돌아갈 뿐 아무것도 기록하지 않는다.
      */
     public static void ask(Screen parent, Runnable afterAgree) {
@@ -70,7 +70,8 @@ public final class PublicConsent {
         showPage(parent, 1, afterAgree);
     }
 
-    private static final int PAGES = 4;
+    // 한 쪽 약식(꼴드, 2026-11-15) — 네 쪽은 읽기 힘들고, 탐지 방식까지 자세히 쓰면 이용자는 겁을 먹고 범죄자는 피해 갈 길을 얻는다. 자세한 건 [전문 보기].
+    private static final int PAGES = 1;
 
     /** n 번째 장을 띄운다 — 마지막 장만 [동의합니다], 나머지는 [다음]. 취소/Esc 는 어느 장에서든 parent 로 돌아가고 아무것도 기록하지 않는다. */
     private static void showPage(Screen parent, int n, Runnable afterAgree) {
@@ -79,7 +80,8 @@ public final class PublicConsent {
         SafetyWarningScreen.open(new SafetyWarningScreen(parent,
                 k + ".title", k + ".body", 0xFFFFD866, 0xFF201800,
                 last ? "instant-p2p.public_consent.agree" : "instant-p2p.public_consent.next",
-                last ? () -> confirm(afterAgree) : () -> showPage(parent, n + 1, afterAgree)));
+                last ? () -> confirm(afterAgree) : () -> showPage(parent, n + 1, afterAgree),
+                "instant-p2p.terms.open", page -> TermsScreen.open(page, true))); // [전문 보기] — 약관 화면의 [돌아가기]로 같은 쪽에 돌아온다
     }
 
     private static synchronized void write(String role) {

@@ -40,6 +40,14 @@ import static kfc.udp.client.gui.RoomListScreen.*;
  */
 public class BlockedPlayersScreen extends Screen {
 
+    // 방 목록 화면은 맨 위에 탭 줄과 찾기 줄이 생겨 배치가 바뀌었지만, 이 화면은 예전 배치(맨 위 10에서 시작)를
+    // 그대로 쓴다. 그래서 위쪽 좌표 다섯은 여기서 따로 정한다(칸 크기·색은 RoomListScreen.*을 그대로 공유).
+    private static final int CHANNEL_Y = 10;
+    private static final int TITLE_Y = CHANNEL_Y + (CHANNEL_FIELD_H - 9) / 2;
+    private static final int SEARCH_Y = CHANNEL_Y + CHANNEL_FIELD_H + 4;
+    private static final int DIVIDER1_Y = SEARCH_Y + 28;
+    private static final int LIST_Y = DIVIDER1_Y + 6;
+
     private static final int HINT_Y = SEARCH_Y + (20 - 9) / 2;
     /** "(스트리머 보호 활성)" 줄 — 제목과 아이콘 설명 딱 중간(세 줄이 같은 간격으로 놓인다).
      * 안 뜨는 경우엔 그 자리가 그냥 비고, 제목·설명 위치는 그대로다. */

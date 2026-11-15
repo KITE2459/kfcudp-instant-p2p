@@ -30,11 +30,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Random;
 
 /**
  * 공개 방 목록 — 카트라이더 공방 목록처럼, 내부적으로는 초대 코드를 주고받지만
- * 사용자한테는 "방 제목 + 방장 닉네임" 목록만 보여주고 클릭 한 번으로 접속시킨다.
+ * 사용자한테는 "방 제목 + 방장 닉네임" 목록만 보여주고, 클릭으로 고른 방에 더블클릭(또는 Enter)으로 접속시킨다.
  * 데이터 출처는 {@link PublicRoomBrowser} 클래스 주석 참고.
  * <p>
  * 각 행은 실제 클릭 처리는 (숨겨진, alpha=0) 버튼 위젯에 맡기고 — 히트 테스트/호버
@@ -43,32 +42,50 @@ import java.util.Random;
  * 회색 닉네임으로 직접 그린다({@link #renderRows} 참고).
  * <p>
  * 코드로 직접 접속하는 기능은 예전엔 별도 화면(JoinRoomScreen)이었지만, 굳이 화면을
- * 나눌 이유가 없어서 이 화면 하단에 그대로 붙였다 — 리스트에서 보이는 방을 클릭해도,
+ * 나눌 이유가 없어서 이 화면 하단에 그대로 붙였다 — 리스트에서 보이는 방을 골라 들어가도,
  * 코드를 직접 입력해도 결과(코드로 접속)는 같기 때문.
+ * <p>
+ * 배치(2026-11-13 개편, 꼴드 승인 시안 v2): 맨 위 [서버 목록 | 커스텀 방] 탭, 그 아래 찾기 줄(검색 + [새로고침] + [필터]),
+ * 가운데 방 칸(가로 최대 3칸, 세로 스크롤), 맨 아래 두 줄(초대코드 + [코드로 접속] / 차단 목록·스트리머 보호 설정·
+ * 중계 통신 강제). 어떤 방을 볼지는 전부 필터 창(FilterPopup)에서 바꾼다.
  */
 public class RoomListScreen extends Screen {
 
-    /** 코드 입력란 폭 — 접속/취소 버튼이 이 폭 안에서 절반씩 나눠 쓴다(기존 JoinRoomScreen 구조와 동일).
-     * 검색창/빠른 시작도 리스트 폭(ROW_W) 대신 이 폭에 맞춰 세로로 쌓는다. */
-    private static final int CODE_FIELD_W = 200;
+    /** 넓은 칸(초대코드 입력란, 찾기 줄은 검색창+[새로고침]) 폭 — 오른쪽 좁은 칸([필터]·[코드로 접속], CHANNEL_FIELD_W)과 4px를 띄우면 합이
+     * 310(화면 가운데 ±155)이 된다. 바닐라 멀티플레이 화면 아래 버튼 줄과 같은 폭이다. */
+    private static final int WIDE_FIELD_W = 206;
+    /** 찾기 줄의 [새로 고침] 아이콘 버튼(정사각형) 폭과 그만큼 줄인 검색창 폭 — 검색창·[새로 고침]을 4px 띄워 합이 WIDE_FIELD_W로 그대로다. */
+    private static final int REFRESH_BUTTON_W = 20;
+    /** [새로 고침] 아이콘 — 게임 글꼴(유니폰트)에서 ↻·⟳보다 굵게 나와 다른 아이콘 버튼(❌·♻·📶)과 무게가 맞는다. 이름은 툴팁으로 알린다. */
+    private static final String REFRESH_ICON = "🔄";
+    private static final int SEARCH_FIELD_W = WIDE_FIELD_W - REFRESH_BUTTON_W - 4;
+    /** [새로고침]을 누른 뒤 다시 누를 수 있을 때까지 — 연타로 서버를 두드리지 않게. */
+    private static final long REFRESH_COOLDOWN_MS = 3_000;
+    /** 불러오는 중 점 애니메이션 — 옆 바닐라 탭의 LAN 검색 표시와 같은 모양·속도(300ms). 바닐라 도우미는 매핑마다 이름이 달라 직접 둔다. */
+    private static final String[] LOADING_FRAMES = {"O o o", "o O o", "o o O", "o O o"};
 
-    /** 맨 위 첫 행 — 채널 설정 버튼(좌측)과 빠른 시작(우측). CustomRoomScreen의
-     * "채널 설정(좌측 상단)/Regen Invite(우측 상단)"과 완전히 같은 좌표·크기 쌍이라
-     * 호스트/접속자 화면 어디서든 같은 자리에 뜬다. 화면 제목은 이 행의 좌우
-     * 버튼 사이 빈 중앙에 세로 중앙 정렬로 그린다(TITLE_Y — CustomRoomScreen의
-     * TITLE_Y 계산식과 동일한 이유). */
-    static final int CHANNEL_Y = 10;
+    private static String loadingFrame() {
+        return LOADING_FRAMES[(int) (System.currentTimeMillis() / 300L % LOADING_FRAMES.length)];
+    }
+
+    /** 탭 줄 바로 아래 찾기 줄 — 검색창(왼쪽)·[새로고침]·[필터](오른쪽). 맨 위는 바닐라 멀티플레이 화면과 같은
+     * [서버 목록 | 커스텀 방] 탭 줄(MultiplayerTabs)이라 화면 제목은 따로 그리지 않는다(탭 이름이 제목).
+     * 차단 목록 화면과 CustomRoomScreen은 탭이 없어 예전 높이(맨 위 10)를 그대로 쓴다. */
+    static final int TOOLBAR_Y = MultiplayerTabs.BOTTOM + 6;
     static final int CHANNEL_FIELD_W = 100;
     static final int CHANNEL_FIELD_H = 20;
 
-    /** 하단 체크박스 줄(다른 버전 숨기기·중계 통신 강제, 초대코드 입력란 바로 위) — 체크박스 사이 간격. */
-    private static final int CHECKBOX_GAP = 10;
-    /** 체크박스를 버튼과 같은 줄에서 세로 가운데에 오게 이만큼 내린다. */
+    /** 체크박스(중계 통신 강제)를 버튼과 같은 줄에서 세로 가운데에 오게 이만큼 내린다. */
     private static final int CHECKBOX_DY = 2;
 
-    /** 방송 필터 순환 버튼의 라벨 번역 키 접미사 — enum 이름을 그대로 안 쓰는 이유는
-     * lang 키를 소문자·스네이크케이스 관례로 맞추기 위함. */
-    private static String broadcastFilterKey(kfc.udp.client.signaling.P2PConfig.BroadcastFilter f) {
+    /** 아래 둘째 줄(내 설정 줄) — [차단 목록][스트리머 보호 설정]을 100에서 96으로 줄여 끝에 [규칙·약관] 아이콘 버튼(20×20) 자리를 냈다(약관 화면 시안 v1, 2026-11-15). */
+    private static final int SETTINGS_BTN_W = 96, TERMS_BTN_W = 20;
+    /** [규칙·약관] 버튼에 얹는 바닐라 책 아이템 그림(16×16). */
+    private static final String BOOK_ICON = "textures/item/book.png";
+
+    /** 방송 필터 값의 번역 키 접미사 — enum 이름을 그대로 안 쓰는 이유는 lang 키를 소문자·스네이크케이스 관례로
+     * 맞추기 위함. 필터 창(FilterPopup)도 쓴다. */
+    static String broadcastFilterKey(kfc.udp.client.signaling.P2PConfig.BroadcastFilter f) {
         return switch (f) {
             case ALL -> "all";
             case ALLOWED_ONLY -> "allowed_only";
@@ -76,28 +93,26 @@ public class RoomListScreen extends Screen {
         };
     }
 
-    static final int TITLE_Y = CHANNEL_Y + (CHANNEL_FIELD_H - 9) / 2;
-
-    /** 검색창(좌측) + 중계 통신 강제(우측, 검색창이 차지하고 남는 폭) — 첫 행 바로
-     * 아래 둘째 행. 예전엔 빠른 시작이 검색창과 다른 행에서 한 줄을 통째로 더 썼는데,
-     * 빠른 시작을 첫 행 우측(Regen Invite 자리)으로 옮기면서 이 행 하나로 줄었다.
-     * 지금은 그 자리를 방송인 역할 받기 버튼이 대신 차지한다 — 빠른 시작은 기능(quickStartButton
-     * 필드·onQuickStart·활성화 로직)은 그대로 두고 화면에 추가만 안 해서 안 보이게 했다
-     * (init()의 quickStartButton 관련 주석 참고). 검색창과 구분선 사이엔 숨 쉴 틈을 남겨서
-     * 구분선이 내용에 바짝 붙어 보이지 않게 했다. */
-    static final int SEARCH_Y      = CHANNEL_Y + CHANNEL_FIELD_H + 4;
-    /** 상단(채널·빠른시작/검색·중계강제)과 리스트 사이 구분선 — 기존 마크 멀티플레이
-     * 화면이 상단/목록/하단 3부분을 가로줄로 나누는 걸 그대로 참조했다
+    /** 찾기 줄과 목록 사이 구분선 — 바닐라 멀티플레이 화면이 위·목록·아래를 가로줄로 나누는 것을 따른다
      * ({@link #renderRows}에서 실제로 그림). */
-    static final int DIVIDER1_Y   = SEARCH_Y + 28;
-    static final int LIST_Y       = DIVIDER1_Y + 6;
+    static final int DIVIDER1_Y = TOOLBAR_Y + CHANNEL_FIELD_H + 6;
+    static final int LIST_Y = DIVIDER1_Y + 6;
+    /** 구버전 업데이트 배너(높이 20) + 아래 여백 — 배너가 있으면 방 칸이 이만큼 내려간다(listY). */
+    private static final int UPDATE_BANNER_H = 24;
+    /** 아래 구분선부터 화면 끝까지 — 초대코드 줄과 내 설정 줄(버튼 두 줄, 4px 간격)과 위아래 여백. */
+    private static final int BOTTOM_H = 56;
     static final int ROW_H        = 26;
-    static final int ROW_W        = 300;
-    /** 방 칸 — 크기는 고정, 열·행 수는 화면(GUI 크기·해상도)에 맞춰 init()에서 정한다. 열 우선으로
-     * 채우고(1열의 1~N행, 2열의 1~N행…) 휠 한 칸에 한 열씩 옆으로 넘긴다. */
+    /** 방 칸 — 크기는 고정, 열·행 수는 화면(GUI 크기·해상도)에 맞춰 init()에서 정한다. 줄 우선으로
+     * 채우고(1줄의 왼쪽→오른쪽, 그다음 2줄…) 휠 한 칸에 한 줄씩 아래로 넘긴다. */
     static final int CELL_GAP = 4;
     static final int CELL_W = 148;
-    /** 목록 좌우 최소 여백. */
+    /** 가로 칸 수 상한 — 4칸 이상은 너무 난잡하다(꼴드, 2026-11-13). 남는 폭은 양옆 여백이 된다. */
+    private static final int MAX_COLS = 3;
+    /** 목록과 그 오른쪽 세로 스크롤바 사이 간격. */
+    private static final int VBAR_GAP = 4;
+    /** 방 목록 좌우 최소 여백 — 세로 스크롤바 자리까지 넣고도 480 폭(1080p 기본 배율)에 3칸이 들어가게 LIST_MARGIN보다 좁다. */
+    private static final int ROOM_LIST_MARGIN = 8;
+    /** 목록 좌우 최소 여백(차단 목록 화면). */
     static final int LIST_MARGIN = 10;
     private static final int CELL_H = ROW_H - 2;
     /** 방 칸 우측 끝의 차단 버튼(정사각형) — 접속용 히든 버튼(rowButtons)은 이 버튼과 여백만큼 폭을
@@ -111,17 +126,19 @@ public class RoomListScreen extends Screen {
      * (15-5)/2-2=3 (그림자는 어두워 눈에 안 잡히므로 밝은 5×5 글자 기준으로 잡은 값). */
     static final int BLOCK_X_DY = (BLOCK_BTN - 5) / 2 - 2;
     /** 차단 버튼 바로 왼쪽의 핑 막대 — 바닐라 서버 목록 스프라이트 크기 그대로. 세로는 칸 가운데가
-     * 아니라 첫째 줄(제목) 높이에 맞춰 위쪽에 둔다(y+4) — 둘째 줄 오른쪽 끝의 버전 표기와 세로로
-     * 두 줄처럼 보이게, 버전의 오른쪽 끝도 이 핑 막대의 오른쪽 끝(bx-3)에 맞춘다. */
+     * 아니라 첫째 줄(제목) 높이에 맞춰 위쪽에 둔다(y+4) — 둘째 줄 오른쪽 끝의 인원 표기와 세로로
+     * 두 줄처럼 보이게, 인원의 오른쪽 끝도 이 핑 막대의 오른쪽 끝(bx-3)에 맞춘다. */
     private static final int PING_W = 10;
     private static final int PING_H = 8;
     /** 핑 막대를 칸 위쪽(제목 줄 높이)에 붙이는 오프셋 — <b>그리는 쪽과 호버 판정이 같은 값을
      * 써야 한다</b>. 예전엔 그리기는 +4, 판정은 세로 중앙(+8)이라 툴팁이 뜨는 영역이 4px 아래로
      * 밀려 실제 막대와 안 맞았다. */
     private static final int PING_Y = 4;
-    /** 둘째 줄의 인원 표기(N/M)와 버전 표기 사이 간격 — 공백 한 칸(바닐라 폰트에서 4px).
-     * 인원은 버전의 왼쪽 끝에 맞춰 우측 정렬하고, 닉네임은 그 앞까지만 잘린다. */
+    /** 둘째 줄 오른쪽 끝 인원(N/M)과 그 왼쪽 방송 표시·닉네임 사이 간격 — 공백 한 칸(바닐라 폰트에서 4px).
+     * "닉네임 · 버전"은 그 앞까지만 잘린다. */
     private static final int COUNT_GAP = 4;
+    /** 방송 허용 표시(작은 TV, drawBroadcastIcon) 크기와 색 — 칸 둘째 줄 인원 바로 왼쪽. */
+    private static final int BADGE_W = 9, BADGE_H = 8, BADGE_COLOR = 0xFF55FFFF;
     /** 방 제목이 차지할 수 있는 폭 = 칸에서 핑 막대·차단 버튼 앞 글자 영역. 글자 수가 아니라 폭으로 막아서
      * 한글(9px)은 12자, 영문(대부분 6px)은 18자 안팎까지 들어간다 — CustomRoomScreen 제목 입력란이 이 폭으로 막는다. */
     public static final int TITLE_TEXT_W = CELL_W - 6 - (3 + BLOCK_BTN + 3 + PING_W + 2);
@@ -134,101 +151,131 @@ public class RoomListScreen extends Screen {
      * 행 사이·리스트 여백에서만 보인다. */
     static final int MIDDLE_SECTION_BG = 0x40000000;
 
-    /** 초대코드 섹션(제목/입력란/접속/취소)은 리스트 길이와 무관하게 화면 하단에 고정
+    /** 아래 두 줄(초대코드 줄·내 설정 줄)은 리스트 길이와 무관하게 화면 하단에 고정
      * — {@link #init()}에서 {@code this.height} 기준으로 계산해 인스턴스 필드에 채운다.
      * divider2Y도 여기 종속시켜서(리스트 쪽 고정값이 아니라) 작은 화면에서 리스트/구분선이
      * 하단 섹션을 침범하지 않게 한다. */
-    private int codeRowY, cancelY, divider2Y;
+    private int codeRowY, bottomRowY, divider2Y;
+    /** 아래 줄 [규칙·약관] 아이콘 버튼의 자리 — render 가 그 위에 책 그림을 그린다. */
+    private int termsBtnX, termsBtnY;
 
     static final int ROW_BG_COLOR          = 0xFF000000;
     static final int ROW_BORDER_COLOR      = 0xFFA0A0A0;
     static final int ROW_BORDER_HOVER_COLOR = 0xFFFFFFFF;
+    /** 고른 칸 배경 — 테두리는 마우스를 올린 칸과 같은 흰색. */
+    static final int ROW_SELECTED_BG_COLOR = 0xFF1D1D1D;
 
     //? if >=26.1 {
     /*private static final Component TITLE_TEXT      = Component.translatable("instant-p2p.room_list.title");
     private static final Component EMPTY_TEXT      = Component.translatable("instant-p2p.room_list.empty");
+    private static final Component NO_MATCH_TEXT   = Component.translatable("instant-p2p.room_list.no_match");
     private static final Component PUBLIC_OFF_TEXT = Component.translatable("instant-p2p.room_list.public_off");
     private static final Component CODE_LABEL_TEXT = Component.translatable("instant-p2p.join_room.code_label");
-    private static final Component JOIN_TEXT       = Component.translatable("instant-p2p.join_room.join");
+    private static final Component JOIN_BY_CODE_TEXT = Component.translatable("instant-p2p.join_room.join_by_code");
     private static final Component FORCE_RELAY_TEXT = Component.translatable("instant-p2p.force_relay");
     private static final Component FORCE_RELAY_TOOLTIP_TEXT = Component.translatable("instant-p2p.force_relay_tooltip");
     private static final Component SEARCH_LABEL_TEXT = Component.translatable("instant-p2p.room_list.search_label");
-    private static final Component QUICK_START_TEXT = Component.translatable("instant-p2p.room_list.quick_start");
-    private static final Component CHANNEL_SETTINGS_TEXT = Component.translatable("instant-p2p.channel.settings");
     private static final Component BLOCKED_LIST_TEXT = Component.translatable("instant-p2p.room_list.blocked_list");
     private static final Component CHZZK_LINK_TEXT = Component.translatable("instant-p2p.room_list.chzzk_link");
     private static final Component BLOCK_TOOLTIP_TEXT = Component.translatable("instant-p2p.room_list.block_tooltip");
-    private static final Component CLEANUP_TEXT = Component.translatable("instant-p2p.room_list.cleanup");
-    private static final Component HIDE_OTHER_VERSIONS_TEXT = Component.translatable("instant-p2p.room_list.hide_other_versions");
-    private static final Component HIDE_OTHER_VERSIONS_TOOLTIP_TEXT = Component.translatable("instant-p2p.room_list.hide_other_versions_tooltip");
-    private static final Component BROADCAST_FILTER_TEXT = Component.translatable("instant-p2p.room_list.broadcast_filter");
+    private static final Component RESET_FILTERS_TEXT = Component.translatable("instant-p2p.room_list.reset_filters");
+    private static final Component REFRESH_TEXT = Component.translatable("instant-p2p.room_list.refresh");
     private static final Component REMOVED_TEXT = Component.translatable("instant-p2p.room_list.removed");
     private static final Component OTHER_VERSION_TOOLTIP_TEXT = Component.translatable("instant-p2p.room_list.other_version_tooltip");
+    private static final Component LOADING_TEXT = Component.translatable("instant-p2p.room_list.loading");
+    private static final Component LOAD_FAILED_TEXT = Component.translatable("instant-p2p.room_list.load_failed");
+    private static final Component TERMS_TOOLTIP_TEXT = Component.translatable("instant-p2p.terms.tooltip");
     *///?} else {
     private static final Text TITLE_TEXT      = Text.translatable("instant-p2p.room_list.title");
     private static final Text EMPTY_TEXT      = Text.translatable("instant-p2p.room_list.empty");
+    private static final Text NO_MATCH_TEXT   = Text.translatable("instant-p2p.room_list.no_match");
     private static final Text PUBLIC_OFF_TEXT = Text.translatable("instant-p2p.room_list.public_off");
     private static final Text CODE_LABEL_TEXT = Text.translatable("instant-p2p.join_room.code_label");
-    private static final Text JOIN_TEXT       = Text.translatable("instant-p2p.join_room.join");
+    private static final Text JOIN_BY_CODE_TEXT = Text.translatable("instant-p2p.join_room.join_by_code");
     private static final Text FORCE_RELAY_TEXT = Text.translatable("instant-p2p.force_relay");
     private static final Text FORCE_RELAY_TOOLTIP_TEXT = Text.translatable("instant-p2p.force_relay_tooltip");
     private static final Text SEARCH_LABEL_TEXT = Text.translatable("instant-p2p.room_list.search_label");
-    private static final Text QUICK_START_TEXT = Text.translatable("instant-p2p.room_list.quick_start");
-    private static final Text CHANNEL_SETTINGS_TEXT = Text.translatable("instant-p2p.channel.settings");
     private static final Text BLOCKED_LIST_TEXT = Text.translatable("instant-p2p.room_list.blocked_list");
     private static final Text CHZZK_LINK_TEXT = Text.translatable("instant-p2p.room_list.chzzk_link");
     private static final Text BLOCK_TOOLTIP_TEXT = Text.translatable("instant-p2p.room_list.block_tooltip");
-    private static final Text CLEANUP_TEXT = Text.translatable("instant-p2p.room_list.cleanup");
-    private static final Text HIDE_OTHER_VERSIONS_TEXT = Text.translatable("instant-p2p.room_list.hide_other_versions");
-    private static final Text HIDE_OTHER_VERSIONS_TOOLTIP_TEXT = Text.translatable("instant-p2p.room_list.hide_other_versions_tooltip");
-    private static final Text BROADCAST_FILTER_TEXT = Text.translatable("instant-p2p.room_list.broadcast_filter");
+    private static final Text RESET_FILTERS_TEXT = Text.translatable("instant-p2p.room_list.reset_filters");
+    private static final Text REFRESH_TEXT = Text.translatable("instant-p2p.room_list.refresh");
     private static final Text REMOVED_TEXT = Text.translatable("instant-p2p.room_list.removed");
     private static final Text OTHER_VERSION_TOOLTIP_TEXT = Text.translatable("instant-p2p.room_list.other_version_tooltip");
+    private static final Text LOADING_TEXT = Text.translatable("instant-p2p.room_list.loading");
+    private static final Text LOAD_FAILED_TEXT = Text.translatable("instant-p2p.room_list.load_failed");
+    private static final Text TERMS_TOOLTIP_TEXT = Text.translatable("instant-p2p.terms.tooltip");
     //?}
 
     private final Screen parent;
     private final PublicRoomBrowser browser = new PublicRoomBrowser();
     /** 차단 확인 팝업 — 떠 있는 동안 입력은 전부 팝업이 받는다(ConfirmPopup 클래스 주석). */
     private final ConfirmPopup popup = new ConfirmPopup();
-    /** 맨 왼쪽에 보이는 열 번호 — 휠 한 칸에 1씩 바뀐다. */
-    private int scrollCol = 0;
+    /** [필터] 창 — 떠 있는 동안 입력은 전부 이 창이 받는다(FilterPopup 클래스 주석). */
+    private final FilterPopup filterPopup = new FilterPopup();
+    /** 맨 위에 보이는 줄 번호 — 휠 한 칸에 1씩 바뀐다. */
+    private int scrollRow = 0;
     /** 열마다의 행 수 — 화면 높이(GUI 크기·해상도)에 따라 init()에서 정한다. */
     private int rows = 1;
-    /** 한 화면에 보이는 열 수 — 화면 폭에 맞춰 init()에서 정한다. */
+    /** 한 화면에 보이는 열 수 — 화면 폭에 맞춰 init()에서 정한다(최대 MAX_COLS). */
     private int cols = 1;
-    /** 칸(slot)별로 지금 보이는 방과 좌상단 좌표. slot = 화면상 열 * rows + 행. */
+    /** 칸(slot)별로 지금 보이는 방과 좌상단 좌표. slot = 화면상 줄 * cols + 칸. */
     private PublicRoomBrowser.RoomEntry[] rowRoom = new PublicRoomBrowser.RoomEntry[0];
     /** 칸별로 "삭제됨"(방장이 닫았거나 끊긴 방)인지 — 회색 표시·선택 막기용. 정리 버튼·스크롤 전까지 자리에 남는다. */
     private boolean[] rowRemoved = new boolean[0];
     private int[] rowX = new int[0];
     private int[] rowY = new int[0];
     private String searchQuery = "";
-    /** 검색어까지 반영된 현재 목록 — 화면에 보이는 칸뿐 아니라 빠른 시작이 무작위로 고를
-     * 전체 후보 풀로도 쓴다. */
+    /** 검색어까지 반영된 현재 목록 — 화면에 보이는 칸, 스크롤 범위, Enter로 들어갈 고른 방 찾기에 쓴다. */
     private List<PublicRoomBrowser.RoomEntry> filteredRooms = List.of();
-    private static final Random RANDOM = new Random();
+    /** 고른 방의 초대 코드 — 클릭으로 고르고 더블클릭·Enter로 들어간다(onRowClicked). 칸이 밀려도 코드로 따라간다. */
+    @Nullable private String selectedCode;
+    /** 마지막으로 칸을 누른 시각 — 같은 칸을 DOUBLE_CLICK_MS 안에 다시 누르면 더블클릭이다. */
+    private long lastRowClickMs;
+    private static final long DOUBLE_CLICK_MS = 250;
+    /** [새로고침]을 다시 누를 수 있는 시각(REFRESH_COOLDOWN_MS). */
+    private long refreshReadyAt;
+    /** 입장 직전 확인(PublicRoomBrowser.checkListed)이 도는 중인 방 코드와 그 결과 — 결과는 HTTP 스레드에서 오므로 tick에서 읽는다(finishJoinCheck). */
+    @Nullable private String checkingCode;
+    @Nullable private java.util.concurrent.CompletableFuture<Boolean> checking;
 
     //? if >=26.1 {
     /*private final java.util.List<Button> rowButtons = new java.util.ArrayList<>();
     @Nullable private StringWidget emptyLabel;
+    @Nullable private StringWidget loadingDots;
     @Nullable private EditBox searchField;
     @Nullable private EditBox codeField;
     @Nullable private Button joinButton;
-    @Nullable private Button quickStartButton;
-    @Nullable private Button cleanupButton;
+    @Nullable private Button filterButton;
+    @Nullable private Button refreshButton;
+    @Nullable private Button resetFiltersButton;
     *///?} else {
     private final java.util.List<ButtonWidget> rowButtons = new java.util.ArrayList<>();
     @Nullable private TextWidget emptyLabel;
+    @Nullable private TextWidget loadingDots;
     @Nullable private TextFieldWidget searchField;
     @Nullable private TextFieldWidget codeField;
     @Nullable private ButtonWidget joinButton;
-    @Nullable private ButtonWidget quickStartButton;
-    @Nullable private ButtonWidget cleanupButton;
+    @Nullable private ButtonWidget filterButton;
+    @Nullable private ButtonWidget refreshButton;
+    @Nullable private ButtonWidget resetFiltersButton;
     //?}
+
+    /** init 이 업데이트 배너 자리를 넣었는지 — 버전 확인 답이 달라지면 tick 이 위젯을 다시 짠다. */
+    private boolean updateBannerShown;
 
     public RoomListScreen(Screen parent) {
         super(TITLE_TEXT);
         this.parent = parent;
+        // 방송 표시 툴팁이 허용 스트리머의 인증 여부를 서명된 방송인 목록과 대조한다 — 화면을 열 때 한 번 받아 온다.
+        kfc.udp.client.signaling.Roles.refreshAsync();
+        // 구버전이면 목록 맨 위에 업데이트 배너 — 초대 코드를 넣는 화면이라 접속 전에 반드시 지나간다. 답은 tick 이 본다.
+        kfc.udp.client.signaling.ModVersionCheck.checkAsync(() -> { });
+    }
+
+    /** 방 칸이 시작하는 높이 — 업데이트 배너가 있으면 그 아래다. */
+    private int listY() {
+        return LIST_Y + (this.updateBannerShown ? UPDATE_BANNER_H : 0);
     }
 
     // 칸 줄 간격 — 고정(ROW_H)이면 GUI 배율·해상도에 따라 목록 아래에 줄 하나 미만의 빈 공간이 버려진다. 줄 간격을 살짝 좁혀(최소 ROW_MIN) 줄을 하나 더 넣거나 늘려서(최대 ROW_MAX)
@@ -237,112 +284,72 @@ public class RoomListScreen extends Screen {
     private int rowStep = ROW_H, listTop = LIST_Y;
 
     private void layoutRows() {
-        int avail = this.divider2Y - 2 - LIST_Y;
+        int avail = this.divider2Y - 2 - this.listY();
         this.rows = Math.max(1, avail / ROW_MIN);
         this.rowStep = Math.max(ROW_MIN, Math.min(ROW_MAX, avail / this.rows));
-        this.listTop = LIST_Y + Math.max(0, (avail - this.rows * this.rowStep) / 2);
+        this.listTop = this.listY() + Math.max(0, (avail - this.rows * this.rowStep) / 2);
     }
 
     //? if >=26.1 {
     /*@Override
     protected void init() {
         int cx = this.width / 2;
-        int listX = cx - ROW_W / 2;
-        // 하단 섹션은 버튼(20px)을 4px 간격으로 촘촘히 쌓는다 — 가로 스크롤바가 구분선 바로 밑으로 내려와서
-        // 가운데(방 목록) 섹션이 행 하나를 더 쓸 수 있게.
-        this.cancelY = this.height - 24;
-        this.codeRowY = this.cancelY - 24;
-        // "초대코드로 입장" 행은 오른쪽에 차단 목록 버튼이 붙으므로 버튼 한 줄(20px) 높이로
-        // 잡고, 제목 글자는 그 행 안에서 세로 가운데에 둔다.
-        int sectionRowY = this.codeRowY - 24;
-        this.divider2Y = sectionRowY - 8; // 구분선 밑 1~7px = 가로 스크롤바 자리
+        // 아래는 바닐라 멀티플레이 화면처럼 두 줄 — 초대코드 줄, 그 아래 내 설정 줄(차단 목록·스트리머 보호 설정·중계 통신 강제).
+        this.bottomRowY = this.height - 26;
+        this.codeRowY = this.bottomRowY - 24;
+        this.divider2Y = this.height - BOTTOM_H;
 
-        // 채널 설정 버튼 — 채널 값은 별도 화면(ChannelScreen)에서만 보인다(방송 화면에 채널이 드러나지 않게).
-        // cx-155는 CustomRoomScreen의 Regen Invite(우측 상단, (cx+155)-100)와 중심 기준 좌우반전된 위치.
-        this.addRenderableWidget(Button.builder(CHANNEL_SETTINGS_TEXT, b ->
-                        Objects.requireNonNull(this.minecraft).setScreenAndShow(new ChannelScreen(this)))
-                .bounds(cx - 155, CHANNEL_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H).build());
+        // 맨 위 탭 줄 — 이 화면이 '커스텀 방' 탭이고, '서버 목록'은 부모(바닐라 멀티플레이 화면)로 돌아간다.
+        for (Button tab : MultiplayerTabs.buttons(this.width, this::onClose, () -> { })) this.addRenderableWidget(tab);
 
-        // 빠른 시작 — 자리는 그대로(우측 상단, CustomRoomScreen의 Regen Invite와 같은 위치)
-        // 두되 화면에는 추가하지 않는다: 기능(활성화 토글·onQuickStart)은 남기고 버튼만 숨긴다.
-        // 지금 이 자리는 아래 방송인 역할 받기 버튼이 대신 차지한다.
-        this.quickStartButton = Button.builder(QUICK_START_TEXT, b -> this.onQuickStart())
-                .bounds((cx + 155) - CHANNEL_FIELD_W, CHANNEL_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H)
-                .build();
-        this.quickStartButton.active = false;
-
-        // 방송인 역할 받기(치지직 연동) — 빠른 시작이 쓰던 우측 상단 자리를 대신 차지한다.
-        this.addRenderableWidget(
-                Button.builder(CHZZK_LINK_TEXT, b ->
-                        Objects.requireNonNull(this.minecraft).setScreenAndShow(new ChzzkLinkScreen(this)))
-                        .bounds((cx + 155) - CHANNEL_FIELD_W, CHANNEL_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H)
-                        .build()
-        );
-
-        // 초대코드 입력란 바로 위 줄 — 체크박스 둘을 가로로 이어 붙여 화면 가운데에 둔다(라벨 길이가 언어마다 달라
-        // 만든 뒤 폭을 잰다).
-        // Checkbox.Builder.build()의 tooltip()은 라벨이 한 줄을 넘칠 때만(overflowsRowLimit) 실제로
-        // setTooltip을 불러준다(바이트코드로 확인) — 우리 라벨은 전부 한 줄이라 빌더로는 절대 안 뜬다.
-        // build() 뒤에 Checkbox.setTooltip을 직접 불러야 라벨 길이와 무관하게 항상 붙는다.
-        var hideVersionsCheckbox = Checkbox.builder(HIDE_OTHER_VERSIONS_TEXT, this.font)
-                .pos(0, sectionRowY + CHECKBOX_DY)
-                .selected(kfc.udp.client.signaling.P2PConfig.isHideOtherVersions())
-                .onValueChange((cb, value) -> {
-                    kfc.udp.client.signaling.P2PConfig.setHideOtherVersions(value);
-                    this.refreshRooms();
-                })
-                .build();
-        hideVersionsCheckbox.setTooltip(net.minecraft.client.gui.components.Tooltip.create(HIDE_OTHER_VERSIONS_TOOLTIP_TEXT));
-        var forceRelayCheckbox = Checkbox.builder(FORCE_RELAY_TEXT, this.font)
-                .pos(0, sectionRowY + CHECKBOX_DY)
-                .selected(kfc.udp.client.signaling.P2PConfig.isRelayOnly())
-                .onValueChange((cb, value) -> kfc.udp.client.signaling.P2PConfig.setRelayOnly(value))
-                .build();
-        forceRelayCheckbox.setTooltip(net.minecraft.client.gui.components.Tooltip.create(FORCE_RELAY_TOOLTIP_TEXT));
-        // 오른쪽에 하나 더 — 방송 필터. 체크박스(2상태)로는 "비방송만 보기"를 표현할 수 없어서 순환
-        // 버튼(전체/허용만/비허용만 3상태)으로 둔다. 순수 로컬 필터 — PublicRoomAnnouncer가 채널
-        // 문자열에 붙이는 태그를 읽기만 한다(P2PConfig.announcedChannel/isBroadcastTagged 참고).
-        int broadcastFilterW = 130;
-        var broadcastFilterButton = net.minecraft.client.gui.components.CycleButton.builder(
-                        (kfc.udp.client.signaling.P2PConfig.BroadcastFilter f) -> Component.translatable(
-                                "instant-p2p.room_list.broadcast_filter." + broadcastFilterKey(f)),
-                        kfc.udp.client.signaling.P2PConfig.getBroadcastFilter())
-                .withValues(kfc.udp.client.signaling.P2PConfig.BroadcastFilter.values())
-                .withTooltip(f -> net.minecraft.client.gui.components.Tooltip.create(Component.translatable(
-                        "instant-p2p.room_list.broadcast_filter_tooltip." + broadcastFilterKey(f))))
-                .create(0, sectionRowY, broadcastFilterW, 20, BROADCAST_FILTER_TEXT, (btn, value) -> {
-                    kfc.udp.client.signaling.P2PConfig.setBroadcastFilter(value);
-                    this.refreshRooms();
-                });
-        // 왼쪽부터 다른 버전 숨기기 · 방송 필터(가운데) · 중계 통신 강제(오른쪽) 순으로 배치한다.
-        int checkboxesW = hideVersionsCheckbox.getWidth() + CHECKBOX_GAP + broadcastFilterW
-                + CHECKBOX_GAP + forceRelayCheckbox.getWidth();
-        int checkboxX = cx - checkboxesW / 2;
-        hideVersionsCheckbox.setX(checkboxX);
-        broadcastFilterButton.setX(checkboxX + hideVersionsCheckbox.getWidth() + CHECKBOX_GAP);
-        forceRelayCheckbox.setX(broadcastFilterButton.getX() + broadcastFilterW + CHECKBOX_GAP);
-        this.addRenderableWidget(hideVersionsCheckbox);
-        this.addRenderableWidget(forceRelayCheckbox);
-        this.addRenderableWidget(broadcastFilterButton);
-
-        // 검색 줄 — 왼쪽 삭제된 방 정리(채널 설정 버튼과 왼쪽 끝을 맞춤), 오른쪽 차단 목록(랜덤 접속과 오른쪽 끝을 맞춤,
-        // 아래에서 추가), 가운데 검색창이 그 사이를 6px씩 띄우고 채운다.
-        this.cleanupButton = Button.builder(CLEANUP_TEXT, b -> this.onCleanupClicked())
-                .bounds(cx - 155, SEARCH_Y, REFRESH_W, 20).build();
-        this.addRenderableWidget(this.cleanupButton);
-        int searchFieldW = 2 * (155 - REFRESH_W - 6);
-        this.searchField = new EditBox(this.font, cx - searchFieldW / 2, SEARCH_Y, searchFieldW, 20, SEARCH_LABEL_TEXT);
+        // 찾기 줄 — 검색창(왼쪽)·[새로고침]·[필터](오른쪽). [새로고침]은 목록을 처음부터 새로 받는다(onRefresh).
+        // 어떤 방을 볼지(태그·채널, 방송 필터, 다른 버전 숨기기)는 전부 필터 창
+        // (FilterPopup) 한 곳에서 바꾸고, 버튼에는 켜 둔 조건 수가 붙는다. 창 크기가 바뀌어 init이 다시 불려도 검색어는 남긴다.
+        this.searchField = new EditBox(this.font, cx - 155, TOOLBAR_Y, SEARCH_FIELD_W, 20, SEARCH_LABEL_TEXT);
         this.searchField.setMaxLength(32);
         this.searchField.setHint(Component.translatable("instant-p2p.room_list.search_placeholder").withStyle(ChatFormatting.DARK_GRAY));
+        this.searchField.setValue(this.searchQuery);
         this.searchField.setResponder(text -> {
             this.searchQuery = text;
+            this.scrollRow = 0;
             this.refreshRooms();
         });
         this.addRenderableWidget(this.searchField);
+        this.refreshButton = Button.builder(Component.literal(REFRESH_ICON), b -> this.onRefresh())
+                .bounds(cx - 155 + SEARCH_FIELD_W + 4, TOOLBAR_Y, REFRESH_BUTTON_W, CHANNEL_FIELD_H)
+                .tooltip(Tooltip.create(REFRESH_TEXT)).build();
+        this.refreshButton.active = System.currentTimeMillis() >= this.refreshReadyAt;
+        this.addRenderableWidget(this.refreshButton);
+        this.filterButton = Button.builder(this.filterLabel(), b -> this.openFilterPopup())
+                .bounds((cx + 155) - CHANNEL_FIELD_W, TOOLBAR_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H).build();
+        this.addRenderableWidget(this.filterButton);
 
-        // 열 수 = 좌우 여백 안에 칸이 들어가는 만큼. 행 수 = 위 구분선(LIST_Y는 그 6px 아래)부터 아래
-        // 구분선 2px 위까지 칸이 겹치지 않고 들어가는 만큼 — 스크롤바는 아래 섹션에 있어 자리를 안 먹는다.
-        this.cols = Math.max(1, (this.width - 2 * LIST_MARGIN + CELL_GAP) / (CELL_W + CELL_GAP));
+        // 구버전이면 찾기 줄 바로 아래(목록 맨 위)에 업데이트 배너 — 그만큼 방 칸이 내려간다(listY). 서버가 받을 주소(url)를
+        // 주면 눌러서 바닐라 링크 확인 창을 열고, 없으면 글자만 띄운다. 추가 안내(notice)는 툴팁으로.
+        this.updateBannerShown = kfc.udp.client.signaling.ModVersionCheck.isOutdated();
+        if (this.updateBannerShown) {
+            String url = kfc.udp.client.signaling.ModVersionCheck.downloadUrl();
+            Component label = Component.translatable(url.isEmpty() ? "instant-p2p.room_list.update_banner" : "instant-p2p.room_list.update_banner_link",
+                    kfc.udp.client.signaling.ModVersionCheck.latestVersion());
+            net.minecraft.client.gui.components.AbstractWidget banner;
+            if (url.isEmpty()) {
+                StringWidget text = new StringWidget(label, this.font);
+                text.setX(cx - text.getWidth() / 2);
+                text.setY(LIST_Y + 6);
+                banner = text;
+            } else {
+                banner = Button.builder(label, b -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(url)))
+                        .bounds(cx - 155, LIST_Y, 310, 20).build();
+            }
+            String notice = kfc.udp.client.signaling.ModVersionCheck.notice();
+            if (!notice.isBlank()) banner.setTooltip(Tooltip.create(Component.literal(notice)));
+            this.addRenderableWidget(banner);
+        }
+
+        // 열 수 = 좌우 여백과 세로 스크롤바 자리를 뺀 폭에 칸이 들어가는 만큼(최대 MAX_COLS). 행 수 = 위 구분선(LIST_Y는
+        // 그 6px 아래)부터 아래 구분선 2px 위까지 칸이 겹치지 않고 들어가는 만큼.
+        this.cols = Math.min(MAX_COLS, Math.max(1,
+                (this.width - 2 * ROOM_LIST_MARGIN - (SCROLLBAR_W + VBAR_GAP) + CELL_GAP) / (CELL_W + CELL_GAP)));
         this.layoutRows();
         int slots = this.cols * this.rows;
         this.rowRoom = new PublicRoomBrowser.RoomEntry[slots];
@@ -353,7 +360,7 @@ public class RoomListScreen extends Screen {
         for (int i = 0; i < slots; i++) {
             int slot = i;
             Button btn = Button.builder(Component.empty(), b -> this.onRowClicked(slot))
-                    .bounds(listX, LIST_Y, CELL_W - BLOCK_BTN - 6, CELL_H) // 위치는 refreshRooms가 칸마다 잡는다
+                    .bounds(0, LIST_Y, CELL_W - BLOCK_BTN - 6, CELL_H) // 위치는 refreshRooms가 칸마다 잡는다
                     .build();
             btn.visible = false;
             btn.setAlpha(0.0F); // 실제 렌더는 renderRows()가 서버 목록 스타일로 직접 그린다
@@ -361,154 +368,121 @@ public class RoomListScreen extends Screen {
             this.rowButtons.add(btn);
         }
 
+        // 빈 목록 안내 — 문구는 refreshRooms가 고른다(공개 방 닫힘 / 조건에 맞는 방 없음 / 방 없음). 검색어·방송 필터·
+        // 다른 버전 숨기기 때문에 비었으면 그 셋을 한 번에 푸는 [조건 초기화]도 띄운다(태그·채널은 건드리지 않는다).
         this.emptyLabel = new StringWidget(EMPTY_TEXT, this.font);
         this.emptyLabel.setX(cx - this.emptyLabel.getWidth() / 2);
-        this.emptyLabel.setY(LIST_Y);
+        this.emptyLabel.setY(this.listY() + 8);
         this.addRenderableWidget(this.emptyLabel);
+        // 불러오는 중일 때 안내 아래 줄의 점 애니메이션(바닐라 LAN 검색 표시와 같은 자리) — 보일지·모양은 refreshRooms가 정한다.
+        this.loadingDots = new StringWidget(Component.literal(loadingFrame()), this.font);
+        this.loadingDots.setY(this.listY() + 20);
+        this.loadingDots.visible = false;
+        this.addRenderableWidget(this.loadingDots);
+        this.resetFiltersButton = Button.builder(RESET_FILTERS_TEXT, b -> this.resetFilters())
+                .bounds(cx - 50, this.listY() + 24, 100, 20).build();
+        this.resetFiltersButton.visible = false;
+        this.addRenderableWidget(this.resetFiltersButton);
 
-        this.codeField = new EditBox(this.font, cx - CODE_FIELD_W / 2, this.codeRowY, CODE_FIELD_W, 20, CODE_LABEL_TEXT);
+        // 초대코드 줄 — 입력란(왼쪽)과 [코드로 접속](오른쪽, 입력이 있을 때만 눌린다).
+        this.codeField = new EditBox(this.font, cx - 155, this.codeRowY, WIDE_FIELD_W, 20, CODE_LABEL_TEXT);
         this.codeField.setMaxLength(20);
         this.codeField.setHint(Component.translatable("instant-p2p.join_room.code_placeholder").withStyle(ChatFormatting.DARK_GRAY));
         this.codeField.setResponder(text -> this.joinButton.active = !text.trim().isEmpty());
         this.addRenderableWidget(this.codeField);
-
-        this.joinButton = Button.builder(JOIN_TEXT, btn -> this.onJoinByCode())
-                .bounds(cx - CODE_FIELD_W / 2, this.cancelY, CODE_FIELD_W / 2 - 5, 20)
+        this.joinButton = Button.builder(JOIN_BY_CODE_TEXT, btn -> this.onJoinByCode())
+                .bounds((cx + 155) - CHANNEL_FIELD_W, this.codeRowY, CHANNEL_FIELD_W, 20)
                 .build();
         this.joinButton.active = false;
         this.addRenderableWidget(this.joinButton);
 
-        this.addRenderableWidget(
-                Button.builder(CommonComponents.GUI_CANCEL, b -> this.onClose())
-                        .bounds(cx + 5, this.cancelY, CODE_FIELD_W / 2 - 5, 20)
-                        .build()
-        );
-
-        // 차단 목록 관리 — 검색 줄 오른쪽 끝. 새로고침과 같은 폭으로 좌우 대칭, 오른쪽 끝은 랜덤 접속(cx+155)과 맞춘다.
+        // 내 설정 줄 — 차단 목록 · 스트리머 보호 설정(치지직 연동) · 중계 통신 강제. 화면에서 나가는 건 탭과 Esc가 맡는다.
         this.addRenderableWidget(
                 Button.builder(BLOCKED_LIST_TEXT, b ->
                         Objects.requireNonNull(this.minecraft).setScreenAndShow(new BlockedPlayersScreen(this)))
-                        .bounds((cx + 155) - REFRESH_W, SEARCH_Y, REFRESH_W, 20)
+                        .bounds(cx - 155, this.bottomRowY, SETTINGS_BTN_W, 20)
                         .build()
         );
+        this.addRenderableWidget(
+                Button.builder(CHZZK_LINK_TEXT, b ->
+                        Objects.requireNonNull(this.minecraft).setScreenAndShow(new ChzzkLinkScreen(this)))
+                        .bounds(cx - 155 + SETTINGS_BTN_W + 4, this.bottomRowY, SETTINGS_BTN_W, 20)
+                        .build()
+        );
+        // Checkbox.Builder.build()의 tooltip()은 라벨이 한 줄을 넘칠 때만(overflowsRowLimit) 실제로
+        // setTooltip을 불러준다(바이트코드로 확인) — 우리 라벨은 한 줄이라 빌더로는 절대 안 뜬다.
+        // build() 뒤에 Checkbox.setTooltip을 직접 불러야 라벨 길이와 무관하게 항상 붙는다.
+        var forceRelayCheckbox = Checkbox.builder(FORCE_RELAY_TEXT, this.font)
+                .pos(cx - 155 + 2 * (SETTINGS_BTN_W + 4), this.bottomRowY + CHECKBOX_DY)
+                .selected(kfc.udp.client.signaling.P2PConfig.isRelayOnly())
+                .onValueChange((cb, value) -> kfc.udp.client.signaling.P2PConfig.setRelayOnly(value))
+                .build();
+        forceRelayCheckbox.setTooltip(net.minecraft.client.gui.components.Tooltip.create(FORCE_RELAY_TOOLTIP_TEXT));
+        this.addRenderableWidget(forceRelayCheckbox);
+        // [규칙·약관] — 아래 줄 오른쪽 끝의 아이콘 버튼(책 그림은 render 가 얹는다). 누르면 약관 화면.
+        this.termsBtnX = (cx + 155) - TERMS_BTN_W;
+        this.termsBtnY = this.bottomRowY;
+        this.addRenderableWidget(Button.builder(Component.empty(), b -> TermsScreen.open(this, false))
+                .bounds(this.termsBtnX, this.termsBtnY, TERMS_BTN_W, 20)
+                .tooltip(Tooltip.create(TERMS_TOOLTIP_TEXT)).build());
 
         this.setInitialFocus(this.codeField);
         this.browser.start();
         this.refreshRooms();
-        this.updateCleanupButton();
     }
     *///?} else {
     @Override
     protected void init() {
         int cx = this.width / 2;
-        int listX = cx - ROW_W / 2;
-        // 하단 섹션은 버튼(20px)을 4px 간격으로 촘촘히 쌓는다 — 가로 스크롤바가 구분선 바로 밑으로 내려와서
-        // 가운데(방 목록) 섹션이 행 하나를 더 쓸 수 있게.
-        this.cancelY = this.height - 24;
-        this.codeRowY = this.cancelY - 24;
-        // "초대코드로 입장" 행은 오른쪽에 차단 목록 버튼이 붙으므로 버튼 한 줄(20px) 높이로
-        // 잡고, 제목 글자는 그 행 안에서 세로 가운데에 둔다.
-        int sectionRowY = this.codeRowY - 24;
-        this.divider2Y = sectionRowY - 8; // 구분선 밑 1~7px = 가로 스크롤바 자리
+        // 아래 두 줄·찾기 줄·칸 배치는 26.1 분기 주석 참고.
+        this.bottomRowY = this.height - 26;
+        this.codeRowY = this.bottomRowY - 24;
+        this.divider2Y = this.height - BOTTOM_H;
 
-        // 채널 설정 버튼 — 채널 값은 별도 화면(ChannelScreen)에서만 보인다(방송 화면에 채널이 드러나지 않게).
-        // cx-155는 CustomRoomScreen의 Regen Invite(우측 상단, (cx+155)-100)와 중심 기준 좌우반전된 위치.
-        this.addDrawableChild(ButtonWidget.builder(CHANNEL_SETTINGS_TEXT, b ->
-                        Objects.requireNonNull(this.client).setScreen(new ChannelScreen(this)))
-                .dimensions(cx - 155, CHANNEL_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H).build());
+        for (ButtonWidget tab : MultiplayerTabs.buttons(this.width, this::close, () -> { })) this.addDrawableChild(tab);
 
-        // 빠른 시작 — 자리는 그대로(우측 상단, CustomRoomScreen의 Regen Invite와 같은 위치)
-        // 두되 화면에는 추가하지 않는다: 기능(활성화 토글·onQuickStart)은 남기고 버튼만 숨긴다.
-        // 지금 이 자리는 아래 방송인 역할 받기 버튼이 대신 차지한다.
-        this.quickStartButton = ButtonWidget.builder(QUICK_START_TEXT, b -> this.onQuickStart())
-                .dimensions((cx + 155) - CHANNEL_FIELD_W, CHANNEL_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H)
-                .build();
-        this.quickStartButton.active = false;
-
-        // 방송인 역할 받기(치지직 연동) — 빠른 시작이 쓰던 우측 상단 자리를 대신 차지한다.
-        this.addDrawableChild(
-                ButtonWidget.builder(CHZZK_LINK_TEXT, b ->
-                        Objects.requireNonNull(this.client).setScreen(new ChzzkLinkScreen(this)))
-                        .dimensions((cx + 155) - CHANNEL_FIELD_W, CHANNEL_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H)
-                        .build()
-        );
-
-        // 초대코드 입력란 바로 위 줄 — 체크박스 둘을 가로로 이어 붙여 화면 가운데에 둔다(라벨 길이가 언어마다 달라
-        // 만든 뒤 폭을 잰다).
-        var hideVersionsCheckbox = CheckboxWidget.builder(HIDE_OTHER_VERSIONS_TEXT, this.textRenderer)
-                .pos(0, sectionRowY + CHECKBOX_DY)
-                .checked(kfc.udp.client.signaling.P2PConfig.isHideOtherVersions())
-                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(HIDE_OTHER_VERSIONS_TOOLTIP_TEXT))
-                .callback((cb, value) -> {
-                    kfc.udp.client.signaling.P2PConfig.setHideOtherVersions(value);
-                    this.refreshRooms();
-                })
-                .build();
-        var forceRelayCheckbox = CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer)
-                .pos(0, sectionRowY + CHECKBOX_DY)
-                .checked(kfc.udp.client.signaling.P2PConfig.isRelayOnly())
-                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(FORCE_RELAY_TOOLTIP_TEXT))
-                .callback((cb, value) -> kfc.udp.client.signaling.P2PConfig.setRelayOnly(value))
-                .build();
-        // 오른쪽에 하나 더 — 방송 필터. 체크박스(2상태)로는 "비방송만 보기"를 표현할 수 없어서 순환
-        // 버튼(전체/허용만/비허용만 3상태)으로 둔다. 순수 로컬 필터 — PublicRoomAnnouncer가 채널
-        // 문자열에 붙이는 태그를 읽기만 한다(P2PConfig.announcedChannel/isBroadcastTagged 참고).
-        int broadcastFilterW = 130;
-        //? if >=1.21.11 <26.1 {
-        /*var broadcastFilterButton = CyclingButtonWidget.builder(
-                        (kfc.udp.client.signaling.P2PConfig.BroadcastFilter f) -> Text.translatable(
-                                "instant-p2p.room_list.broadcast_filter." + broadcastFilterKey(f)),
-                        kfc.udp.client.signaling.P2PConfig.getBroadcastFilter())
-                .values(kfc.udp.client.signaling.P2PConfig.BroadcastFilter.values())
-                .tooltip(f -> net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable(
-                        "instant-p2p.room_list.broadcast_filter_tooltip." + broadcastFilterKey(f))))
-                .build(0, sectionRowY, broadcastFilterW, 20, BROADCAST_FILTER_TEXT, (btn, value) -> {
-                    kfc.udp.client.signaling.P2PConfig.setBroadcastFilter(value);
-                    this.refreshRooms();
-                });
-        *///?}
-        //? if <1.21.11 {
-        var broadcastFilterButton = CyclingButtonWidget.builder(
-                        (kfc.udp.client.signaling.P2PConfig.BroadcastFilter f) -> Text.translatable(
-                                "instant-p2p.room_list.broadcast_filter." + broadcastFilterKey(f)))
-                .values(kfc.udp.client.signaling.P2PConfig.BroadcastFilter.values())
-                .initially(kfc.udp.client.signaling.P2PConfig.getBroadcastFilter())
-                .tooltip(f -> net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable(
-                        "instant-p2p.room_list.broadcast_filter_tooltip." + broadcastFilterKey(f))))
-                .build(0, sectionRowY, broadcastFilterW, 20, BROADCAST_FILTER_TEXT, (btn, value) -> {
-                    kfc.udp.client.signaling.P2PConfig.setBroadcastFilter(value);
-                    this.refreshRooms();
-                });
-        //?}
-        // 왼쪽부터 다른 버전 숨기기 · 방송 필터(가운데) · 중계 통신 강제(오른쪽) 순으로 배치한다.
-        int checkboxesW = hideVersionsCheckbox.getWidth() + CHECKBOX_GAP + broadcastFilterW
-                + CHECKBOX_GAP + forceRelayCheckbox.getWidth();
-        int checkboxX = cx - checkboxesW / 2;
-        hideVersionsCheckbox.setX(checkboxX);
-        broadcastFilterButton.setX(checkboxX + hideVersionsCheckbox.getWidth() + CHECKBOX_GAP);
-        forceRelayCheckbox.setX(broadcastFilterButton.getX() + broadcastFilterW + CHECKBOX_GAP);
-        this.addDrawableChild(hideVersionsCheckbox);
-        this.addDrawableChild(forceRelayCheckbox);
-        this.addDrawableChild(broadcastFilterButton);
-
-        // 검색 줄 — 왼쪽 삭제된 방 정리(채널 설정 버튼과 왼쪽 끝을 맞춤), 오른쪽 차단 목록(랜덤 접속과 오른쪽 끝을 맞춤,
-        // 아래에서 추가), 가운데 검색창이 그 사이를 6px씩 띄우고 채운다.
-        this.cleanupButton = ButtonWidget.builder(CLEANUP_TEXT, b -> this.onCleanupClicked())
-                .dimensions(cx - 155, SEARCH_Y, REFRESH_W, 20).build();
-        this.addDrawableChild(this.cleanupButton);
-        int searchFieldW = 2 * (155 - REFRESH_W - 6);
-        this.searchField = new TextFieldWidget(this.textRenderer, cx - searchFieldW / 2, SEARCH_Y, searchFieldW, 20, SEARCH_LABEL_TEXT);
+        this.searchField = new TextFieldWidget(this.textRenderer, cx - 155, TOOLBAR_Y, SEARCH_FIELD_W, 20, SEARCH_LABEL_TEXT);
         this.searchField.setMaxLength(32);
         this.searchField.setPlaceholder(Text.translatable("instant-p2p.room_list.search_placeholder").formatted(net.minecraft.util.Formatting.DARK_GRAY));
+        this.searchField.setText(this.searchQuery);
         this.searchField.setChangedListener(text -> {
             this.searchQuery = text;
+            this.scrollRow = 0;
             this.refreshRooms();
         });
         this.addDrawableChild(this.searchField);
+        this.refreshButton = ButtonWidget.builder(Text.literal(REFRESH_ICON), b -> this.onRefresh())
+                .dimensions(cx - 155 + SEARCH_FIELD_W + 4, TOOLBAR_Y, REFRESH_BUTTON_W, CHANNEL_FIELD_H)
+                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(REFRESH_TEXT)).build();
+        this.refreshButton.active = System.currentTimeMillis() >= this.refreshReadyAt;
+        this.addDrawableChild(this.refreshButton);
+        this.filterButton = ButtonWidget.builder(this.filterLabel(), b -> this.openFilterPopup())
+                .dimensions((cx + 155) - CHANNEL_FIELD_W, TOOLBAR_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H).build();
+        this.addDrawableChild(this.filterButton);
 
-        // 열 수 = 좌우 여백 안에 칸이 들어가는 만큼. 행 수 = 위 구분선(LIST_Y는 그 6px 아래)부터 아래
-        // 구분선 2px 위까지 칸이 겹치지 않고 들어가는 만큼 — 스크롤바는 아래 섹션에 있어 자리를 안 먹는다.
-        this.cols = Math.max(1, (this.width - 2 * LIST_MARGIN + CELL_GAP) / (CELL_W + CELL_GAP));
+        // 업데이트 배너 — 26.1 분기 주석 참고.
+        this.updateBannerShown = kfc.udp.client.signaling.ModVersionCheck.isOutdated();
+        if (this.updateBannerShown) {
+            String url = kfc.udp.client.signaling.ModVersionCheck.downloadUrl();
+            Text label = Text.translatable(url.isEmpty() ? "instant-p2p.room_list.update_banner" : "instant-p2p.room_list.update_banner_link",
+                    kfc.udp.client.signaling.ModVersionCheck.latestVersion());
+            net.minecraft.client.gui.widget.ClickableWidget banner;
+            if (url.isEmpty()) {
+                TextWidget text = new TextWidget(label, this.textRenderer);
+                text.setX(cx - text.getWidth() / 2);
+                text.setY(LIST_Y + 6);
+                banner = text;
+            } else {
+                banner = ButtonWidget.builder(label, b -> net.minecraft.client.gui.screen.ConfirmLinkScreen.open(this, java.net.URI.create(url)))
+                        .dimensions(cx - 155, LIST_Y, 310, 20).build();
+            }
+            String notice = kfc.udp.client.signaling.ModVersionCheck.notice();
+            if (!notice.isBlank()) banner.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(notice)));
+            this.addDrawableChild(banner);
+        }
+
+        this.cols = Math.min(MAX_COLS, Math.max(1,
+                (this.width - 2 * ROOM_LIST_MARGIN - (SCROLLBAR_W + VBAR_GAP) + CELL_GAP) / (CELL_W + CELL_GAP)));
         this.layoutRows();
         int slots = this.cols * this.rows;
         this.rowRoom = new PublicRoomBrowser.RoomEntry[slots];
@@ -519,7 +493,7 @@ public class RoomListScreen extends Screen {
         for (int i = 0; i < slots; i++) {
             int slot = i;
             ButtonWidget btn = ButtonWidget.builder(Text.empty(), b -> this.onRowClicked(slot))
-                    .dimensions(listX, LIST_Y, CELL_W - BLOCK_BTN - 6, CELL_H) // 위치는 refreshRooms가 칸마다 잡는다
+                    .dimensions(0, LIST_Y, CELL_W - BLOCK_BTN - 6, CELL_H) // 위치는 refreshRooms가 칸마다 잡는다
                     .build();
             btn.visible = false;
             btn.setAlpha(0.0F); // 실제 렌더는 renderRows()가 서버 목록 스타일로 직접 그린다
@@ -529,47 +503,73 @@ public class RoomListScreen extends Screen {
 
         this.emptyLabel = new TextWidget(EMPTY_TEXT, this.textRenderer);
         this.emptyLabel.setX(cx - this.emptyLabel.getWidth() / 2);
-        this.emptyLabel.setY(LIST_Y);
+        this.emptyLabel.setY(this.listY() + 8);
         this.addDrawableChild(this.emptyLabel);
+        this.loadingDots = new TextWidget(Text.literal(loadingFrame()), this.textRenderer);
+        this.loadingDots.setY(this.listY() + 20);
+        this.loadingDots.visible = false;
+        this.addDrawableChild(this.loadingDots);
+        this.resetFiltersButton = ButtonWidget.builder(RESET_FILTERS_TEXT, b -> this.resetFilters())
+                .dimensions(cx - 50, this.listY() + 24, 100, 20).build();
+        this.resetFiltersButton.visible = false;
+        this.addDrawableChild(this.resetFiltersButton);
 
-        this.codeField = new TextFieldWidget(this.textRenderer, cx - CODE_FIELD_W / 2, this.codeRowY, CODE_FIELD_W, 20, CODE_LABEL_TEXT);
+        this.codeField = new TextFieldWidget(this.textRenderer, cx - 155, this.codeRowY, WIDE_FIELD_W, 20, CODE_LABEL_TEXT);
         this.codeField.setMaxLength(20);
         this.codeField.setPlaceholder(Text.translatable("instant-p2p.join_room.code_placeholder").formatted(net.minecraft.util.Formatting.DARK_GRAY));
         this.codeField.setChangedListener(text -> this.joinButton.active = !text.trim().isEmpty());
         this.addDrawableChild(this.codeField);
-
-        this.joinButton = ButtonWidget.builder(JOIN_TEXT, btn -> this.onJoinByCode())
-                .dimensions(cx - CODE_FIELD_W / 2, this.cancelY, CODE_FIELD_W / 2 - 5, 20)
+        this.joinButton = ButtonWidget.builder(JOIN_BY_CODE_TEXT, btn -> this.onJoinByCode())
+                .dimensions((cx + 155) - CHANNEL_FIELD_W, this.codeRowY, CHANNEL_FIELD_W, 20)
                 .build();
         this.joinButton.active = false;
         this.addDrawableChild(this.joinButton);
 
         this.addDrawableChild(
-                ButtonWidget.builder(ScreenTexts.CANCEL, b -> this.close())
-                        .dimensions(cx + 5, this.cancelY, CODE_FIELD_W / 2 - 5, 20)
-                        .build()
-        );
-
-        // 차단 목록 관리 — 검색 줄 오른쪽 끝. 새로고침과 같은 폭으로 좌우 대칭, 오른쪽 끝은 랜덤 접속(cx+155)과 맞춘다.
-        this.addDrawableChild(
                 ButtonWidget.builder(BLOCKED_LIST_TEXT, b ->
                         Objects.requireNonNull(this.client).setScreen(new BlockedPlayersScreen(this)))
-                        .dimensions((cx + 155) - REFRESH_W, SEARCH_Y, REFRESH_W, 20)
+                        .dimensions(cx - 155, this.bottomRowY, SETTINGS_BTN_W, 20)
                         .build()
         );
+        this.addDrawableChild(
+                ButtonWidget.builder(CHZZK_LINK_TEXT, b ->
+                        Objects.requireNonNull(this.client).setScreen(new ChzzkLinkScreen(this)))
+                        .dimensions(cx - 155 + SETTINGS_BTN_W + 4, this.bottomRowY, SETTINGS_BTN_W, 20)
+                        .build()
+        );
+        this.addDrawableChild(CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer)
+                .pos(cx - 155 + 2 * (SETTINGS_BTN_W + 4), this.bottomRowY + CHECKBOX_DY)
+                .checked(kfc.udp.client.signaling.P2PConfig.isRelayOnly())
+                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(FORCE_RELAY_TOOLTIP_TEXT))
+                .callback((cb, value) -> kfc.udp.client.signaling.P2PConfig.setRelayOnly(value))
+                .build());
+        // [규칙·약관] — 아래 줄 오른쪽 끝의 아이콘 버튼(책 그림은 render 가 얹는다). 누르면 약관 화면.
+        this.termsBtnX = (cx + 155) - TERMS_BTN_W;
+        this.termsBtnY = this.bottomRowY;
+        this.addDrawableChild(ButtonWidget.builder(Text.empty(), b -> TermsScreen.open(this, false))
+                .dimensions(this.termsBtnX, this.termsBtnY, TERMS_BTN_W, 20)
+                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(TERMS_TOOLTIP_TEXT)).build());
 
         this.setInitialFocus(this.codeField);
         this.browser.start();
         this.refreshRooms();
-        this.updateCleanupButton();
     }
     //?}
 
     @Override
     public void tick() {
         super.tick();
+        // 버전 확인 답이 화면을 연 뒤에 오면(또는 바뀌면) 배너 자리를 넣거나 빼려고 위젯을 다시 짠다(칸 수가 바뀐다).
+        if (kfc.udp.client.signaling.ModVersionCheck.isOutdated() != this.updateBannerShown) {
+            //? if >=26.1 {
+            /*this.rebuildWidgets();
+            *///?} else {
+            this.clearAndInit();
+            //?}
+        }
         this.refreshRooms();
-        this.updateCleanupButton();
+        if (this.refreshButton != null) this.refreshButton.active = System.currentTimeMillis() >= this.refreshReadyAt;
+        this.finishJoinCheck();
     }
 
     //? if >=26.1 {
@@ -602,8 +602,10 @@ public class RoomListScreen extends Screen {
      * (P2PBanManager 클래스 주석 참고). */
     // 방 목록 갱신 — 항상 서버 목록을 그대로 따라간다(새 방은 바로 들어온다). 사라진 방은 바로 빼지 않는다 — 인원이
     // 바뀔 때 방장이 재공지하느라 잠깐(보통 1초 안) 끊겼다 다시 붙으므로 FLICKER_GRACE_MS 동안은 원래대로 두고, 그 뒤로도
-    // 없으면 "삭제됨"으로 표시만 하고 자리에 남긴다. 정리 버튼을 누르거나 목록을 스크롤할 때 뺀다(cleanupRemoved) —
+    // 없으면 "삭제됨"으로 표시만 하고 자리에 남긴다. 마우스가 목록 밖에 있거나 목록을 스크롤할 때 뺀다(cleanupRemoved) —
     // 고르려던 방이 멋대로 자리를 옮기지 않게. 정렬은 연 시각 순(오래된 방이 앞)이라 새 방은 뒤에 붙는다.
+    // 단 질문이 바뀐 뒤의 첫 답(새 기준 — 검색어·필터·새로고침·화면 복귀)은 통째로 갈아 끼운다. 그 답에 없는 방은 닫힌 게 아니라
+    // 범위(처음 30개) 밖으로 밀렸을 수 있어서 "삭제됨"을 붙이면 안 된다(PublicRoomBrowser 클래스 주석).
     private static final long FLICKER_GRACE_MS = 1_500;
 
     /**
@@ -620,13 +622,15 @@ public class RoomListScreen extends Screen {
     private static final long BURST_WINDOW_MS = 10_000;
     /** 정상적으로 방이 이만큼 동시에 새로 열리는 일은 거의 없다. 넘으면 보류를 켠다. */
     private static final int BURST_THRESHOLD = 5;
-    private static final long CLEANUP_COOLDOWN_MS = 1_000;
-    /** 검색 줄 왼쪽 삭제된 방 정리 버튼 폭(차단 목록 버튼과 같은 폭으로 좌우 대칭). */
-    private static final int REFRESH_W = 90;
-    private long cleanupCooldownUntilMs;
-    private List<PublicRoomBrowser.RoomEntry> liveSource;
+    /** 마지막으로 목록에 반영한 서버 답과 그 방들(코드 → 정보). */
+    private PublicRoomBrowser.Snapshot liveSnap;
+    private java.util.Map<String, PublicRoomBrowser.RoomEntry> liveByCode = java.util.Map.of();
     /** 지금 보여주는 방(살아 있는 방 + 삭제됨 표시 방) — 코드 → 마지막으로 받은 정보. */
     private final java.util.Map<String, PublicRoomBrowser.RoomEntry> shown = new java.util.HashMap<>();
+    /** 버스트라 잠시 붙잡아 둔 방 — shown에는 없다. 목록이 그대로여도 NEW_ROOM_HOLD_MS가 지나면 올린다(holdUntil). */
+    private final java.util.Set<String> held = new java.util.HashSet<>();
+    /** held 중 가장 먼저 풀리는 시각, 없으면 0. */
+    private long holdUntil;
     private final java.util.Map<String, Long> missingSince = new java.util.HashMap<>();
     /** 코드별 첫 관측 시각 — 버스트일 때 NEW_ROOM_HOLD_MS 를 넘긴 방만 목록에 올린다. */
     private final java.util.Map<String, Long> firstSeen = new java.util.HashMap<>();
@@ -636,34 +640,67 @@ public class RoomListScreen extends Screen {
 
     /** 보여줄 목록 — 구성이 바뀔 때만 새 리스트를 만들어서, 참조가 같으면 내용도 같다(필터 캐시가 이걸 믿는다). */
     private List<PublicRoomBrowser.RoomEntry> displayRooms() {
-        List<PublicRoomBrowser.RoomEntry> live = this.browser.getCurrentRooms();
-        if (live == this.liveSource) return this.displayList;
-        this.liveSource = live;
+        PublicRoomBrowser.Snapshot snap = this.browser.snapshot();
+        // 질문이 바뀌어 새 답을 기다리는 중이면 옛 질문의 답으로 고치지 않고 지금 목록을 그대로 둔다.
+        if (snap.baseline() != this.browser.baseline()) return this.displayList;
         long now = System.currentTimeMillis();
-        java.util.Map<String, PublicRoomBrowser.RoomEntry> liveByCode = new java.util.HashMap<>();
-        for (PublicRoomBrowser.RoomEntry r : live) liveByCode.put(r.code(), r);
+        if (snap == this.liveSnap) {
+            // 같은 답이어도 붙잡아 둔 방은 시간이 되면 올린다 — 예전엔 목록이 바뀔 때만 다시 계산해서, 조용한 서버에서는 끝내 안 떴다.
+            if (this.holdUntil == 0 || now < this.holdUntil) return this.displayList;
+            this.releaseHeld(now);
+            this.rebuildDisplayList();
+            return this.displayList;
+        }
+        PublicRoomBrowser.Snapshot prev = this.liveSnap;
+        this.liveSnap = snap;
+        java.util.Map<String, PublicRoomBrowser.RoomEntry> byCode = new java.util.HashMap<>();
+        for (PublicRoomBrowser.RoomEntry r : snap.rooms()) byCode.put(r.code(), r);
+        this.liveByCode = byCode;
 
+        if (prev == null || prev.baseline() != snap.baseline()) {
+            // 새 기준의 첫 답 — 그대로 갈아 끼운다. 빠진 방은 범위 밖일 수 있어 "삭제됨"을 붙이지 않고, 새로 보이는 방도 새로 열린 게
+            // 아니라 원래 있던 방이라 붙잡지 않는다(화면을 열 때 30개가 한꺼번에 들어와도 버스트가 아니다).
+            this.shown.clear();
+            this.shown.putAll(byCode);
+            this.missingSince.clear();
+            this.held.clear();
+            this.holdUntil = 0;
+            this.firstSeen.keySet().retainAll(byCode.keySet());
+            for (String code : byCode.keySet()) this.firstSeen.putIfAbsent(code, now);
+            this.rebuildDisplayList();
+            return this.displayList;
+        }
+
+        // 같은 질문의 새 답. 끝까지 스크롤해 범위가 늘었으면 새로 보이는 방은 원래 있던 방이라 버스트로 세지 않는다.
+        boolean extended = snap.limit() > prev.limit();
         // 새로 본 코드를 기록하고, 최근 창 안에 몰려 들어왔는지 본다.
-        for (String code : liveByCode.keySet()) {
-            if (this.firstSeen.putIfAbsent(code, now) == null) this.newCodeTimes.addLast(now);
+        for (String code : byCode.keySet()) {
+            if (this.firstSeen.putIfAbsent(code, now) == null && !extended) this.newCodeTimes.addLast(now);
         }
         while (!this.newCodeTimes.isEmpty() && now - this.newCodeTimes.peekFirst() > BURST_WINDOW_MS) {
             this.newCodeTimes.removeFirst();
         }
-        boolean burst = NEW_ROOM_HOLD_MS > 0 && this.newCodeTimes.size() > BURST_THRESHOLD;
+        boolean burst = !extended && NEW_ROOM_HOLD_MS > 0 && this.newCodeTimes.size() > BURST_THRESHOLD;
 
         // 버스트가 아니면 즉시 올린다 — 평소 UX 는 예전과 완전히 같다.
         // 버스트면 갓 들어온 코드만 잠시 붙잡는다. 단 내가 연 방과 이미 화면에 있는 방은 건드리지 않는다.
         String myCode = kfc.udp.client.KfcudpClient.activeRoomCode();
-        for (var e : liveByCode.entrySet()) {
-            boolean held = burst
+        this.held.retainAll(byCode.keySet()); // 붙잡아 둔 사이 닫힌 방은 잊는다
+        for (var e : byCode.entrySet()) {
+            boolean hold = burst
                     && !e.getKey().equals(myCode)
                     && !this.shown.containsKey(e.getKey())
                     && now - this.firstSeen.get(e.getKey()) < NEW_ROOM_HOLD_MS;
-            if (!held) this.shown.put(e.getKey(), e.getValue());
+            if (hold) {
+                this.held.add(e.getKey());
+            } else {
+                this.held.remove(e.getKey());
+                this.shown.put(e.getKey(), e.getValue());
+            }
         }
+        this.holdUntil = this.nextRelease();
         for (var e : this.shown.entrySet()) {
-            PublicRoomBrowser.RoomEntry latest = liveByCode.get(e.getKey());
+            PublicRoomBrowser.RoomEntry latest = byCode.get(e.getKey());
             if (latest != null) {
                 e.setValue(latest);
                 this.missingSince.remove(e.getKey());
@@ -673,6 +710,26 @@ public class RoomListScreen extends Screen {
         }
         this.rebuildDisplayList();
         return this.displayList;
+    }
+
+    /** 보류 시간이 지난 방을 올린다(같은 답 안에서). */
+    private void releaseHeld(long now) {
+        for (var it = this.held.iterator(); it.hasNext(); ) {
+            String code = it.next();
+            if (now - this.firstSeen.get(code) < NEW_ROOM_HOLD_MS) continue;
+            it.remove();
+            this.shown.put(code, this.liveByCode.get(code));
+        }
+        this.holdUntil = this.nextRelease();
+    }
+
+    private long nextRelease() {
+        long next = 0;
+        for (String code : this.held) {
+            long at = this.firstSeen.get(code) + NEW_ROOM_HOLD_MS;
+            if (next == 0 || at < next) next = at;
+        }
+        return next;
     }
 
     private void rebuildDisplayList() {
@@ -688,19 +745,23 @@ public class RoomListScreen extends Screen {
         return since != null && System.currentTimeMillis() - since >= FLICKER_GRACE_MS;
     }
 
-    /** 채널 설정 화면에서 적용을 눌렀을 때 — 새 채널들의 lobby로 다시 구독하고 보이던 목록은 비운다. */
+    /** 채널 설정 화면에서 적용을 눌렀을 때 — 새 채널들로 처음부터 다시 받고 보이던 목록은 비운다. */
     void onChannelsChanged() {
         this.browser.restart();
         this.shown.clear();
         this.missingSince.clear();
         this.firstSeen.clear();
         this.newCodeTimes.clear();
-        this.liveSource = null;
+        this.held.clear();
+        this.holdUntil = 0;
+        this.liveSnap = null;
+        this.liveByCode = java.util.Map.of();
         this.displayList = List.of();
-        this.scrollCol = 0;
+        this.scrollRow = 0;
+        this.selectedCode = null;
     }
 
-    /** "삭제됨" 방을 목록에서 뺀다 — 정리 버튼·스크롤 때. */
+    /** "삭제됨" 방을 목록에서 뺀다 — 마우스가 목록 밖에 있을 때(trackListHover)와 스크롤할 때. */
     private void cleanupRemoved() {
         boolean changed = false;
         var it = this.missingSince.entrySet().iterator();
@@ -715,20 +776,11 @@ public class RoomListScreen extends Screen {
         if (changed) this.rebuildDisplayList();
     }
 
-    private void onCleanupClicked() {
-        long now = System.currentTimeMillis();
-        if (now < this.cleanupCooldownUntilMs) return;
-        this.cleanupCooldownUntilMs = now + CLEANUP_COOLDOWN_MS;
-        this.cleanupRemoved();
-        this.refreshRooms();
-        this.updateCleanupButton();
-    }
-
     /** 서버 질문에 실리는 설정(방송 필터·버전 숨기기)의 마지막 값 — 바뀌면 서버에 곧바로 다시 묻는다. */
     private String browserFilterKey;
 
     private void refreshRooms() {
-        // 검색어·질문이 바뀌는 설정은 서버가 가려 준다(방 목록은 서버 색인에서 70개씩 온다) — PublicRoomBrowser 클래스 주석.
+        // 검색어·질문이 바뀌는 설정은 서버가 가려 준다(방 목록은 서버 색인에서 처음 30개, 그 뒤 70개씩 온다) — PublicRoomBrowser 클래스 주석.
         this.browser.setSearch(this.searchQuery);
         String filterKey = kfc.udp.client.signaling.P2PConfig.isHideOtherVersions() + "#" + kfc.udp.client.signaling.P2PConfig.getBroadcastFilter();
         if (!filterKey.equals(this.browserFilterKey)) {
@@ -778,16 +830,16 @@ public class RoomListScreen extends Screen {
         List<PublicRoomBrowser.RoomEntry> rooms = this.filteredRooms;
 
         // 목록이 줄어들면(필터 변경 등) 스크롤 위치를 범위 안으로 당긴다.
-        int maxCol = Math.max(0, this.totalCols() - this.cols);
-        if (this.scrollCol > maxCol) this.scrollCol = maxCol;
-        // 끝까지(또는 한 열 전까지) 스크롤했고 서버에 더 있으면 70개를 더 받아 온다.
-        if (this.scrollCol >= maxCol - 1 && this.browser.hasMore()) this.browser.loadMore();
+        int maxRow = Math.max(0, this.totalRows() - this.rows);
+        if (this.scrollRow > maxRow) this.scrollRow = maxRow;
+        // 끝까지(또는 한 줄 전까지) 스크롤했고 서버에 더 있으면 70개를 더 받아 온다.
+        if (this.scrollRow >= maxRow - 1 && this.browser.hasMore()) this.browser.loadMore();
 
-        // 열 우선 배치 — 화면의 1열에 scrollCol번째 열의 방들(위→아래), 2열에 그다음 열의 방들.
+        // 줄 우선 배치 — 화면 1줄에 scrollRow번째 줄의 방들(왼쪽→오른쪽), 2줄에 그다음 줄의 방들.
         int listX = this.listX();
         for (int i = 0; i < this.rowRoom.length; i++) {
-            int col = i / this.rows, row = i % this.rows;
-            int idx = (this.scrollCol + col) * this.rows + row;
+            int row = i / this.cols, col = i % this.cols;
+            int idx = (this.scrollRow + row) * this.cols + col;
             var btn = this.rowButtons.get(i);
             this.rowX[i] = listX + col * (CELL_W + CELL_GAP);
             this.rowY[i] = this.listTop + row * this.rowStep;
@@ -805,27 +857,41 @@ public class RoomListScreen extends Screen {
             }
         }
 
+        // 빈 목록 안내 — 서버가 공방을 닫아 뒀으면 목록이 비는 게 정상이다. "방이 없다"로 두면 고장으로
+        // 읽힌다(PublicRoomBrowser.publicRoomsEnabled 주석). 초대코드는 그대로 된다. 조건 때문에 비었으면 그렇다고
+        // 말하고, 검색어·방송 필터·다른 버전 숨기기 때문이면 [조건 초기화]도 띄운다.
+        // 답을 아직 못 받았으면(처음 열 때·새로 고침·채널 변경 직후) "방이 없다" 대신 불러오는 중을, 받기에 실패했으면 그렇다고
+        // 띄운다 — 다시 시도는 PublicRoomBrowser가 계속한다. 예전엔 받는 동안에도 "표시할 공개 방이 없습니다"가 떠서 방이 없는 것처럼 보였다.
+        boolean publicOn = PublicRoomBrowser.publicRoomsEnabled();
+        boolean failed = this.browser.loadFailed();
+        boolean loading = !failed && this.browser.awaitingAnswer();
         if (this.emptyLabel != null) {
             this.emptyLabel.visible = rooms.isEmpty();
-            // 서버가 공방을 닫아 뒀으면 목록이 비는 게 정상이다 — "방이 없다"로 두면 고장으로
-            // 읽힌다(PublicRoomBrowser.publicRoomsEnabled 주석). 초대코드는 그대로 된다.
-            this.emptyLabel.setMessage(PublicRoomBrowser.publicRoomsEnabled() ? EMPTY_TEXT : PUBLIC_OFF_TEXT);
-            this.emptyLabel.setX(this.width / 2 - this.emptyLabel.getWidth() / 2);
+            this.setEmptyMessage(failed ? LOAD_FAILED_TEXT : loading ? LOADING_TEXT : !publicOn ? PUBLIC_OFF_TEXT
+                    : filterCount() > 0 || !this.searchQuery.isBlank() ? NO_MATCH_TEXT : EMPTY_TEXT);
         }
-        if (this.quickStartButton != null) this.quickStartButton.active = !this.joinableRooms().isEmpty();
+        if (this.loadingDots != null) {
+            this.loadingDots.visible = rooms.isEmpty() && loading;
+            if (this.loadingDots.visible) this.setLoadingDots(loadingFrame());
+        }
+        if (this.resetFiltersButton != null) {
+            this.resetFiltersButton.visible = rooms.isEmpty() && publicOn && !failed && !loading && this.resettableFilterActive();
+        }
+        if (this.filterButton != null) this.filterButton.setMessage(this.filterLabel());
     }
 
-    /** 지금 들어갈 수 있는 방 — 삭제됨·다른 버전은 뺀다. */
-    private List<PublicRoomBrowser.RoomEntry> joinableRooms() {
-        return this.filteredRooms.stream().filter(r -> r.sameVersion() && !this.isRemoved(r.code())).toList();
-    }
-
-    /** 방 칸 클릭 = 바로 접속. 삭제됨·다른 버전 방은 눌러도 접속 실패만 뜨므로 막는다. */
+    /** 방 칸 클릭 = 고르기, 같은 칸을 빨리 한 번 더 누르면(더블클릭) 들어간다 — 옆 '서버 목록' 탭(바닐라 서버 목록)과
+     * 같은 조작이다. 예전엔 한 번 클릭에 바로 들어가서, 바닐라 습관대로 누르면 모르는 방에 들어갔다. 더블클릭 판정은
+     * 바닐라 목록과 같은 250ms — 클릭 콜백에 더블클릭 여부가 1.21.9부터만 넘어와서 직접 잰다. 삭제됨·다른 버전 방은
+     * 고를 수도 없다(들어가 봐야 접속 실패만 뜨므로). */
     private void onRowClicked(int row) {
         PublicRoomBrowser.RoomEntry r = this.rowRoom[row];
         if (r == null || this.rowRemoved[row] || !r.sameVersion()) return;
-        if (!this.stillLive(r.code())) return;
-        this.confirmCapacityThenJoin(r);
+        long now = System.currentTimeMillis();
+        boolean doubleClick = r.code().equals(this.selectedCode) && now - this.lastRowClickMs < DOUBLE_CLICK_MS;
+        this.selectedCode = r.code();
+        this.lastRowClickMs = doubleClick ? 0 : now;
+        if (doubleClick) this.joinSelected();
     }
 
     /** 정원이 찬 방에 개발자·서포터 특권으로 밀고 들어가려 할 때 — "다시 보지 않기"를 안 눌렀다면
@@ -886,19 +952,28 @@ public class RoomListScreen extends Screen {
         //?}
     }
 
-    /** 클릭 시점에 정말 아직 살아 있는지 한 번 더 확인한다 — rowRemoved는 깜빡임 방지용 유예
-     * (FLICKER_GRACE_MS) 때문에 방이 사라진 지 1.5초 안이면 아직 "삭제됨"으로 안 바뀐다. 그
-     * 좁은 틈에 클릭하면 호스트가 이미 없는 걸 알면서도 접속을 시도해 호스트 대기 타임아웃
-     * (QuicClient.PEER_WAIT_MS)까지 기다리게 된다 — browser.getCurrentRooms()는
-     * 네트워크 왕복 없이 이미 로컬에 있는 최신 라이브 목록이라, 여기서 유예 없이 바로 거르면
-     * 그 대기를 대부분 건너뛸 수 있다. 걸러지면 missingSince를 강제로 만료시켜 그 자리가
-     * 바로 "삭제됨"으로 보이게 한다(다시 눌러도 또 시도하지 않도록).
-     */
-    private boolean stillLive(String code) {
-        if (this.browser.getCurrentRooms().stream().anyMatch(r -> r.code().equals(code))) return true;
-        this.missingSince.put(code, 0L);
-        this.refreshRooms();
-        return false;
+    /** 입장 직전 확인이 끝났으면(tick) — 서버 목록에서 사라졌으면 들어가지 않고 그 칸을 바로 "삭제됨"으로 바꾼 뒤(다시 눌러도 또
+     * 시도하지 않게 missingSince를 만료시킨다) 목록 전체를 곧바로 다시 묻는다. 있거나 모르면(네트워크 실패) 들어간다 — 모를 때
+     * 막으면 서버가 잠깐 느린 것만으로 못 들어가고, 정말 닫혔으면 접속 단계(QuicClient의 no-host)가 곧바로 알려 준다.
+     * 예전엔 서버에 묻지 않고 5초마다 받는 로컬 목록만 봐서, 그 사이 닫힌 방을 누르면 접속 화면과 오류 화면을 거쳐 목록이
+     * 처음부터 다시 열렸다. */
+    private void finishJoinCheck() {
+        if (this.checking == null || !this.checking.isDone()) return;
+        Boolean listed = this.checking.getNow(null);
+        String code = this.checkingCode;
+        this.checking = null;
+        this.checkingCode = null;
+        if (Boolean.FALSE.equals(listed)) {
+            this.missingSince.put(code, 0L);
+            this.browser.pollNow();
+            return;
+        }
+        // 확인하는 사이 검색어·필터가 바뀌어 목록에서 빠졌거나 "삭제됨"이 됐으면 들어가지 않는다.
+        for (PublicRoomBrowser.RoomEntry r : this.filteredRooms) {
+            if (!r.code().equals(code)) continue;
+            if (!this.isRemoved(code)) this.confirmCapacityThenJoin(r);
+            return;
+        }
     }
 
     private void joinRoom(String code) {
@@ -911,16 +986,7 @@ public class RoomListScreen extends Screen {
         //?}
     }
 
-    /** 검색 결과(비어 있으면 전체) 중 무작위 방 하나에 바로 접속한다. */
-    private void onQuickStart() {
-        List<PublicRoomBrowser.RoomEntry> rooms = this.joinableRooms();
-        if (rooms.isEmpty()) return;
-        PublicRoomBrowser.RoomEntry r = rooms.get(RANDOM.nextInt(rooms.size()));
-        if (!this.stillLive(r.code())) return; // 다시 누르면 방금 걸러진 자리 대신 다른 방이 뽑힌다.
-        this.confirmBroadcastThenJoin(r);
-    }
-
-    /** 접속 버튼·Enter — 입력한 초대 코드로. */
+    /** [코드로 접속]·Enter — 입력한 초대 코드로. */
     private void onJoinByCode() {
         assert this.codeField != null;
         //? if >=26.1 {
@@ -932,14 +998,167 @@ public class RoomListScreen extends Screen {
         this.joinRoom(code);
     }
 
+    /** 고른 방에 들어간다 — 들어가기 전에 그 방이 서버 목록에 아직 있는지 한 번 묻는다(결과는 tick의 finishJoinCheck). 고른 방이
+     * 없거나 삭제됨·다른 버전이면 false, 확인을 시작했으면(이미 확인 중이어도) true(Enter가 다른 동작으로 넘어가지 않게). */
+    private boolean joinSelected() {
+        if (this.selectedCode == null) return false;
+        PublicRoomBrowser.RoomEntry r = null;
+        for (PublicRoomBrowser.RoomEntry e : this.filteredRooms) {
+            if (e.code().equals(this.selectedCode)) {
+                r = e;
+                break;
+            }
+        }
+        if (r == null || this.isRemoved(r.code()) || !r.sameVersion()) return false;
+        if (this.checking == null) { // 확인하는 사이 또 눌러도(더블클릭 연타·Enter) 한 번만 들어간다
+            this.checkingCode = r.code();
+            this.checking = this.browser.checkListed(r.code());
+        }
+        return true;
+    }
+
+    /** Enter — 초대코드 입력란에 커서가 있고 코드가 있으면 그 코드로, 아니면 고른 방으로, 그것도 없으면 입력한 코드로 들어간다. */
+    private boolean onEnter() {
+        boolean codeReady = this.joinButton != null && this.joinButton.active;
+        if (codeReady && this.getFocused() == this.codeField) {
+            this.onJoinByCode();
+            return true;
+        }
+        if (this.joinSelected()) return true;
+        if (codeReady) {
+            this.onJoinByCode();
+            return true;
+        }
+        return false;
+    }
+
+    /** 매 프레임 — 마우스가 방 목록 밖에 있으면 "삭제됨" 방을 정리한다. 목록 위에 있는 동안은 그대로 둬서 누르려던
+     * 순간 칸이 밀리지 않는다(예전엔 이 정리를 '삭제된 방 정리' 버튼으로 손수 했다). */
+    private void trackListHover(int mouseX, int mouseY) {
+        if (!this.missingSince.isEmpty() && !this.inListArea(mouseX, mouseY)) this.cleanupRemoved();
+    }
+
+    /** [필터] 버튼에 붙는 켜 둔 조건 수 — 태그·채널(기본 채널이 아니면), 방송 필터(전체가 아니면), 다른 버전 숨기기. */
+    private static int filterCount() {
+        return (kfc.udp.client.signaling.P2PConfig.seesAllRooms() ? 0 : 1)
+                + (kfc.udp.client.signaling.P2PConfig.getBroadcastFilter()
+                        != kfc.udp.client.signaling.P2PConfig.BroadcastFilter.ALL ? 1 : 0)
+                + (kfc.udp.client.signaling.P2PConfig.isHideOtherVersions() ? 1 : 0);
+    }
+
+    /** [조건 초기화]로 풀 수 있는 조건이 걸려 있는지 — 검색어, 방송 필터, 다른 버전 숨기기. 태그·채널은 다른 사람과
+     * 맞춰 둔 내 설정이라 여기서 풀지 않는다. */
+    private boolean resettableFilterActive() {
+        return !this.searchQuery.isBlank()
+                || kfc.udp.client.signaling.P2PConfig.getBroadcastFilter() != kfc.udp.client.signaling.P2PConfig.BroadcastFilter.ALL
+                || kfc.udp.client.signaling.P2PConfig.isHideOtherVersions();
+    }
+
+    /** [필터] — 보는 조건 창을 연다. 바꾼 값은 바로 저장되고 뒤의 목록이 그 자리에서 다시 걸러진다. */
+    private void openFilterPopup() {
+        this.setFocused(null); // 뒤의 입력란에 포커스가 남아 있으면 타이핑이 들어간다
+        this.filterPopup.open(this::openChannelSettings, () -> {
+            this.scrollRow = 0;
+            this.refreshRooms();
+        });
+    }
+
+    /** [새로 고침] — 보이던 방을 바로 비우고 목록을 처음(30개)부터 서버에서 새로 받는다(PublicRoomBrowser.refresh). 답이 올 때까지는
+     * "불러오는 중", 받기에 실패하면 그렇다고 띄운다(refreshRooms). 위치는 맨 위로 간다. 연타로 서버를 두드리지 않게
+     * REFRESH_COOLDOWN_MS 동안 버튼을 끈다(tick이 다시 켠다). liveSnap을 비워 두면 새 답은 항상 새 기준으로 들어온다. */
+    private void onRefresh() {
+        this.refreshReadyAt = System.currentTimeMillis() + REFRESH_COOLDOWN_MS;
+        if (this.refreshButton != null) this.refreshButton.active = false;
+        this.shown.clear();
+        this.missingSince.clear();
+        this.held.clear();
+        this.holdUntil = 0;
+        this.liveSnap = null;
+        this.displayList = List.of();
+        this.scrollRow = 0;
+        this.browser.refresh();
+        this.refreshRooms();
+    }
+
+    // 버전마다 이름이 다른 화면 전환·글자 폭·입력란 API를 쓰는 작은 도우미들. 빈 목록 안내 위젯은 만들 때 글자 폭으로
+    // 너비가 정해지고 문구를 바꿔도 그대로라, 문구를 바꿀 때 너비도 다시 잡아 가운데 정렬이 어긋나지 않게 한다.
+    //? if >=26.1 {
+    /*private void openChannelSettings() {
+        Objects.requireNonNull(this.minecraft).setScreenAndShow(new ChannelScreen(this));
+    }
+
+    private Component filterLabel() {
+        int n = filterCount();
+        return n == 0 ? Component.translatable("instant-p2p.room_list.filter")
+                : Component.translatable("instant-p2p.room_list.filter_count", n);
+    }
+
+    private void resetFilters() {
+        kfc.udp.client.signaling.P2PConfig.setBroadcastFilter(kfc.udp.client.signaling.P2PConfig.BroadcastFilter.ALL);
+        kfc.udp.client.signaling.P2PConfig.setHideOtherVersions(false);
+        if (this.searchField != null) this.searchField.setValue("");
+        this.searchQuery = "";
+        this.scrollRow = 0;
+        this.refreshRooms();
+    }
+
+    private void setEmptyMessage(Component message) {
+        if (this.emptyLabel == null) return;
+        this.emptyLabel.setMessage(message);
+        this.emptyLabel.setWidth(this.font.width(message));
+        this.emptyLabel.setX(this.width / 2 - this.emptyLabel.getWidth() / 2);
+    }
+
+    private void setLoadingDots(String frame) {
+        if (this.loadingDots == null) return;
+        Component dots = Component.literal(frame).withStyle(ChatFormatting.GRAY);
+        this.loadingDots.setMessage(dots);
+        this.loadingDots.setWidth(this.font.width(dots));
+        this.loadingDots.setX(this.width / 2 - this.loadingDots.getWidth() / 2);
+    }
+    *///?} else {
+    private void openChannelSettings() {
+        Objects.requireNonNull(this.client).setScreen(new ChannelScreen(this));
+    }
+
+    private Text filterLabel() {
+        int n = filterCount();
+        return n == 0 ? Text.translatable("instant-p2p.room_list.filter")
+                : Text.translatable("instant-p2p.room_list.filter_count", n);
+    }
+
+    private void resetFilters() {
+        kfc.udp.client.signaling.P2PConfig.setBroadcastFilter(kfc.udp.client.signaling.P2PConfig.BroadcastFilter.ALL);
+        kfc.udp.client.signaling.P2PConfig.setHideOtherVersions(false);
+        if (this.searchField != null) this.searchField.setText("");
+        this.searchQuery = "";
+        this.scrollRow = 0;
+        this.refreshRooms();
+    }
+
+    private void setEmptyMessage(Text message) {
+        if (this.emptyLabel == null) return;
+        this.emptyLabel.setMessage(message);
+        this.emptyLabel.setWidth(this.textRenderer.getWidth(message));
+        this.emptyLabel.setX(this.width / 2 - this.emptyLabel.getWidth() / 2);
+    }
+
+    private void setLoadingDots(String frame) {
+        if (this.loadingDots == null) return;
+        Text dots = Text.literal(frame).formatted(net.minecraft.util.Formatting.GRAY);
+        this.loadingDots.setMessage(dots);
+        this.loadingDots.setWidth(this.textRenderer.getWidth(dots));
+        this.loadingDots.setX(this.width / 2 - this.loadingDots.getWidth() / 2);
+    }
+    //?}
+
     //? if >=26.1 {
     /*@Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent input) {
         if (this.popup.keyPressed(input.key())) return true;
-        if (input.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN && this.joinButton != null && this.joinButton.active) { // Enter
-            this.onJoinByCode();
-            return true;
-        }
+        if (this.filterPopup.keyPressed(input.key())) return true;
+        if ((input.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN
+                || input.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) && this.onEnter()) return true;
         return super.keyPressed(input);
     }
     *///?}
@@ -947,10 +1166,8 @@ public class RoomListScreen extends Screen {
     /*@Override
     public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
         if (this.popup.keyPressed(input.key())) return true;
-        if (input.key() == 257 && this.joinButton != null && this.joinButton.active) { // Enter
-            this.onJoinByCode();
-            return true;
-        }
+        if (this.filterPopup.keyPressed(input.key())) return true;
+        if ((input.key() == 257 || input.key() == 335) && this.onEnter()) return true; // Enter·키패드 Enter
         return super.keyPressed(input);
     }
     *///?}
@@ -958,78 +1175,86 @@ public class RoomListScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (this.popup.keyPressed(keyCode)) return true;
-        if (keyCode == 257 && this.joinButton != null && this.joinButton.active) { // Enter
-            this.onJoinByCode();
-            return true;
-        }
+        if (this.filterPopup.keyPressed(keyCode)) return true;
+        if ((keyCode == 257 || keyCode == 335) && this.onEnter()) return true; // Enter·키패드 Enter
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
     //?}
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (this.popup.isOpen()) return true;
+        if (this.popup.isOpen() || this.filterPopup.isOpen()) return true;
         // 커서가 방 목록 섹션 안에 있을 때만 스크롤한다 — 검색란/초대 코드 섹션에서
         // 휠을 굴렸는데 안 보이는 방 목록이 넘어가버리는 건 직관적이지 않다.
-        if (mouseY < DIVIDER1_Y || mouseY > this.divider2Y + 1 + SCROLLBAR_W)
+        if (!this.inListArea(mouseX, mouseY))
             return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-        int maxCol = Math.max(0, this.totalCols() - this.cols);
-        if (maxCol <= 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-        // 휠 아래 = 오른쪽으로 한 열, 위 = 왼쪽으로 한 열. 넘길 때 "삭제됨" 방도 정리한다.
-        int newCol = Math.max(0, Math.min(maxCol, this.scrollCol - (int) Math.signum(verticalAmount)));
-        if (newCol != this.scrollCol) {
-            this.scrollCol = newCol;
+        int maxRow = Math.max(0, this.totalRows() - this.rows);
+        if (maxRow <= 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        // 휠 아래 = 한 줄 아래로, 위 = 한 줄 위로. 넘길 때 "삭제됨" 방도 정리한다.
+        int newRow = Math.max(0, Math.min(maxRow, this.scrollRow - (int) Math.signum(verticalAmount)));
+        if (newRow != this.scrollRow) {
+            this.scrollRow = newRow;
             this.cleanupRemoved();
             this.refreshRooms();
         }
         return true;
     }
 
-    /** 가로 스크롤바 두께 — 칸 아래 별도 공간에 그려서 칸을 침범하지 않는다(차단 목록 화면도 같이 쓴다). */
+    /** 방 목록 섹션(두 구분선 사이) 안인지 — 휠과 "삭제됨" 방 자동 정리가 쓴다. */
+    private boolean inListArea(double mouseX, double mouseY) {
+        return mouseX >= 0 && mouseY > DIVIDER1_Y && mouseY < this.divider2Y;
+    }
+
+    /** 스크롤바 두께 — 바닐라 서버 목록 스크롤바와 같은 6px(차단 목록 화면은 가로로 눕혀 같이 쓴다). */
     static final int SCROLLBAR_W = 6;
 
-    /** 방 목록 전체의 열 수(열마다 rows개씩). */
-    private int totalCols() {
-        return (this.filteredRooms.size() + this.rows - 1) / this.rows;
+    /** 방 목록 전체의 줄 수(줄마다 cols개씩). */
+    private int totalRows() {
+        return (this.filteredRooms.size() + this.cols - 1) / this.cols;
     }
 
-    /** 한 화면(cols열)에 다 들어오면 — 화면에 안 보이는 열이 생기기 전까지는 — 그리지도, 드래그를 받지도 않는다. */
+    /** 한 화면(rows줄)에 다 들어오면 — 화면에 안 보이는 줄이 생기기 전까지는 — 그리지도, 드래그를 받지도 않는다. */
     private boolean hasScrollbar() {
-        return this.totalCols() > this.cols;
+        return this.totalRows() > this.rows;
     }
 
-    /** 방 칸들이 차지하는 전체 폭 — 화면 가운데 정렬. */
+    /** 방 칸들이 차지하는 전체 폭. */
     private int listW() {
         return this.cols * CELL_W + (this.cols - 1) * CELL_GAP;
     }
 
+    /** 목록과 그 오른쪽 세로 스크롤바를 한 덩어리로 화면 가운데에 둔다. */
     private int listX() {
-        return (this.width - this.listW()) / 2;
+        return (this.width - this.listW() - VBAR_GAP - SCROLLBAR_W) / 2;
     }
 
-    /** 가로 스크롤바는 아래 구분선 바로 밑(하단 섹션 맨 위), 목록 폭 전체를 트랙으로 쓴다. */
-    private int scrollbarY() {
-        return this.divider2Y + 1;
+    /** 세로 스크롤바 — 목록 바로 오른쪽, 첫 줄 위부터 마지막 줄 아래까지를 트랙으로 쓴다. */
+    private int scrollbarX() {
+        return this.listX() + this.listW() + VBAR_GAP;
     }
 
-    /** 썸의 가로 위치·폭 — {x, width}. 열이 많을수록 짧아지되 최소 10px은 남겨 손으로 집을 수 있게 한다. */
+    private int trackH() {
+        return this.rows * this.rowStep - (this.rowStep - CELL_H);
+    }
+
+    /** 썸의 세로 위치·높이 — {y, height}. 줄이 많을수록 짧아지되 최소 10px은 남겨 손으로 집을 수 있게 한다. */
     private int[] scrollbarThumb() {
-        int trackX = this.listX();
-        int total = this.totalCols();
-        int thumbW = Math.max(10, this.listW() * this.cols / total);
-        int maxCol = Math.max(1, total - this.cols);
-        return new int[]{trackX + (this.listW() - thumbW) * this.scrollCol / maxCol, thumbW};
+        int total = this.totalRows();
+        int trackH = this.trackH();
+        int thumbH = Math.max(10, trackH * this.rows / total);
+        int maxRow = Math.max(1, total - this.rows);
+        return new int[]{this.listTop + (trackH - thumbH) * this.scrollRow / maxRow, thumbH};
     }
 
-    /** 트랙 안의 X 위치(클릭/드래그)를 scrollCol로 환산 — 썸 중심이 그 X에 오도록. */
-    private void scrollToTrackX(double mouseX) {
-        int maxCol = this.totalCols() - this.cols;
-        if (maxCol <= 0) return;
-        int thumbW = this.scrollbarThumb()[1];
-        double rel = (mouseX - (this.listX()) - thumbW / 2.0) / (this.listW() - thumbW);
-        int newCol = Math.max(0, Math.min(maxCol, (int) Math.round(rel * maxCol)));
-        if (newCol != this.scrollCol) {
-            this.scrollCol = newCol;
+    /** 트랙 안의 Y 위치(클릭/드래그)를 scrollRow로 환산 — 썸 중심이 그 Y에 오도록. */
+    private void scrollToTrackY(double mouseY) {
+        int maxRow = this.totalRows() - this.rows;
+        if (maxRow <= 0) return;
+        int thumbH = this.scrollbarThumb()[1];
+        double rel = (mouseY - this.listTop - thumbH / 2.0) / (this.trackH() - thumbH);
+        int newRow = Math.max(0, Math.min(maxRow, (int) Math.round(rel * maxRow)));
+        if (newRow != this.scrollRow) {
+            this.scrollRow = newRow;
             this.cleanupRemoved();
             this.refreshRooms();
         }
@@ -1037,18 +1262,17 @@ public class RoomListScreen extends Screen {
 
     private boolean draggingScrollbar = false;
 
-    /** 가로 스크롤바 트랙을 클릭했는지 — 마우스 입력 API가 버전마다 달라서(아래 3분기) 판정만 여기로 뽑아뒀다. */
+    /** 세로 스크롤바 트랙을 클릭했는지 — 마우스 입력 API가 버전마다 달라서(아래 3분기) 판정만 여기로 뽑아뒀다. */
     private boolean isOnScrollbarTrack(double mouseX, double mouseY) {
         if (!this.hasScrollbar()) return false;
-        int trackX = this.listX();
-        int sbY = this.scrollbarY();
-        return mouseX >= trackX && mouseX < trackX + this.listW() && mouseY >= sbY && mouseY < sbY + SCROLLBAR_W;
+        int x = this.scrollbarX();
+        return mouseX >= x && mouseX < x + SCROLLBAR_W && mouseY >= this.listTop && mouseY < this.listTop + this.trackH();
     }
 
     /** (mouseX,mouseY)가 핑 막대 위에 있는 칸, 없으면 -1 — 툴팁용. */
     private int pingIconAt(double mouseX, double mouseY) {
         for (int i = 0; i < this.rowRoom.length; i++) {
-            if (this.rowRoom[i] == null) continue;
+            if (this.rowRoom[i] == null || this.rowRemoved[i]) continue;
             int px = this.rowX[i] + CELL_W - BLOCK_BTN - 6 - PING_W;
             int py = this.rowY[i] + PING_Y;
             if (mouseX >= px && mouseX < px + PING_W && mouseY >= py && mouseY < py + PING_H) return i;
@@ -1115,9 +1339,13 @@ public class RoomListScreen extends Screen {
             if (click.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) this.popup.mouseClicked(click.x(), click.y());
             return true;
         }
+        if (this.filterPopup.isOpen()) {
+            if (click.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) this.filterPopup.mouseClicked(click.x(), click.y());
+            return true;
+        }
         if (click.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && this.isOnScrollbarTrack(click.x(), click.y())) {
             this.draggingScrollbar = true;
-            this.scrollToTrackX(click.x());
+            this.scrollToTrackY(click.y());
             return true;
         }
         if (click.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
@@ -1130,7 +1358,7 @@ public class RoomListScreen extends Screen {
     @Override
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent click, double deltaX, double deltaY) {
         if (this.draggingScrollbar) {
-            this.scrollToTrackX(click.x());
+            this.scrollToTrackY(click.y());
             return true;
         }
         return super.mouseDragged(click, deltaX, deltaY);
@@ -1152,9 +1380,13 @@ public class RoomListScreen extends Screen {
             if (click.button() == 0) this.popup.mouseClicked(click.x(), click.y());
             return true;
         }
+        if (this.filterPopup.isOpen()) {
+            if (click.button() == 0) this.filterPopup.mouseClicked(click.x(), click.y());
+            return true;
+        }
         if (click.button() == 0 && this.isOnScrollbarTrack(click.x(), click.y())) {
             this.draggingScrollbar = true;
-            this.scrollToTrackX(click.x());
+            this.scrollToTrackY(click.y());
             return true;
         }
         if (click.button() == 0) {
@@ -1167,7 +1399,7 @@ public class RoomListScreen extends Screen {
     @Override
     public boolean mouseDragged(net.minecraft.client.gui.Click click, double deltaX, double deltaY) {
         if (this.draggingScrollbar) {
-            this.scrollToTrackX(click.x());
+            this.scrollToTrackY(click.y());
             return true;
         }
         return super.mouseDragged(click, deltaX, deltaY);
@@ -1189,9 +1421,13 @@ public class RoomListScreen extends Screen {
             if (button == 0) this.popup.mouseClicked(mouseX, mouseY);
             return true;
         }
+        if (this.filterPopup.isOpen()) {
+            if (button == 0) this.filterPopup.mouseClicked(mouseX, mouseY);
+            return true;
+        }
         if (button == 0 && this.isOnScrollbarTrack(mouseX, mouseY)) {
             this.draggingScrollbar = true;
-            this.scrollToTrackX(mouseX);
+            this.scrollToTrackY(mouseY);
             return true;
         }
         if (button == 0) {
@@ -1204,7 +1440,7 @@ public class RoomListScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
         if (this.draggingScrollbar) {
-            this.scrollToTrackX(mouseX);
+            this.scrollToTrackY(mouseY);
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
@@ -1224,22 +1460,29 @@ public class RoomListScreen extends Screen {
     public void removed() {
         super.removed();
         this.browser.stop();
+        // 입장 직전 확인 중에 화면을 벗어났으면 결과가 와도 들어가지 않는다(돌아와도 저절로 들어가지 않게).
+        this.checking = null;
+        this.checkingCode = null;
     }
 
     //? if >=26.1 {
     /*@Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         int realX = mouseX, realY = mouseY;
-        if (this.popup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
+        this.trackListHover(realX, realY);
+        if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-        context.centeredText(this.font, this.title, this.width / 2, TITLE_Y, 0xFFFFFFFF);
+        MultiplayerTabs.render(context, this.font, this.width, mouseX, mouseY, true);
+        drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
+        context.fill(0, MultiplayerTabs.BOTTOM, this.width, MultiplayerTabs.BOTTOM + 1, DIVIDER_COLOR);
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
-        // 검색·빠른시작 / 방 목록 / 초대코드 섹션을 가로줄로 나눠 보여준다. 두 구분선
+        // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
         // 사이는 배경을 살짝 어둡게(MIDDLE_SECTION_BG) 칠해 목록 섹션이 구분되게 한다.
         context.fill(0, DIVIDER1_Y, this.width, DIVIDER1_Y + 1, DIVIDER_COLOR);
         context.fill(0, DIVIDER1_Y + 1, this.width, this.divider2Y, MIDDLE_SECTION_BG);
         context.fill(0, this.divider2Y, this.width, this.divider2Y + 1, DIVIDER_COLOR);
         this.renderRows(context, mouseX, mouseY);
+        this.filterPopup.render(context, this.width, this.height, realX, realY);
         this.popup.render(context, this.width, this.height, realX, realY);
     }
 
@@ -1247,51 +1490,61 @@ public class RoomListScreen extends Screen {
         // 칸 안 글자 영역 — 좌측 여백 6px, 우측엔 핑 막대·차단 버튼과 여백.
         int textW = TITLE_TEXT_W;
         int hoveredBlock = this.blockButtonAt(mouseX, mouseY);
+        int hoveredBadge = -1;
         for (int i = 0; i < this.rowRoom.length; i++) {
             PublicRoomBrowser.RoomEntry r = this.rowRoom[i];
             if (r == null) continue;
             int x = this.rowX[i], y = this.rowY[i];
-            int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2;
-            boolean hovered = this.rowButtons.get(i).isHovered();
+            int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2, right = bx - 3;
+            boolean hovered = mouseX >= x && mouseX < x + CELL_W && mouseY >= y && mouseY < y + CELL_H;
             boolean closed = this.rowRemoved[i];
+            boolean selected = !closed && r.code().equals(this.selectedCode);
             boolean otherVersion = !r.sameVersion();
-            context.fill(x, y, x + CELL_W, y + CELL_H, ROW_BG_COLOR);
-            context.outline(x, y, CELL_W, CELL_H, hovered ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
+            context.fill(x, y, x + CELL_W, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
+            context.outline(x, y, CELL_W, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목은 MAX_TITLE_LENGTH로 막지만 다른 클라이언트가 보낸 값이라 폭으로도 한 번 더 자른다.
             context.text(this.font, this.font.plainSubstrByWidth(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
-            // 둘째 줄: 닉네임 … (인원) 버전(오른쪽 끝). 버전이 다르면 버전을 빨갛게.
-            String version = r.version();
-            int versionW = this.font.width(version);
-            String count = "(" + r.currentPlayers() + "/" + r.maxPlayers() + ")";
-            int countX = bx - 3 - versionW - COUNT_GAP - this.font.width(count);
-            context.text(this.font, closed ? REMOVED_TEXT.getString()
-                            : this.font.plainSubstrByWidth(r.hostNickname(), Math.max(0, countX - 3 - (x + 6))),
-                    x + 6, y + 13, closed ? 0xFFFF5555 : 0xFFA0A0A0);
-            if (!closed) context.text(this.font, count, countX, y + 13, 0xFFA0A0A0);
-            context.text(this.font, version, bx - 3 - versionW, y + 13, otherVersion ? 0xFFFF5555 : 0xFF707070);
-            if (!closed) this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), bx - 3 - PING_W, y + PING_Y);
-            // 차단 버튼 — 회색 바탕에 빨간 ❌. 목록엔 아직 차단 안 한 방장만 뜨므로 ❌ 하나뿐이다.
-            glyphButton(context, this.font, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
+            if (closed) {
+                context.text(this.font, REMOVED_TEXT.getString(), x + 6, y + 13, 0xFFFF5555);
+            } else {
+                // 첫째 줄 오른쪽 핑 막대. 둘째 줄: 닉네임 · 버전 … [방송 표시] 인원(오른쪽 끝, 꽉 차면 빨강). 버전이 다르면 버전을 빨갛게.
+                this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), right - PING_W, y + PING_Y);
+                String count = r.currentPlayers() + "/" + r.maxPlayers();
+                int countX = right - this.font.width(count);
+                context.text(this.font, count, countX, y + 13, isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
+                int limit = countX - COUNT_GAP;
+                if (kfc.udp.client.signaling.P2PConfig.isBroadcastTagged(r.channel())) {
+                    int ix = limit - BADGE_W, iy = y + 13;
+                    drawBroadcastIcon(context, ix, iy);
+                    if (overBadge(mouseX, mouseY, ix, iy)) hoveredBadge = i;
+                    limit = ix - COUNT_GAP;
+                }
+                String sep = " · ";
+                String name = this.font.plainSubstrByWidth(r.hostNickname(), Math.max(0, limit - (x + 6) - this.font.width(sep + r.version())));
+                int tx = x + 6 + this.font.width(name);
+                context.text(this.font, name, x + 6, y + 13, 0xFFA0A0A0);
+                context.text(this.font, sep, tx, y + 13, 0xFF707070);
+                context.text(this.font, r.version(), tx + this.font.width(sep), y + 13, otherVersion ? 0xFFFF5555 : 0xFF707070);
+            }
+            // 차단 버튼 — 마우스를 올린 칸과 고른 칸에만 보인다. 자리는 늘 비워 둬서 제목이 들어가는 폭(TITLE_TEXT_W)은 같다.
+            if (hovered || selected) glyphButton(context, this.font, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
         if (this.hasScrollbar()) {
-            int trackX = this.listX();
-            int sbY = this.scrollbarY();
-            drawHScroller(context, "widget/scroller_background", trackX, sbY, this.listW());
+            int sbX = this.scrollbarX();
+            drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
             int[] thumb = this.scrollbarThumb();
-            drawHScroller(context, "widget/scroller", thumb[0], sbY, thumb[1]);
+            drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
         }
-        // 차단 아이콘에 마우스를 올리면 클릭 시 무슨 일이 생기는지 알려준다 — 실제로
-        // 화면에 뜬 행은 이미 필터를 통과한 것들이라 항상 "아직 안 차단됨"(X) 상태뿐
-        // 이므로(P2PBanManager 클래스 주석 참고), 툴팁도 "차단합니다" 한 가지면 된다.
-        if (this.blockButtonAt(mouseX, mouseY) >= 0) {
-            context.setTooltipForNextFrame(this.font, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
-        }
+        // 툴팁은 하나만 — 차단 버튼(누르면 생기는 일), 핑, 방송 표시(허용 스트리머·인증 여부), 다른 버전 순으로 본다.
+        // 화면에 뜬 칸은 이미 필터를 통과한 것들이라 차단 버튼은 항상 "아직 안 차단됨"(X) 상태뿐이다(P2PBanManager 클래스 주석).
         int pingRow = this.pingIconAt(mouseX, mouseY);
-        if (pingRow >= 0) {
+        if (hoveredBlock >= 0) {
+            context.setTooltipForNextFrame(this.font, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
+        } else if (pingRow >= 0) {
             context.setTooltipForNextFrame(this.font, pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
-        }
-        int hoveredRow = this.hoveredOtherVersionRow();
-        if (hoveredRow >= 0) {
+        } else if (hoveredBadge >= 0) {
+            context.setComponentTooltipForNextFrame(this.font, broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
+        } else if (this.hoveredOtherVersionRow() >= 0) {
             context.setTooltipForNextFrame(this.font, OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
@@ -1300,16 +1553,20 @@ public class RoomListScreen extends Screen {
     /*@Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         int realX = mouseX, realY = mouseY;
-        if (this.popup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
+        this.trackListHover(realX, realY);
+        if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, TITLE_Y, 0xFFFFFFFF);
+        MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
+        drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
+        context.fill(0, MultiplayerTabs.BOTTOM, this.width, MultiplayerTabs.BOTTOM + 1, DIVIDER_COLOR);
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
-        // 검색·빠른시작 / 방 목록 / 초대코드 섹션을 가로줄로 나눠 보여준다. 두 구분선
+        // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
         // 사이는 배경을 살짝 어둡게(MIDDLE_SECTION_BG) 칠해 목록 섹션이 구분되게 한다.
         context.fill(0, DIVIDER1_Y, this.width, DIVIDER1_Y + 1, DIVIDER_COLOR);
         context.fill(0, DIVIDER1_Y + 1, this.width, this.divider2Y, MIDDLE_SECTION_BG);
         context.fill(0, this.divider2Y, this.width, this.divider2Y + 1, DIVIDER_COLOR);
         this.renderRows(context, mouseX, mouseY);
+        this.filterPopup.render(context, this.width, this.height, realX, realY);
         this.popup.render(context, this.width, this.height, realX, realY);
     }
 
@@ -1317,52 +1574,61 @@ public class RoomListScreen extends Screen {
         // 칸 안 글자 영역 — 좌측 여백 6px, 우측엔 핑 막대·차단 버튼과 여백.
         int textW = TITLE_TEXT_W;
         int hoveredBlock = this.blockButtonAt(mouseX, mouseY);
+        int hoveredBadge = -1;
         for (int i = 0; i < this.rowRoom.length; i++) {
             PublicRoomBrowser.RoomEntry r = this.rowRoom[i];
             if (r == null) continue;
             int x = this.rowX[i], y = this.rowY[i];
-            int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2;
-            boolean hovered = this.rowButtons.get(i).isHovered();
+            int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2, right = bx - 3;
+            boolean hovered = mouseX >= x && mouseX < x + CELL_W && mouseY >= y && mouseY < y + CELL_H;
             boolean closed = this.rowRemoved[i];
+            boolean selected = !closed && r.code().equals(this.selectedCode);
             boolean otherVersion = !r.sameVersion();
-            context.fill(x, y, x + CELL_W, y + CELL_H, ROW_BG_COLOR);
-            // drawBorder → drawStrokedRectangle 개명(1.21.9~) — DrawContext.java 클래스 주석 없음, javap로 확인.
-            context.drawStrokedRectangle(x, y, CELL_W, CELL_H, hovered ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
+            context.fill(x, y, x + CELL_W, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
+            context.drawStrokedRectangle(x, y, CELL_W, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목은 MAX_TITLE_LENGTH로 막지만 다른 클라이언트가 보낸 값이라 폭으로도 한 번 더 자른다.
-            context.drawTextWithShadow(this.textRenderer, Text.literal(this.textRenderer.trimToWidth(r.title(), textW)), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
-            // 둘째 줄: 닉네임 … (인원) 버전(오른쪽 끝). 버전이 다르면 버전을 빨갛게.
-            String version = r.version();
-            int versionW = this.textRenderer.getWidth(version);
-            String count = "(" + r.currentPlayers() + "/" + r.maxPlayers() + ")";
-            int countX = bx - 3 - versionW - COUNT_GAP - this.textRenderer.getWidth(count);
-            context.drawTextWithShadow(this.textRenderer, Text.literal(closed ? REMOVED_TEXT.getString()
-                            : this.textRenderer.trimToWidth(r.hostNickname(), Math.max(0, countX - 3 - (x + 6)))),
-                    x + 6, y + 13, closed ? 0xFFFF5555 : 0xFFA0A0A0);
-            if (!closed) context.drawTextWithShadow(this.textRenderer, Text.literal(count), countX, y + 13, 0xFFA0A0A0);
-            context.drawTextWithShadow(this.textRenderer, Text.literal(version), bx - 3 - versionW, y + 13, otherVersion ? 0xFFFF5555 : 0xFF707070);
-            if (!closed) this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), bx - 3 - PING_W, y + PING_Y);
-            // 차단 버튼 — 회색 바탕에 빨간 ❌. 목록엔 아직 차단 안 한 방장만 뜨므로 ❌ 하나뿐이다.
-            glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
+            context.drawTextWithShadow(this.textRenderer, this.textRenderer.trimToWidth(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
+            if (closed) {
+                context.drawTextWithShadow(this.textRenderer, REMOVED_TEXT.getString(), x + 6, y + 13, 0xFFFF5555);
+            } else {
+                // 첫째 줄 오른쪽 핑 막대. 둘째 줄: 닉네임 · 버전 … [방송 표시] 인원(오른쪽 끝, 꽉 차면 빨강). 버전이 다르면 버전을 빨갛게.
+                this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), right - PING_W, y + PING_Y);
+                String count = r.currentPlayers() + "/" + r.maxPlayers();
+                int countX = right - this.textRenderer.getWidth(count);
+                context.drawTextWithShadow(this.textRenderer, count, countX, y + 13, isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
+                int limit = countX - COUNT_GAP;
+                if (kfc.udp.client.signaling.P2PConfig.isBroadcastTagged(r.channel())) {
+                    int ix = limit - BADGE_W, iy = y + 13;
+                    drawBroadcastIcon(context, ix, iy);
+                    if (overBadge(mouseX, mouseY, ix, iy)) hoveredBadge = i;
+                    limit = ix - COUNT_GAP;
+                }
+                String sep = " · ";
+                String name = this.textRenderer.trimToWidth(r.hostNickname(), Math.max(0, limit - (x + 6) - this.textRenderer.getWidth(sep + r.version())));
+                int tx = x + 6 + this.textRenderer.getWidth(name);
+                context.drawTextWithShadow(this.textRenderer, name, x + 6, y + 13, 0xFFA0A0A0);
+                context.drawTextWithShadow(this.textRenderer, sep, tx, y + 13, 0xFF707070);
+                context.drawTextWithShadow(this.textRenderer, r.version(), tx + this.textRenderer.getWidth(sep), y + 13, otherVersion ? 0xFFFF5555 : 0xFF707070);
+            }
+            // 차단 버튼 — 마우스를 올린 칸과 고른 칸에만 보인다. 자리는 늘 비워 둬서 제목이 들어가는 폭(TITLE_TEXT_W)은 같다.
+            if (hovered || selected) glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
         if (this.hasScrollbar()) {
-            int trackX = this.listX();
-            int sbY = this.scrollbarY();
-            drawHScroller(context, "widget/scroller_background", trackX, sbY, this.listW());
+            int sbX = this.scrollbarX();
+            drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
             int[] thumb = this.scrollbarThumb();
-            drawHScroller(context, "widget/scroller", thumb[0], sbY, thumb[1]);
+            drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
         }
-        // 차단 아이콘에 마우스를 올리면 클릭 시 무슨 일이 생기는지 알려준다 — 실제로
-        // 화면에 뜬 행은 이미 필터를 통과한 것들이라 항상 "아직 안 차단됨"(X) 상태뿐
-        // 이므로(P2PBanManager 클래스 주석 참고), 툴팁도 "차단합니다" 한 가지면 된다.
-        if (this.blockButtonAt(mouseX, mouseY) >= 0) {
-            context.drawTooltip(this.textRenderer, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
-        }
+        // 툴팁은 하나만 — 차단 버튼(누르면 생기는 일), 핑, 방송 표시(허용 스트리머·인증 여부), 다른 버전 순으로 본다.
+        // 화면에 뜬 칸은 이미 필터를 통과한 것들이라 차단 버튼은 항상 "아직 안 차단됨"(X) 상태뿐이다(P2PBanManager 클래스 주석).
         int pingRow = this.pingIconAt(mouseX, mouseY);
-        if (pingRow >= 0) {
+        if (hoveredBlock >= 0) {
+            context.drawTooltip(this.textRenderer, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
+        } else if (pingRow >= 0) {
             context.drawTooltip(this.textRenderer, pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
-        }
-        int hoveredRow = this.hoveredOtherVersionRow();
-        if (hoveredRow >= 0) {
+        } else if (hoveredBadge >= 0) {
+            context.drawTooltip(this.textRenderer, broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
+        } else if (this.hoveredOtherVersionRow() >= 0) {
             context.drawTooltip(this.textRenderer, OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
@@ -1371,16 +1637,20 @@ public class RoomListScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         int realX = mouseX, realY = mouseY;
-        if (this.popup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
+        this.trackListHover(realX, realY);
+        if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, TITLE_Y, 0xFFFFFFFF);
+        MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
+        drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
+        context.fill(0, MultiplayerTabs.BOTTOM, this.width, MultiplayerTabs.BOTTOM + 1, DIVIDER_COLOR);
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
-        // 검색·빠른시작 / 방 목록 / 초대코드 섹션을 가로줄로 나눠 보여준다. 두 구분선
+        // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
         // 사이는 배경을 살짝 어둡게(MIDDLE_SECTION_BG) 칠해 목록 섹션이 구분되게 한다.
         context.fill(0, DIVIDER1_Y, this.width, DIVIDER1_Y + 1, DIVIDER_COLOR);
         context.fill(0, DIVIDER1_Y + 1, this.width, this.divider2Y, MIDDLE_SECTION_BG);
         context.fill(0, this.divider2Y, this.width, this.divider2Y + 1, DIVIDER_COLOR);
         this.renderRows(context, mouseX, mouseY);
+        this.filterPopup.render(context, this.width, this.height, realX, realY);
         this.popup.render(context, this.width, this.height, realX, realY);
     }
 
@@ -1388,51 +1658,61 @@ public class RoomListScreen extends Screen {
         // 칸 안 글자 영역 — 좌측 여백 6px, 우측엔 핑 막대·차단 버튼과 여백.
         int textW = TITLE_TEXT_W;
         int hoveredBlock = this.blockButtonAt(mouseX, mouseY);
+        int hoveredBadge = -1;
         for (int i = 0; i < this.rowRoom.length; i++) {
             PublicRoomBrowser.RoomEntry r = this.rowRoom[i];
             if (r == null) continue;
             int x = this.rowX[i], y = this.rowY[i];
-            int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2;
-            boolean hovered = this.rowButtons.get(i).isHovered();
+            int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2, right = bx - 3;
+            boolean hovered = mouseX >= x && mouseX < x + CELL_W && mouseY >= y && mouseY < y + CELL_H;
             boolean closed = this.rowRemoved[i];
+            boolean selected = !closed && r.code().equals(this.selectedCode);
             boolean otherVersion = !r.sameVersion();
-            context.fill(x, y, x + CELL_W, y + CELL_H, ROW_BG_COLOR);
-            context.drawBorder(x, y, CELL_W, CELL_H, hovered ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
+            context.fill(x, y, x + CELL_W, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
+            context.drawBorder(x, y, CELL_W, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목은 MAX_TITLE_LENGTH로 막지만 다른 클라이언트가 보낸 값이라 폭으로도 한 번 더 자른다.
-            context.drawTextWithShadow(this.textRenderer, Text.literal(this.textRenderer.trimToWidth(r.title(), textW)), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
-            // 둘째 줄: 닉네임 … (인원) 버전(오른쪽 끝). 버전이 다르면 버전을 빨갛게.
-            String version = r.version();
-            int versionW = this.textRenderer.getWidth(version);
-            String count = "(" + r.currentPlayers() + "/" + r.maxPlayers() + ")";
-            int countX = bx - 3 - versionW - COUNT_GAP - this.textRenderer.getWidth(count);
-            context.drawTextWithShadow(this.textRenderer, Text.literal(closed ? REMOVED_TEXT.getString()
-                            : this.textRenderer.trimToWidth(r.hostNickname(), Math.max(0, countX - 3 - (x + 6)))),
-                    x + 6, y + 13, closed ? 0xFFFF5555 : 0xFFA0A0A0);
-            if (!closed) context.drawTextWithShadow(this.textRenderer, Text.literal(count), countX, y + 13, 0xFFA0A0A0);
-            context.drawTextWithShadow(this.textRenderer, Text.literal(version), bx - 3 - versionW, y + 13, otherVersion ? 0xFFFF5555 : 0xFF707070);
-            if (!closed) this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), bx - 3 - PING_W, y + PING_Y);
-            // 차단 버튼 — 회색 바탕에 빨간 ❌. 목록엔 아직 차단 안 한 방장만 뜨므로 ❌ 하나뿐이다.
-            glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
+            context.drawTextWithShadow(this.textRenderer, this.textRenderer.trimToWidth(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
+            if (closed) {
+                context.drawTextWithShadow(this.textRenderer, REMOVED_TEXT.getString(), x + 6, y + 13, 0xFFFF5555);
+            } else {
+                // 첫째 줄 오른쪽 핑 막대. 둘째 줄: 닉네임 · 버전 … [방송 표시] 인원(오른쪽 끝, 꽉 차면 빨강). 버전이 다르면 버전을 빨갛게.
+                this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), right - PING_W, y + PING_Y);
+                String count = r.currentPlayers() + "/" + r.maxPlayers();
+                int countX = right - this.textRenderer.getWidth(count);
+                context.drawTextWithShadow(this.textRenderer, count, countX, y + 13, isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
+                int limit = countX - COUNT_GAP;
+                if (kfc.udp.client.signaling.P2PConfig.isBroadcastTagged(r.channel())) {
+                    int ix = limit - BADGE_W, iy = y + 13;
+                    drawBroadcastIcon(context, ix, iy);
+                    if (overBadge(mouseX, mouseY, ix, iy)) hoveredBadge = i;
+                    limit = ix - COUNT_GAP;
+                }
+                String sep = " · ";
+                String name = this.textRenderer.trimToWidth(r.hostNickname(), Math.max(0, limit - (x + 6) - this.textRenderer.getWidth(sep + r.version())));
+                int tx = x + 6 + this.textRenderer.getWidth(name);
+                context.drawTextWithShadow(this.textRenderer, name, x + 6, y + 13, 0xFFA0A0A0);
+                context.drawTextWithShadow(this.textRenderer, sep, tx, y + 13, 0xFF707070);
+                context.drawTextWithShadow(this.textRenderer, r.version(), tx + this.textRenderer.getWidth(sep), y + 13, otherVersion ? 0xFFFF5555 : 0xFF707070);
+            }
+            // 차단 버튼 — 마우스를 올린 칸과 고른 칸에만 보인다. 자리는 늘 비워 둬서 제목이 들어가는 폭(TITLE_TEXT_W)은 같다.
+            if (hovered || selected) glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
         if (this.hasScrollbar()) {
-            int trackX = this.listX();
-            int sbY = this.scrollbarY();
-            drawHScroller(context, "widget/scroller_background", trackX, sbY, this.listW());
+            int sbX = this.scrollbarX();
+            drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
             int[] thumb = this.scrollbarThumb();
-            drawHScroller(context, "widget/scroller", thumb[0], sbY, thumb[1]);
+            drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
         }
-        // 차단 아이콘에 마우스를 올리면 클릭 시 무슨 일이 생기는지 알려준다 — 실제로
-        // 화면에 뜬 행은 이미 필터를 통과한 것들이라 항상 "아직 안 차단됨"(X) 상태뿐
-        // 이므로(P2PBanManager 클래스 주석 참고), 툴팁도 "차단합니다" 한 가지면 된다.
-        if (this.blockButtonAt(mouseX, mouseY) >= 0) {
-            context.drawTooltip(this.textRenderer, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
-        }
+        // 툴팁은 하나만 — 차단 버튼(누르면 생기는 일), 핑, 방송 표시(허용 스트리머·인증 여부), 다른 버전 순으로 본다.
+        // 화면에 뜬 칸은 이미 필터를 통과한 것들이라 차단 버튼은 항상 "아직 안 차단됨"(X) 상태뿐이다(P2PBanManager 클래스 주석).
         int pingRow = this.pingIconAt(mouseX, mouseY);
-        if (pingRow >= 0) {
+        if (hoveredBlock >= 0) {
+            context.drawTooltip(this.textRenderer, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
+        } else if (pingRow >= 0) {
             context.drawTooltip(this.textRenderer, pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
-        }
-        int hoveredRow = this.hoveredOtherVersionRow();
-        if (hoveredRow >= 0) {
+        } else if (hoveredBadge >= 0) {
+            context.drawTooltip(this.textRenderer, broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
+        } else if (this.hoveredOtherVersionRow() >= 0) {
             context.drawTooltip(this.textRenderer, OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
@@ -1454,11 +1734,6 @@ public class RoomListScreen extends Screen {
 
     *///?}
 
-    // 정리 버튼 — 누르고 1초 동안은 다시 못 누른다. 매 tick 부른다.
-    private void updateCleanupButton() {
-        if (this.cleanupButton == null) return;
-        this.cleanupButton.active = System.currentTimeMillis() >= this.cleanupCooldownUntilMs;
-    }
     //? if >=1.21.6 <26.1 {
     /*private void drawPingSprite(DrawContext context, String sprite, int x, int y) {
         context.drawGuiTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
@@ -1530,6 +1805,82 @@ public class RoomListScreen extends Screen {
     }
     //?}
 
+    // 방송 허용 표시 — 9×8 작은 TV(테두리 + 안테나 두 가닥). 📺 글리프는 글꼴(유니폰트)에 따라 폭·모양이 달라 픽셀로 그린다.
+    private static final int[][] BADGE_PIXELS = {
+            {0, 2, 9, 3}, {0, 7, 9, 8}, {0, 3, 1, 7}, {8, 3, 9, 7},
+            {2, 0, 3, 1}, {3, 1, 4, 2}, {6, 0, 7, 1}, {5, 1, 6, 2}};
+
+    /** 방송 표시 위인지 — 9×8이라 작아서 2px씩 넓혀 판정한다. */
+    private static boolean overBadge(int mouseX, int mouseY, int x, int y) {
+        return mouseX >= x - 2 && mouseX < x + BADGE_W + 2 && mouseY >= y - 2 && mouseY < y + BADGE_H + 2;
+    }
+
+    /** 정원이 찬 방 — 인원을 빨갛게 그린다. */
+    private static boolean isFull(PublicRoomBrowser.RoomEntry r) {
+        return r.maxPlayers() > 0 && r.currentPlayers() >= r.maxPlayers();
+    }
+
+    // 방송 표시 툴팁 — 방송 허용 안내, 그리고 방장이 적은 허용 스트리머 이름(P2PConfig.streamerTagsOf, 최대 5개). 이름마다
+    // 서버가 서명한 방송인 목록(Roles)에 같은 치지직 채널이 있으면 인증, 없으면 미인증을 붙인다 — 이름은 방장이 마음대로
+    // 적을 수 있어서, 남의 유명 채널 이름을 걸어 사람을 모으는 방을 가려내려는 것. 목록을 아직 못 받았으면 둘 다 붙이지 않는다.
+    //? if >=26.1 {
+    /*private static void drawBroadcastIcon(GuiGraphicsExtractor context, int x, int y) {
+        for (int[] p : BADGE_PIXELS) context.fill(x + p[0], y + p[1], x + p[2], y + p[3], BADGE_COLOR);
+    }
+
+    private static List<Component> broadcastTooltip(PublicRoomBrowser.RoomEntry r) {
+        List<Component> lines = new java.util.ArrayList<>();
+        lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.title"));
+        lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.body").withStyle(ChatFormatting.GRAY));
+        List<String> streamers = kfc.udp.client.signaling.P2PConfig.streamerTagsOf(r.channel());
+        if (streamers.isEmpty()) {
+            lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.streamers_none"));
+            return lines;
+        }
+        lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.streamers"));
+        boolean known = kfc.udp.client.signaling.Roles.isLoaded();
+        for (String name : streamers) {
+            var line = Component.literal(" · " + name);
+            if (known) {
+                boolean linked = kfc.udp.client.signaling.Roles.isLinkedStreamerChannel(name);
+                line.append("  ").append(Component.translatable(linked
+                                ? "instant-p2p.room_list.broadcast_tip.verified" : "instant-p2p.room_list.broadcast_tip.unverified")
+                        .withStyle(linked ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+            }
+            lines.add(line);
+        }
+        return lines;
+    }
+    *///?} else {
+    private static void drawBroadcastIcon(DrawContext context, int x, int y) {
+        for (int[] p : BADGE_PIXELS) context.fill(x + p[0], y + p[1], x + p[2], y + p[3], BADGE_COLOR);
+    }
+
+    private static List<Text> broadcastTooltip(PublicRoomBrowser.RoomEntry r) {
+        List<Text> lines = new java.util.ArrayList<>();
+        lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.title"));
+        lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.body").formatted(net.minecraft.util.Formatting.GRAY));
+        List<String> streamers = kfc.udp.client.signaling.P2PConfig.streamerTagsOf(r.channel());
+        if (streamers.isEmpty()) {
+            lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.streamers_none"));
+            return lines;
+        }
+        lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.streamers"));
+        boolean known = kfc.udp.client.signaling.Roles.isLoaded();
+        for (String name : streamers) {
+            var line = Text.literal(" · " + name);
+            if (known) {
+                boolean linked = kfc.udp.client.signaling.Roles.isLinkedStreamerChannel(name);
+                line.append("  ").append(Text.translatable(linked
+                                ? "instant-p2p.room_list.broadcast_tip.verified" : "instant-p2p.room_list.broadcast_tip.unverified")
+                        .formatted(linked ? net.minecraft.util.Formatting.GREEN : net.minecraft.util.Formatting.GRAY));
+            }
+            lines.add(line);
+        }
+        return lines;
+    }
+    //?}
+
     // 바닐라 버튼 클릭음 — 위젯이 아니라 직접 그린 버튼(차단 x, 팝업 확인/취소 등)은 소리를 안 내서 따로 튼다.
     // 정적 도우미가 1.21.2(ClickableWidget.playClickSound)·26.x(AbstractWidget.playButtonClickSound)에서 생겼고,
     // 그 전은 바닐라 버튼이 하던 대로 직접 재생한다.
@@ -1574,6 +1925,34 @@ public class RoomListScreen extends Screen {
     //? if <1.21.2 {
     /*static void drawSprite(DrawContext context, String sprite, int x, int y, int w, int h) {
         context.drawGuiTexture(net.minecraft.util.Identifier.ofVanilla(sprite), x, y, w, h);
+    }
+    *///?}
+
+    // 16×16 텍스처 한 장(아래 줄 [규칙·약관] 버튼의 책 그림 = 바닐라 책 아이템 그림) — 그리는 API 가 1.21.2·1.21.6·26.x 에서 바뀌어 넷으로 나눈다
+    // (RoomWizardScreen.Gfx 의 구분선 그리기와 같은 호출).
+    //? if >=26.1 {
+    /*static void drawIcon16(GuiGraphicsExtractor context, String texture, int x, int y) {
+        context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                net.minecraft.resources.Identifier.withDefaultNamespace(texture), x, y, 0f, 0f, 16, 16, 16, 16);
+    }
+    *///?}
+    //? if >=1.21.6 <26.1 {
+    /*static void drawIcon16(DrawContext context, String texture, int x, int y) {
+        context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
+                net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, 16, 16, 16, 16);
+    }
+    *///?}
+    //? if >=1.21.2 <1.21.6 {
+    static void drawIcon16(DrawContext context, String texture, int x, int y) {
+        context.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured,
+                net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, 16, 16, 16, 16);
+    }
+    //?}
+    //? if <1.21.2 {
+    /*static void drawIcon16(DrawContext context, String texture, int x, int y) {
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        context.drawTexture(net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, 16, 16, 16, 16);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
     *///?}
 

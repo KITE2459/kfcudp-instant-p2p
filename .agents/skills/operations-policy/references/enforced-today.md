@@ -32,7 +32,7 @@ and `signaling-client` skills.
 - Consent is enforced by the server at the rendezvous: without a consent record of at least the minimum revision the
   host/join is refused with 403 `need-consent-host|join` (`S/consent.go:121-136`).
 - The server minimum is `-consent-min-rev`, default 2 (`S/consent.go:123`, `S/main.go:97`); the client dialog is
-  revision 3 (`M/gui/PublicConsent.java:36`). The server therefore still accepts revision-2 consents.
+  revision 4 since 2026-11-15 (`M/gui/PublicConsent.java:36`, revision 3 before). The server therefore still accepts revision-2 and -3 consents until the minimum is raised at the launch.
 
 ## Streamers
 - The streamer role is granted automatically to Chzzk-linked accounts whose channel has at least 1000 followers and is
@@ -53,6 +53,15 @@ and `signaling-client` skills.
 - While a mod room is open the host forces signed chat and blocks the server `transfer` packet
   (`M/mixin/SecureChatMixin.java`, `M/mixin/TransferBlockMixin.java`); host-side `ChatShield` and `ChatGuard` filter
   and rate-limit chat (`M/signaling/ChatShield.java`, `M/signaling/ChatGuard.java`).
+- The automatic strict checks run in every mod room, invite rooms included (verified 2026-11-11; the D11 exception).
+  `ChatGuard.applies` = `KfcudpClient.isRoomActive()` and not the host. A chat line that hits `ChatShield` (child /
+  illegal) is not delivered, the host is told, and the signed message goes to the server as an automatic `illegal`
+  report (`ChatGuard.shieldDrop`, `ReportClient.submitShield`); a command that hits (/msg etc.) is dropped but not
+  reported, since it has no signature. The server runs `triageStrict` on every non-title report and calls
+  `autoRestrict` on a hit, with no room-type check (`S/report.go:588-592,662-664`). Signs and books in the host event
+  log of either room type go through `hostEventCriminal`: the host's own text quarantines the room, a visitor's text
+  only raises an admin signal (`S/hostlog.go:331,367-379`). The one-message-per-second chat limit applies only in
+  public rooms (`ChatGuard.allowDelivery`, `isActivePublicRoom()`).
 
 ## Admin access
 - Requests from loopback without proxy headers are allowed with no login (`S/auth.go:36-39,64-74`). Remote requests

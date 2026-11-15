@@ -51,6 +51,9 @@ public class ConnectScreenMixin {
         String quicRoom = QuicBridge.parseRoomId(originalAddress);
         if (quicRoom != null) {
             ci.cancel();
+            // 방송인이면 중계 통신 강제 안내를 먼저 띄운다 — 계속하면 같은 접속을 다시 부르고, 그때는 여기를 그냥 지난다(중계 값은 QuicBridge.start 가 읽는다).
+            if (kfc.udp.client.gui.RelayNoticeScreen.gate(screen,
+                    () -> ConnectScreen.startConnecting(screen, client, address, serverInfo, quickPlay, cookieStorage))) return;
             QuicBridge.LOG.debug("[QUIC] Connecting via QUIC"); // 방 코드는 남기지 않는다(로그를 공유하면 남이 들어온다)
             try {
                 int localPort = QuicBridge.start(quicRoom);
@@ -135,6 +138,9 @@ public class ConnectScreenMixin {
         String quicRoom = QuicBridge.parseRoomId(originalAddress);
         if (quicRoom != null) {
             ci.cancel();
+            // 방송인이면 중계 통신 강제 안내를 먼저 띄운다 — 계속하면 같은 접속을 다시 부르고, 그때는 여기를 그냥 지난다(중계 값은 QuicBridge.start 가 읽는다).
+            if (kfc.udp.client.gui.RelayNoticeScreen.gate(screen,
+                    () -> ConnectScreen.connect(screen, client, address, serverInfo, quickPlay, cookieStorage))) return;
             QuicBridge.LOG.debug("[QUIC] Connecting via QUIC"); // 방 코드는 남기지 않는다(로그를 공유하면 남이 들어온다)
             try {
                 int localPort = QuicBridge.start(quicRoom);

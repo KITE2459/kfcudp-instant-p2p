@@ -32,6 +32,8 @@ public final class ModVersionCheck {
     /** 서버가 함께 내려준 추가 안내(비어 있을 수 있다). */
     private static volatile String notice = "";
     private static volatile String latest = "";
+    /** 새 버전을 받을 페이지(https:// 만). 없으면 빈 문자열 — 그러면 안내는 뜨지만 눌러도 아무 일도 없다. */
+    private static volatile String url = "";
 
     private ModVersionCheck() {}
 
@@ -46,6 +48,11 @@ public final class ModVersionCheck {
 
     public static String notice() {
         return notice;
+    }
+
+    /** 채팅 안내와 방 목록 배너를 누르면 여는 주소. 모르면 빈 문자열. */
+    public static String downloadUrl() {
+        return url;
     }
 
     /**
@@ -80,6 +87,7 @@ public final class ModVersionCheck {
             latest = current;
             String n = VillasMsg.field(res.body(), "notice");
             notice = n != null ? n : "";
+            url = httpsOrEmpty(VillasMsg.field(res.body(), "url"));
 
             boolean old = compare(P2PConfig.MOD_VERSION, current) < 0;
             outdated = old;
@@ -87,6 +95,16 @@ public final class ModVersionCheck {
             if (old) LOG.info("[version] 배포본은 {}, 내 버전은 {} — 구버전 안내를 띄운다", current, P2PConfig.MOD_VERSION);
         } catch (Exception e) {
             LOG.debug("[version] 확인 실패(무시): {}", e.getMessage());
+        }
+    }
+
+    // 서버도 https 만 내려주지만, 누르면 브라우저를 여는 값이라 여기서 한 번 더 거른다(다른 시그널링 주소를 찌른 빌드 대비).
+    private static String httpsOrEmpty(String s) {
+        if (s == null || !s.startsWith("https://")) return "";
+        try {
+            return URI.create(s).getHost() != null ? s : "";
+        } catch (IllegalArgumentException e) {
+            return "";
         }
     }
 

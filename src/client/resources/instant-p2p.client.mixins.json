@@ -14,6 +14,7 @@
     "IntegratedServerMaxPlayersMixin",
     "PlayerJoinMessageMixin",
     "PlayerManagerAccessor",
+    "ScreenTitleAccessor",
     "PlayerManagerMixin",
     "DevBadgeMixin",
     "DevNameMixin",

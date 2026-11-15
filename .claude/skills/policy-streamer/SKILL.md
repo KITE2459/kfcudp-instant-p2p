@@ -24,8 +24,15 @@ Decided in the meeting of 2026-10-25..11-04. Mod-side code: skill `signaling-cli
 ## Code today (1.5.2, test server only)
 - Powers need "allow broadcast" plus a room streamer channel tag equal to the streamer's Chzzk channel name in the
   signed roles list. Manually listed streamers have no name, so no in-room powers.
-- Relay default is applied once per config with a toast, not a popup; no "don't show again" button exists. This is a
-  gap against the decision; 꼴드 builds the popup with the room-creation UI rework (2026-11-05).
+- Relay default is still applied once per config with a toast at client start (`StreamerRelay`). Since 2026-11-10 the D2
+  popup exists too: `gui/RelayNoticeScreen` opens for a streamer account **every time** it joins a `quic.` room
+  (`ConnectScreenMixin`) or opens a room (`KfcudpClient.startCustomRoom`). On: notice + [Continue]/[Cancel]; off: IP
+  warning + [Turn on and continue]/[Continue as is]; a large "don't show again" button below continues as is. Esc
+  cancels the join/open. Roles not loaded yet = not a streamer = no popup.
+- "Don't show again" scope (former open item B3), decided by 꼴드 2026-11-10: **per Minecraft account, stored only on
+  this PC** (`settings.json` `relayNoticeHidden`, `P2PConfig.hideRelayNotice`), never sent to the server.
+- Streamer search for the streamer tag (`StreamerSearch` → server `GET /api/v1/streamers/search?q=`) only finds
+  linked Chzzk channels with ≥1000 followers that are not blocked; other channels are typed in by hand.
 - Streamer role is granted automatically at 1000 Chzzk followers.
 
 ## Do not decide (open)
@@ -33,5 +40,7 @@ Decided in the meeting of 2026-10-25..11-04. Mod-side code: skill `signaling-cli
   unverified). Do not implement either side.
 - YouTube linking and its criteria (draft: 10k subscribers, 2+ own videos excluding intro, upload in last month,
   manual review).
-- Automatic streamer tagging and the final shape of the "allow broadcast" option.
+- Automatic streamer tagging and the final shape of the "allow broadcast" option. Already decided (꼴드, 2026-11-11):
+  joiners are told on entry that a broadcast-allowed room may appear on a stream, and covert streaming in a
+  broadcast-disallowed room is a report reason (skill `policy-public-room`).
 - Manual approval cohort vs automatic enrolment (Q08).

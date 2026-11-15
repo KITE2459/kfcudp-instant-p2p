@@ -248,11 +248,11 @@ public class CustomRoomScreen extends Screen {
         this.addRenderableWidget(this.startButton);
 
         // 채널 설정 버튼 — 위 재생성/시작 버튼(우측 상단 자리)과 중심 기준 좌우반전된 위치(좌측 상단).
-        // RoomListScreen과 똑같은 좌표라 호스트/접속자 화면 어디서든 같은 자리에 뜬다. 채널 값은 그 화면(ChannelScreen)
+        // 화면 제목 줄(APPLY_BUTTON_Y)에 둔다 — 방 목록 화면은 맨 위 탭 줄 때문에 이 줄이 내려갔지만 여기는 탭이 없다. 채널 값은 그 화면(ChannelScreen)
         // 안에서만 보이고, 적용하면 공개 중인 방은 바로 다시 공지된다 — 이 화면의 적용 버튼과는 무관하다.
         this.addRenderableWidget(Button.builder(CHANNEL_SETTINGS_TEXT, b ->
                         Objects.requireNonNull(this.minecraft).setScreenAndShow(new ChannelScreen(this)))
-                .bounds(cx - 155, RoomListScreen.CHANNEL_Y, APPLY_BUTTON_W, 20).build());
+                .bounds(cx - 155, APPLY_BUTTON_Y, APPLY_BUTTON_W, 20).build());
 
         // 방 옵션 전체 통합 적용 버튼 — 게임모드/정원/공개 허용/제목/치트/관리 명령어를
         // 한 번에 반영한다(onApplyButtonClicked/refreshSettingsApplyButton 참고).
@@ -400,11 +400,11 @@ public class CustomRoomScreen extends Screen {
         this.addDrawableChild(this.startButton);
 
         // 채널 설정 버튼 — 위 재생성/시작 버튼(우측 상단 자리)과 중심 기준 좌우반전된 위치(좌측 상단).
-        // RoomListScreen과 똑같은 좌표라 호스트/접속자 화면 어디서든 같은 자리에 뜬다. 채널 값은 그 화면(ChannelScreen)
+        // 화면 제목 줄(APPLY_BUTTON_Y)에 둔다 — 방 목록 화면은 맨 위 탭 줄 때문에 이 줄이 내려갔지만 여기는 탭이 없다. 채널 값은 그 화면(ChannelScreen)
         // 안에서만 보이고, 적용하면 공개 중인 방은 바로 다시 공지된다 — 이 화면의 적용 버튼과는 무관하다.
         this.addDrawableChild(ButtonWidget.builder(CHANNEL_SETTINGS_TEXT, b ->
                         Objects.requireNonNull(this.client).setScreen(new ChannelScreen(this)))
-                .dimensions(cx - 155, RoomListScreen.CHANNEL_Y, APPLY_BUTTON_W, 20).build());
+                .dimensions(cx - 155, APPLY_BUTTON_Y, APPLY_BUTTON_W, 20).build());
 
         // 방 옵션 전체 통합 적용 버튼 — 게임모드/정원/공개 허용/제목/치트/관리 명령어를
         // 한 번에 반영한다(onApplyButtonClicked/refreshSettingsApplyButton 참고).
@@ -554,11 +554,11 @@ public class CustomRoomScreen extends Screen {
         this.addDrawableChild(this.startButton);
 
         // 채널 설정 버튼 — 위 재생성/시작 버튼(우측 상단 자리)과 중심 기준 좌우반전된 위치(좌측 상단).
-        // RoomListScreen과 똑같은 좌표라 호스트/접속자 화면 어디서든 같은 자리에 뜬다. 채널 값은 그 화면(ChannelScreen)
+        // 화면 제목 줄(APPLY_BUTTON_Y)에 둔다 — 방 목록 화면은 맨 위 탭 줄 때문에 이 줄이 내려갔지만 여기는 탭이 없다. 채널 값은 그 화면(ChannelScreen)
         // 안에서만 보이고, 적용하면 공개 중인 방은 바로 다시 공지된다 — 이 화면의 적용 버튼과는 무관하다.
         this.addDrawableChild(ButtonWidget.builder(CHANNEL_SETTINGS_TEXT, b ->
                         Objects.requireNonNull(this.client).setScreen(new ChannelScreen(this)))
-                .dimensions(cx - 155, RoomListScreen.CHANNEL_Y, APPLY_BUTTON_W, 20).build());
+                .dimensions(cx - 155, APPLY_BUTTON_Y, APPLY_BUTTON_W, 20).build());
 
         // 방 옵션 전체 통합 적용 버튼 — 게임모드/정원/공개 허용/제목/치트/관리 명령어를
         // 한 번에 반영한다(onApplyButtonClicked/refreshSettingsApplyButton 참고).

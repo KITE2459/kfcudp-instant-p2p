@@ -28,6 +28,29 @@ overwritten (409), a no-op answers `changed:false` without an audit row, and edi
 lists. Production caveat: the production deploy replaces the service folder together with its roles.json, so web edits there are lost
 on the next deploy unless production points `-roles-file` at the config dir as the test server does.
 
+**AI review API (`aiwindow.go`, `aiflag.go`, on main since 2026-11-14, not deployed):** public-room pre-detection
+for operators (design: `temp-docs/AI감지_설계_초안_20261114.md`). AI results are review requests only: no automatic action and,
+while in shadow mode, no webhook alert. Worker paths `/api/v1/ai/worker/{windows,flags,labels,status}` need
+`Authorization: Bearer <-ai-worker-token>` (env `SIGNALING_AI_WORKER_TOKEN`, at least 24 characters; empty or shorter = the paths
+404). Admin credentials and the server shell do not open them, and the worker token opens no admin path; they are left out of the
+Caddy 404 lists on purpose so the worker on its own machine can reach them. `GET windows?after=<unix hour>` serves completed UTC
+hours (at most 24 per call with `more:true` while older completed hours remain, none older than 48 h; `-ai-window-span 5m`
+or `SIGNALING_AI_WINDOW_SPAN` shortens windows for local tests only, 5m-1h dividing an hour) of PUBLIC rooms only: journal host segments with `info.public` (events during an
+invite stretch are dropped), a title line when a public segment starts in that hour, and host-log sign/book/cmd/join/leave/death/
+blocks/open events. People become P1 (host), P2...; nickname tokens in text become the same aliases and PII is masked by
+`piiMask` (`triage_pii.go`, same rules as `piiHits`). Window IDs are `w` + HMAC(`<config-dir>/ai-window.key`, code|hour)[:12 bytes]:
+stable across restarts, no room code, short enough for a Batch API `custom_id`. `POST flags` takes at most 100 per call, validates
+rule (`^[SBPA][1-9][0-9]?$`, the internal public-room rule IDs), severity, confidence, 1-20 cited line numbers and summary, finds
+the window among the last 72 h by recomputing IDs, rebuilds it, rejects a flag whose `hash` no longer matches, and stores the
+cited lines from the server's own original text (real UUID/nick), never the worker's; the same window + rule is stored once.
+`aiflags.jsonl` keeps 30 days (later line wins), `ai-status.json` the latest worker status. `GET labels?after=<RFC3339>` gives the
+worker id, window, rule and label ("" when cleared) only. Admin side (`admin()`, in the non-prod Caddy 404 lists; `prod/` not
+touched): `GET /api/v1/ai/flags?status=open|labeled|all&rule=&limit=` (newest first; counts ignore status; `worker.configured`,
+latest status) and `POST /api/v1/ai/flags/label?id=&label=ok|no|unsure|clear&note=` (audit `ai-label` via `opKV`; a no-op answers
+`changed:false`). The admin web screen is `#/ai` ("AI 검토", shortcut `g i`). Not built yet: chat/whisper collection, the worker
+itself, the consent revision. Local test kit: `signaling thing/ai-worker/` (`worker.py` fake/claude modes, `rules_ko.txt`,
+`scenario.py` seed/check, README with the two test stages); worker state and training excerpts live outside the repo.
+
 **Test server + role badges:** the mod ignores `/api/v1/roles` unless it carries a valid ed25519 signature, and `roles.json` is looked up relative to the
 service's working dir (not the config dir). the test deploy script therefore copies `SIGNALING_ROLES_SIGN_KEY` from the prod unit (server-side, never
 printed) and starts the test unit with `-roles-file <config-dir>/roles.json`; without both, badges/kick perks vanish on the test server.

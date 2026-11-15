@@ -184,7 +184,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
         // 시점에 막아야 하고, 그래서 메시지 형식은 건드리지 않는다(MojangAuth 클래스 주석).
         // 토큰이 없으면 붙여 보내지 않는다: 서버가 인증을 안 쓰는 상태면 그래도 통과하고,
         // 쓰는 상태면 401 로 거절된다(사용자에게는 방을 열 때 이미 안내가 나간다).
-        String url = MojangAuth.withToken(P2PConfig.SIGNALING_URL + "/" + lobbyId + "/r" + roomCode);
+        String url = MojangAuth.withToken(P2PConfig.SIGNALING_URL + "/" + lobbyId + "/r" + roomCode + "?v=" + P2PConfig.MOD_VERSION); // 서버가 공방 최소 버전을 검사한다(없으면 옛 모드로 보고 거절)
         return new WebSocketClient(url) {
             private long upSince;
             @Override public void onConnected() {

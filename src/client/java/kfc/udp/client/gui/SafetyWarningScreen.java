@@ -67,9 +67,12 @@ public class SafetyWarningScreen extends Screen {
     /** false 면 "다시 보지 않기" 체크박스를 그리지 않는다(동의서 — 동의는 매번 의식적으로 누른다). Enter 로도 넘어가지 않는다. */
     private final boolean showCheckbox;
     private final String acceptKey;
+    /** 수락과 취소 사이의 셋째 버튼(동의서의 [전문 보기]) — null 이면 버튼 두 개. 누르면 이 화면을 넘겨받아 다른 화면을 띄우고, 그 화면이 다시 이 화면으로 돌아온다. */
+    private final String extraKey;
+    private final Consumer<Screen> onExtra;
 
     // render()에서 매 프레임 다시 계산해 기록해 두는 클릭 판정 좌표 — 그리기 전이면 -1이라 안 맞는다.
-    private int okX = -1, cancelX = -1, btnY = -1;
+    private int okX = -1, extraX = -1, cancelX = -1, btnY = -1, btnW = BTN_W;
     private int checkboxX = -1, checkboxY = -1;
 
     /**
@@ -84,16 +87,23 @@ public class SafetyWarningScreen extends Screen {
     /** 동의서 쪽 — 체크박스 없이, 수락 버튼 문구를 따로 정한다. */
     public SafetyWarningScreen(Screen parent, String headingKey, String messageKey, int accentColor, int bgColor,
                                 String acceptKey, Runnable onAccept) {
-        this(parent, headingKey, messageKey, accentColor, bgColor, v -> { }, onAccept, false, acceptKey);
+        this(parent, headingKey, messageKey, accentColor, bgColor, acceptKey, onAccept, null, null);
+    }
+
+    /** 동의서 쪽 + 셋째 버튼 — 순서는 바닐라 링크 열기 확인 창처럼 [수락][셋째][취소]. onExtra 는 이 화면(돌아올 곳)을 받는다. */
+    public SafetyWarningScreen(Screen parent, String headingKey, String messageKey, int accentColor, int bgColor,
+                                String acceptKey, Runnable onAccept, String extraKey, Consumer<Screen> onExtra) {
+        this(parent, headingKey, messageKey, accentColor, bgColor, v -> { }, onAccept, false, acceptKey, extraKey, onExtra);
     }
 
     public SafetyWarningScreen(Screen parent, String headingKey, String messageKey, int accentColor, int bgColor,
                                 Consumer<Boolean> setDismissed, Runnable onAccept) {
-        this(parent, headingKey, messageKey, accentColor, bgColor, setDismissed, onAccept, true, "instant-p2p.safety_warning.continue");
+        this(parent, headingKey, messageKey, accentColor, bgColor, setDismissed, onAccept, true, "instant-p2p.safety_warning.continue", null, null);
     }
 
     private SafetyWarningScreen(Screen parent, String headingKey, String messageKey, int accentColor, int bgColor,
-                                Consumer<Boolean> setDismissed, Runnable onAccept, boolean showCheckbox, String acceptKey) {
+                                Consumer<Boolean> setDismissed, Runnable onAccept, boolean showCheckbox, String acceptKey,
+                                String extraKey, Consumer<Screen> onExtra) {
         //? if >=26.1 {
         /*super(Component.translatable(headingKey));
         this.heading = Component.translatable(headingKey).getString();
@@ -112,6 +122,8 @@ public class SafetyWarningScreen extends Screen {
         this.onAccept = onAccept;
         this.showCheckbox = showCheckbox;
         this.acceptKey = acceptKey;
+        this.extraKey = extraKey;
+        this.onExtra = onExtra;
     }
 
     /** 백그라운드 스레드에서 클라이언트(렌더) 스레드로 넘어간다. */
@@ -176,12 +188,33 @@ public class SafetyWarningScreen extends Screen {
     }
 
     private boolean hitButton(int bx, double mouseX, double mouseY) {
-        return bx >= 0 && mouseX >= bx && mouseX < bx + BTN_W && mouseY >= this.btnY && mouseY < this.btnY + BTN_H;
+        return bx >= 0 && mouseX >= bx && mouseX < bx + this.btnW && mouseY >= this.btnY && mouseY < this.btnY + BTN_H;
     }
 
     private boolean hitCheckbox(double mouseX, double mouseY) {
         return this.checkboxX >= 0 && mouseX >= this.checkboxX && mouseX < this.checkboxX + BOX_SIZE
                 && mouseY >= this.checkboxY && mouseY < this.checkboxY + BOX_SIZE;
+    }
+
+    // 버튼 줄 폭 — 셋째 버튼이 있으면 [수락][셋째][취소]. 아주 좁은 창(작은 창·큰 GUI 배율)에서는 버튼 폭을 줄여 패널이 화면 밖으로 안 나가게 한다.
+    private int layoutButtonRow() {
+        if (this.extraKey == null) {
+            this.btnW = BTN_W;
+            return 2 * BTN_W + BTN_GAP;
+        }
+        this.btnW = Math.max(60, Math.min(BTN_W, (this.width - 2 * PAD - 2 * BTN_GAP - 8) / 3));
+        return 3 * this.btnW + 2 * BTN_GAP;
+    }
+
+    private void placeButtons(int cx) {
+        if (this.extraKey == null) {
+            this.okX = cx - BTN_GAP / 2 - BTN_W;
+            this.cancelX = cx + BTN_GAP / 2;
+            return;
+        }
+        this.okX = cx - (3 * this.btnW + 2 * BTN_GAP) / 2;
+        this.extraX = this.okX + this.btnW + BTN_GAP;
+        this.cancelX = this.extraX + this.btnW + BTN_GAP;
     }
 
     private void handleClick(double mouseX, double mouseY) {
@@ -191,6 +224,9 @@ public class SafetyWarningScreen extends Screen {
         } else if (this.hitButton(this.okX, mouseX, mouseY)) {
             RoomListScreen.playClick();
             this.onAcceptClicked();
+        } else if (this.extraKey != null && this.hitButton(this.extraX, mouseX, mouseY)) {
+            RoomListScreen.playClick();
+            this.onExtra.accept(this);
         } else if (this.hitButton(this.cancelX, mouseX, mouseY)) {
             RoomListScreen.playClick();
             this.onCancel();
@@ -254,7 +290,7 @@ public class SafetyWarningScreen extends Screen {
         int contentW = Math.max(0, font.width(this.heading) * 2);
         for (String line : lines) contentW = Math.max(contentW, font.width(line));
         int checkboxRowW = this.showCheckbox ? BOX_SIZE + BOX_LABEL_GAP + font.width(this.checkboxLabel) : 0;
-        contentW = Math.max(contentW, Math.max(checkboxRowW, 2 * BTN_W + BTN_GAP));
+        contentW = Math.max(contentW, Math.max(checkboxRowW, this.layoutButtonRow()));
         int panelW = contentW + 2 * PAD;
         int panelH = PAD + LINE_H * 2 + GAP + lines.size() * LINE_H + GAP + (this.showCheckbox ? BOX_SIZE + GAP : 0) + BTN_H + PAD;
         int px = cx - panelW / 2, py = (this.height - panelH) / 2;
@@ -285,10 +321,11 @@ public class SafetyWarningScreen extends Screen {
         }
 
         this.btnY = py + panelH - PAD - BTN_H;
-        this.okX = cx - BTN_GAP / 2 - BTN_W;
-        this.cancelX = cx + BTN_GAP / 2;
+        this.placeButtons(cx);
         this.button(context, font, this.okX,
                 net.minecraft.network.chat.Component.translatable(this.acceptKey).getString(), mouseX, mouseY);
+        if (this.extraKey != null) this.button(context, font, this.extraX,
+                net.minecraft.network.chat.Component.translatable(this.extraKey).getString(), mouseX, mouseY);
         this.button(context, font, this.cancelX,
                 net.minecraft.network.chat.Component.translatable("gui.cancel").getString(), mouseX, mouseY);
     }
@@ -300,8 +337,8 @@ public class SafetyWarningScreen extends Screen {
     }
 
     private void button(GuiGraphicsExtractor context, Font font, int bx, String label, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(context, this.hitButton(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, BTN_W, BTN_H);
-        context.text(font, label, bx + (BTN_W - font.width(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
+        RoomListScreen.drawSprite(context, this.hitButton(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, this.btnW, BTN_H);
+        context.text(font, label, bx + (this.btnW - font.width(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
     }
 
     @Override
@@ -318,7 +355,7 @@ public class SafetyWarningScreen extends Screen {
         int contentW = Math.max(0, font.getWidth(this.heading) * 2);
         for (String line : lines) contentW = Math.max(contentW, font.getWidth(line));
         int checkboxRowW = this.showCheckbox ? BOX_SIZE + BOX_LABEL_GAP + font.getWidth(this.checkboxLabel) : 0;
-        contentW = Math.max(contentW, Math.max(checkboxRowW, 2 * BTN_W + BTN_GAP));
+        contentW = Math.max(contentW, Math.max(checkboxRowW, this.layoutButtonRow()));
         int panelW = contentW + 2 * PAD;
         int panelH = PAD + LINE_H * 2 + GAP + lines.size() * LINE_H + GAP + (this.showCheckbox ? BOX_SIZE + GAP : 0) + BTN_H + PAD;
         int px = cx - panelW / 2, py = (this.height - panelH) / 2;
@@ -365,9 +402,9 @@ public class SafetyWarningScreen extends Screen {
         }
 
         this.btnY = py + panelH - PAD - BTN_H;
-        this.okX = cx - BTN_GAP / 2 - BTN_W;
-        this.cancelX = cx + BTN_GAP / 2;
+        this.placeButtons(cx);
         this.button(context, font, this.okX, Text.translatable(this.acceptKey).getString(), mouseX, mouseY);
+        if (this.extraKey != null) this.button(context, font, this.extraX, Text.translatable(this.extraKey).getString(), mouseX, mouseY);
         this.button(context, font, this.cancelX, Text.translatable("gui.cancel").getString(), mouseX, mouseY);
         //? if <1.21.6 {
         context.getMatrices().pop();
@@ -381,8 +418,8 @@ public class SafetyWarningScreen extends Screen {
     }
 
     private void button(DrawContext context, TextRenderer font, int bx, String label, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(context, this.hitButton(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, BTN_W, BTN_H);
-        context.drawTextWithShadow(font, label, bx + (BTN_W - font.getWidth(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
+        RoomListScreen.drawSprite(context, this.hitButton(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, this.btnW, BTN_H);
+        context.drawTextWithShadow(font, label, bx + (this.btnW - font.getWidth(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
     }
 
     @Override

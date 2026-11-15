@@ -14,7 +14,8 @@ was decided from what was left open. "Code today" points to `enforced-today.md`.
 - Decided: accounts registered as streamers get "중계 통신 강제" (relay only) turned ON by default with a notice. It is
   not system-enforced: the user can turn it off. The check runs when the client starts and when the streamer link is
   confirmed. Do not assume Korean residence.
-- Open: the scope of "don't show again", and whether every Chzzk-linked account counts as a streamer here.
+- "Don't show again" scope, decided by 꼴드 2026-11-10: per Minecraft account, stored only on the player's PC.
+- Open: whether every Chzzk-linked account counts as a streamer here.
 - Code today: applied once per config, see `enforced-today.md` (Streamers).
 - Later (2026-11-05, 꼴드): 꼴드 builds the notice popup as part of the room-creation UI rework.
 
@@ -29,8 +30,11 @@ was decided from what was left open. "Code today" points to `enforced-today.md`.
 - Decided: no real-time monitoring to watch and punish people. Logging (backing up activity to separate files) is
   done. When a crime in an invite room is reported from outside, cooperate by submitting logs. The stated policy at
   the meeting was to submit all logs when there is a legal problem.
-- Open: D4′ (submit only what a lawful agency request covers, nothing to private reporters) is a proposed change and
-  is not approved.
+- Later owner decision (2026-11-11, 꼴드, as the operations owner): D4′ replaces the meeting's "submit all logs".
+  Logs go out only on a lawful request from a court or an investigative agency, and only within the scope that
+  request covers. Private reporters (victims, informants, press) get no IPs, records or chat; their reports are still
+  received. The shipped consent text already promises this (`public_consent.p4`: "수사기관의 적법한 요청에만
+  제공해요"). Still open: the lawyer check of the wording (Q13).
 
 ## D5 - donation-purpose servers (`meeting.md:15`)
 - Decided: public rooms run to collect donations (a public room kept open 24 hours taking donations, "병어서버") are
@@ -42,11 +46,24 @@ was decided from what was left open. "Code today" points to `enforced-today.md`.
   takes every action. The existing automatic delisting of public-room titles tagged `금전유도` is to become an admin
   alert as well. The server code is 카이트's, so change it together with him; until then the code still delists
   automatically.
+- Later owner decision (2026-11-11, 꼴드): where the public-room for-profit line runs. Banned: tying money to entry
+  or to anything in the room (paid entry, donor-only rooms, items, permissions or ranks for donations) and asking for
+  donations in room titles, signs or chat. Allowed: the donations a streamer normally receives on the streaming
+  platform, and thanking donors. This is the same split the server already makes between `금전유도` (demand or
+  condition phrases) and the weak `후원언급` tag (admin priority only). The action stays manual.
 
 ## D6 - automatic detection scope (`meeting.md:16`)
 - Decided (as the current scope, owned by 카이트): public-room title profanity detection and chat grooming detection,
   based on Korean patterns, no LLM. Profanity handling stays flexible because some streamers swear in chat; a room
   option at creation is being considered.
+- Later owner decision (2026-11-11, 꼴드): the chat scope is the automatic strict filter for child-targeted sexual
+  approaches, drug deals and scams, in every room (see D11).
+- Later owner decision (2026-11-11, 꼴드): the title rule is all 12 tags the code delists for (욕설, 혐오, 성적,
+  성착취의심, 약물거래, 사기·재화, 개인정보, 성적접근, 초대링크, 외부링크, IP노출, 금전유도), not profanity alone. For
+  `금전유도` the action stays as decided on 2026-11-05 under D5: an admin alert and a person acts, not automatic
+  delisting (server change pending with 카이트).
+- Later owner decision (2026-11-15, 꼴드, while writing the player rules): hate incitement is banned in public
+  rooms only; invite rooms are not covered by this rule. General chat profanity stays flexible as above.
 
 ## D7 - infrastructure (`meeting.md:17`)
 - Decided: P2P relay runs only on our own relay server; early bot attacks are absorbed by capacity; a per-user bandwidth
@@ -77,9 +94,87 @@ was decided from what was left open. "Code today" points to `enforced-today.md`.
 ## D11 - public vs invite rooms (`meeting.md:21`)
 - Decided: keep the public-room policies (no donation/for-profit servers, automatic detection). Invite rooms: logging
   plus cooperation when someone reports from outside.
-- Open: whether money trading inside invite rooms is banned.
+- Was open until 2026-11-15: whether money trading inside invite rooms is banned (settled below).
+- Later owner decision (2026-11-11, 꼴드): a stated exception to "invite rooms are not checked". People never look
+  into invite rooms ahead of a report, but the automatic strict checks run in every room, invite rooms included: the
+  host-PC chat filter (child-targeted sexual approaches, drug deals, scams), which drops the message and files an
+  automatic report that can lead to `autoRestrict`, and the server's strict check on signs and books (code:
+  `enforced-today.md`, Rooms). The rules state it as: "사람은 초방을 들여다보지 않는다. 아동 대상 성범죄·마약·사기
+  문구 자동 필터만 모든 방에 적용된다."
+- Later owner decision (2026-11-15, 꼴드, while writing the player rules): trading accounts or in-game goods for
+  real money is banned in every room, invite rooms included (Q09). The draft's "allow private settlement" was not
+  adopted. Invite rooms are still not checked ahead of a report; such cases are handled when reported.
 
 ## D12 - 꼴드's task list (`meeting.md:22`)
 - Decided tasks: rulebook, admin tool improvement, a public-server showcase channel, managing public-room chat and
   usage, telling the external stakeholder that operators and an abuse-handling structure are being set up.
 - Open: an automatic pipeline that searches for harmful structures.
+
+## Player rules and terms in the mod (2026-11-15, 꼴드)
+- The player rules and terms are shown inside the mod instead of Discord: a full-text screen (`gui/TermsScreen`) opened from
+  the consent dialog ([전문 보기]), the room list bottom row (book icon) and the wizard confirm step ([약관 보기]). Design:
+  `약관 화면 시안 v1.html` (repo root, untracked), approved as recommended (table of contents on, button in the consent
+  dialog, book icon).
+- Consent moments stay as they are: first entry to the Create Room screen or the room list, every room type.
+- New launch: every account agrees again — consent REV 4 in the client, and the server `-consent-min-rev` raised to 4 with
+  the release (카이트's deploy step).
+- Wording: plain language built around one promise — records are collected but operators never use them privately — and no
+  legal phrasing. The five 【…】 blanks in the text (date, operator, channel, email, invite link) are left for now and must
+  be filled before release.
+
+## AI pre-detection in public rooms (2026-11-14, 꼴드)
+Owner decisions for the Claude-API detection agent of D5 (design draft: `temp-docs/AI감지_설계_초안_20261114.md`, local).
+- Public-room chat is collected (settles Q12 for public rooms), whispers included (`/msg`, `/tell`, `/w` bodies).
+  Invite rooms are unchanged. Retention: 30 days, the same as the host event log.
+- The agent runs as a separate worker on its own deployment; the signaling server only serves pseudonymised windows
+  and stores the results. No IP, UUID or room code goes to the model.
+- Detection does not need to be real time: hourly or daily batches are fine. Budget: about 60 USD a month.
+- Content goes to Anthropic only pseudonymised, and the agent runs in shadow mode (no alerts) until the consent text
+  is revised and the Q13 legal check is done.
+- AI results are review requests for operators, never automatic actions (D5, 2026-11-05).
+- Approach: hybrid. An in-house ML model (same family as the report triage model) scores every window first; the LLM
+  sees only what it flags, wide pre-signals for context rules, and a random sample. Operator decisions (gold) and
+  high-confidence LLM verdicts (silver) retrain the ML model periodically, so LLM volume falls over time.
+- Training data: judged lines are kept as pseudonymised excerpts in a separate store (no UUID, IP, room code or
+  original nickname; contact details masked) for 30 days, the same as chat (꼴드, 2026-11-14). LLM verdicts may be
+  used as training labels (꼴드, 2026-11-14); Anthropic's commercial terms give outputs to the customer (section B)
+  and forbid only training competing AI models (D.4), checked 2026-11-14.
+- Code today: on main since 2026-11-14 (not deployed) the server serves pseudonymised public-room
+  windows from existing data (titles, signs, books, commands), stores worker flags and operator labels, and the admin
+  web has the "AI 검토" screen (skill `signaling-server`, admin-and-ops). Not built: chat/whisper collection, the
+  production worker (only the local test kit `signaling thing/ai-worker/`), the ML model. Chat still travels only with reports; the consent text (`public_consent.p2`) still says chat
+  is not collected, so the consent revision must ship before collection starts.
+
+## Public-room rules discussion (2026-11-11, 꼴드)
+Owner decisions from organizing the public-room terms and rules. Items 1-3 of that discussion are recorded above under
+D4, D5, D6 and D11.
+- "Allow broadcast": a room with it on tells joiners on entry that they may appear on a stream. Streaming covertly in
+  a broadcast-disallowed room is a report reason. Code today: no such entry notice yet; the only related client text
+  is `join_broadcast_warning` ("방송 비허용 방입니다. 접속하시겠습니까?").
+- What the public rules say about actions: the violation reasons, the kinds of action and the appeal channel.
+  Sanction numbers (durations, thresholds) are set after some time in operation; draft numbers stay drafts.
+- Report channels: players report and ask through the official Discord server; courts, investigative agencies and
+  other legal requests use an email address. Not set yet: the address, the Discord channel and the operator's name in
+  the terms. Later (2026-11-15, 꼴드): operator name Team.GB, effective date 2026-11-15; the player contact is the official Discord invite https://discord.gg/3JT2YMTAPb (no specific channel); there is no legal-request email yet, so the terms leave it out. The `no-public` refusal still says only "공지된 운영 채널".
+- False reports: judged case by case, since a report can be an honest mistake. The response runs from a warning up to
+  a ban at most; nobody is banned just for being one of the reporters. Code today: deciding "false" bans every
+  reporter with an open report on that target (`S/report.go:784-793`); changing it is server work for 카이트, and
+  the admin-web decision options follow it.
+- Warning and sanction notices: shown both on Discord and inside the client (for example, the client says the player
+  was banned). Code today: the client shows a refusal with the end time only when a sanctioned account tries to
+  connect or open a room (`err.reject.banned`, `no-host-perm`, `no-public`, `msg.host_restricted`); there is no
+  warning notice, the refusal texts point to "공지된 운영 채널", and nothing links a Minecraft account to a Discord
+  account, so how a Discord notice reaches a player is open.
+
+## Player-facing texts (2026-11-15, 꼴드)
+- The consent dialog is one short page. Player-facing consent and terms texts state the bans, say that operators act on
+  crimes, and keep the plain promise about records; they do not describe how detection works: where checks run, what
+  is not collected (for example chat outside reports), that host records can be forged, how invite rooms are or are not
+  checked, automatic restriction lengths, technical conditions for the public list. Reason (꼴드): four pages hurt
+  accessibility, the detail can scare players, and it shows offenders how to evade. This replaces the 2026-11-11
+  public wording of the invite-room exception ("사람은 초방을 들여다보지 않는다 …"); the exception itself (D11) is unchanged.
+- Code today: `PublicConsent.REV` 4 with one page (`public_consent.p1`); the full text is
+  `assets/instant-p2p/terms/<lang>.txt`, shown by `gui/TermsScreen`.
+- Later the same day (꼴드): the consent page itself does not name crimes. Writing "don't commit crimes" on the main
+  page can pull attention toward them (the "don't think of an elephant" effect), so the page uses an indirect line
+  (help keep the place safe; operators help too) and the direct bans stay in the rules text only.

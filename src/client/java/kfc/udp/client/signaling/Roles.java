@@ -100,8 +100,18 @@ public final class Roles {
         return id == null ? null : streamerNames.get(id);
     }
 
-    /** instant-p2p 방을 열거나(QuicBridge.startHost) 들어갈 때(QuicBridge.start)만 부른다 —
-     * 그 외엔 배지가 어차피 안 쓰이니 네트워크를 탈 이유가 없다. 백그라운드 스레드에서 돌고 즉시
+    /** 이 치지직 채널 이름이 서버가 서명한 방송인 목록에 있는지 — 방 목록에서 방장이 적은 허용 스트리머 이름이
+     * 실제 연동된 채널인지(인증) 이름만 적은 것인지(미인증) 보여 줄 때 쓴다. 목록을 받기 전이면 false. */
+    public static boolean isLinkedStreamerChannel(String channelName) {
+        for (String name : streamerNames.values()) {
+            if (P2PConfig.sameStreamerChannel(name, channelName)) return true;
+        }
+        return false;
+    }
+
+    /** instant-p2p 방을 열거나(QuicBridge.startHost) 들어갈 때(QuicBridge.start), 그리고 방 목록 화면을 열 때
+     * (RoomListScreen — 방송 표시 툴팁이 허용 스트리머의 인증 여부를 이 목록과 대조한다)만 부른다 —
+     * 그 외엔 쓸 데가 없으니 네트워크를 탈 이유가 없다. 백그라운드 스레드에서 돌고 즉시
      * 리턴하므로 호출부를 막지 않는다. */
     public static void refreshAsync() {
         EXECUTOR.execute(Roles::refreshNow);
