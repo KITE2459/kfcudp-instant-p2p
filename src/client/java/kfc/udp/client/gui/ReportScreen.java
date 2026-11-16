@@ -28,9 +28,13 @@ final class ReportScreen extends Screen {
 
     //? if >=26.1 {
     /*private static final Component TITLE_TEXT = Component.translatable("instant-p2p.report.title");
+    private static final Component ROOM_TITLE_TEXT = Component.translatable("instant-p2p.report.room_heading");
     *///?} else {
     private static final Text TITLE_TEXT = Text.translatable("instant-p2p.report.title");
+    private static final Text ROOM_TITLE_TEXT = Text.translatable("instant-p2p.report.room_heading");
     //?}
+    /** 방 신고 창에 보이는 방 제목의 최대 폭 — 아래 입력란·버튼 줄과 같은 200. */
+    private static final int ROOM_NAME_W = 200;
 
     private final Screen parent;
     private final String targetUuid;
@@ -60,7 +64,7 @@ final class ReportScreen extends Screen {
     }
 
     private ReportScreen(Screen parent, String uuid, String name, String code, String title) {
-        super(TITLE_TEXT);
+        super(code != null ? ROOM_TITLE_TEXT : TITLE_TEXT); // 방 신고는 "방 신고" — 플레이어가 아니라 방(제목·내용)을 신고한다
         this.parent = parent;
         this.roomCode = code;
         this.roomTitle = title;
@@ -91,10 +95,11 @@ final class ReportScreen extends Screen {
     @Override
     protected void init() {
         int cx = this.width / 2, y = this.baseY();
-        this.addRenderableWidget(Button.builder(this.categoryLabel(), b -> {
+        Button cat = this.addRenderableWidget(Button.builder(this.categoryLabel(), b -> {
             this.category = (this.category + 1) % CATEGORIES.length;
             b.setMessage(this.categoryLabel());
         }).bounds(cx - 100, y, 200, 20).build());
+        cat.active = this.roomCode == null; // 방 신고는 분류가 "방 제목·내용" 하나라 돌리지 않는다
         EditBox box = new EditBox(this.font, cx - 100, y + 26, 200, 20, Component.translatable("instant-p2p.report.text_hint"));
         box.setMaxLength(200);
         box.setHint(Component.translatable("instant-p2p.report.text_hint").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
@@ -111,7 +116,13 @@ final class ReportScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
         int cx = this.width / 2, y = this.baseY();
-        context.centeredText(this.font, this.title, cx, y - 34, 0xFFFFFFFF);
+        boolean named = this.roomCode != null && this.roomTitle != null && !this.roomTitle.isBlank();
+        context.centeredText(this.font, this.title, cx, y - (named ? 44 : 34), 0xFFFFFFFF);
+        if (named) { // 신고하는 방의 제목 — 목록에서 본 그대로(칸보다 길면 끝을 줄인다)
+            String shown = this.font.width(this.roomTitle) <= ROOM_NAME_W ? this.roomTitle
+                    : this.font.plainSubstrByWidth(this.roomTitle, ROOM_NAME_W - this.font.width("…")) + "…";
+            context.centeredText(this.font, Component.translatable("instant-p2p.report.room_name", shown), cx, y - 31, 0xFFE0E0E0);
+        }
         context.centeredText(this.font, Component.translatable("instant-p2p.report.target", this.targetName), cx, y - 20, 0xFFFFFF55);
         context.centeredText(this.font, Component.translatable(this.roomCode != null ? "instant-p2p.report.room_note" : "instant-p2p.report.context_note"), cx, y + 56, 0xFFA0A0A0);
         context.centeredText(this.font, Component.translatable("instant-p2p.report.context_note2"), cx, y + 68, 0xFFA0A0A0);
@@ -129,10 +140,11 @@ final class ReportScreen extends Screen {
     @Override
     protected void init() {
         int cx = this.width / 2, y = this.baseY();
-        this.addDrawableChild(ButtonWidget.builder(this.categoryLabel(), b -> {
+        ButtonWidget cat = this.addDrawableChild(ButtonWidget.builder(this.categoryLabel(), b -> {
             this.category = (this.category + 1) % CATEGORIES.length;
             b.setMessage(this.categoryLabel());
         }).dimensions(cx - 100, y, 200, 20).build());
+        cat.active = this.roomCode == null; // 방 신고는 분류가 "방 제목·내용" 하나라 돌리지 않는다
         TextFieldWidget box = new TextFieldWidget(this.textRenderer, cx - 100, y + 26, 200, 20, Text.translatable("instant-p2p.report.text_hint"));
         box.setMaxLength(200);
         box.setPlaceholder(Text.translatable("instant-p2p.report.text_hint").formatted(net.minecraft.util.Formatting.DARK_GRAY));
@@ -149,7 +161,13 @@ final class ReportScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
         int cx = this.width / 2, y = this.baseY();
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, cx, y - 34, 0xFFFFFFFF);
+        boolean named = this.roomCode != null && this.roomTitle != null && !this.roomTitle.isBlank();
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, cx, y - (named ? 44 : 34), 0xFFFFFFFF);
+        if (named) { // 신고하는 방의 제목 — 목록에서 본 그대로(칸보다 길면 끝을 줄인다)
+            String shown = this.textRenderer.getWidth(this.roomTitle) <= ROOM_NAME_W ? this.roomTitle
+                    : this.textRenderer.trimToWidth(this.roomTitle, ROOM_NAME_W - this.textRenderer.getWidth("…")) + "…";
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable("instant-p2p.report.room_name", shown), cx, y - 31, 0xFFE0E0E0);
+        }
         context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable("instant-p2p.report.target", this.targetName), cx, y - 20, 0xFFFFFF55);
         context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable(this.roomCode != null ? "instant-p2p.report.room_note" : "instant-p2p.report.context_note"), cx, y + 56, 0xFFA0A0A0);
         context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable("instant-p2p.report.context_note2"), cx, y + 68, 0xFFA0A0A0);

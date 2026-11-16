@@ -24,7 +24,8 @@
     "ChatGuardMixin",
     "ChatGuardCommandMixin",
     "SignEditLogMixin",
-    "BookEditLogMixin"
+    "BookEditLogMixin",
+    "AnvilRenameLogMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -2,7 +2,6 @@ package kfc.udp.client.gui;
 
 import kfc.udp.client.KfcudpClient;
 import kfc.udp.client.signaling.P2PConfig;
-import kfc.udp.client.signaling.StreamerSearch;
 //? if >=26.1 {
 /*import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,15 +17,10 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import net.minecraft.world.GameMode;
 //?}
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 /**
@@ -49,25 +43,21 @@ import java.util.function.Consumer;
  */
 public class RoomWizardScreen extends Screen {
 
-    private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-wizard");
-
     // ---- 배치(마크 GUI 픽셀) — 본문 열 폭 310 은 CustomRoomScreen 의 cx-155..cx+155 와 같다. 머리는 제목 + 단계 줄, 꼬리는 바닐라
     //      바닥글(33)과 같은 높이. 체크박스는 바닐라 크기(17) — 줄이면 스프라이트 픽셀이 뭉개진다 ----
     private static final int COL_W = 310, HEAD_H = 36, FOOT_H = 33;
     private static final int PAD_TOP = 10, GAP = 14, LINE_H = 10;
     private static final int FIELD_H = 20, BTN_H = 20, BTN_W = 100, SMALL_BTN_H = 14, CARD_H = 36, CHECK = 17;
     private static final int CHIP_H = 14, CHIP_GAP = 4, CHIP_TEXT_MAX = 120;
-    private static final int STEP_BOX = 13, ROW_H = 18, ROW_HEAD_H = 12, SUM_ROW_H = 16;
-    private static final int SCROLL_STEP = 12, SEARCH_DELAY_TICKS = 3, MAX_DROP_RESULTS = 5;
+    private static final int STEP_BOX = 13, SUM_ROW_H = 16;
+    private static final int SCROLL_STEP = 12;
     private static final int MIN_PLAYERS = 2, MAX_PLAYERS = 100;
 
     // ---- 색(ARGB) — 바닐라 글자색(§e 노랑·§b 하늘·§a 초록·§c 빨강)과 다른 화면의 상자색(검정 바탕·A0A0A0 테두리, 칩 303030) ----
-    private static final int C_FG = 0xFFFFFFFF, C_LABEL = 0xFFE0E0E0, C_MUTED = 0xFFA0A0A0, C_HINT = 0xFF808080, C_DIM = 0xFF707070;
-    private static final int C_YELLOW = 0xFFFFFF55, C_AQUA = 0xFF55FFFF, C_OK = 0xFF55FF55, C_ERR = 0xFFFF5555;
-    private static final int C_BOX = 0xFF000000, C_BORDER = 0xFFA0A0A0, C_BORDER_HOVER = 0xFFFFFFFF, C_DIVIDER = 0xFF555555;
-    private static final int C_SEL_BG = 0xFF1D1D1D, C_CHIP = 0xFF303030, C_ROW_SEL = 0xFF303030;
-    /** 채널 첫 글자 상자 색 — id(없으면 이름)로 고른다. 이름이 같은 채널끼리도 색이 갈린다. */
-    private static final int[] AVATAR_COLORS = {0xFF8E5A3C, 0xFF3C8E6B, 0xFF3C5F8E, 0xFF7A3C8E, 0xFF8E3C5A, 0xFF5A8E3C, 0xFF3C838E, 0xFF8E7A3C};
+    static final int C_FG = 0xFFFFFFFF, C_LABEL = 0xFFE0E0E0, C_MUTED = 0xFFA0A0A0, C_HINT = 0xFF808080, C_DIM = 0xFF707070;
+    static final int C_YELLOW = 0xFFFFFF55, C_AQUA = 0xFF55FFFF, C_OK = 0xFF55FF55, C_ERR = 0xFFFF5555;
+    static final int C_BOX = 0xFF000000, C_BORDER = 0xFFA0A0A0, C_BORDER_HOVER = 0xFFFFFFFF, C_DIVIDER = 0xFF555555;
+    static final int C_SEL_BG = 0xFF1D1D1D, C_CHIP = 0xFF303030, C_ROW_SEL = 0xFF303030;
 
     /** 추천 태그 — 번역하지 않는다. 태그는 서로 맞춰 보는 값이라 클라이언트 언어와 상관없이 모두에게 같아야 한다(영어 화면에서 고른 "survival" 방은 "야생" 으로 찾는 사람에게 안 보인다). */
     private static final String[] SUGGESTED_TAGS = {"야생", "건축", "미니게임", "초보환영", "시참", "내전"};
@@ -84,13 +74,11 @@ public class RoomWizardScreen extends Screen {
     //? if >=26.1 {
     /*private static final int KEY_ENTER = com.mojang.blaze3d.platform.InputConstants.KEY_RETURN,
             KEY_KP_ENTER = com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER,
-            KEY_ESCAPE = com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE,
             KEY_BACKSPACE = com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE,
-            KEY_UP = com.mojang.blaze3d.platform.InputConstants.KEY_UP,
             KEY_DOWN = com.mojang.blaze3d.platform.InputConstants.KEY_DOWN;
     private static final GameType[] MODES = {GameType.SURVIVAL, GameType.CREATIVE, GameType.ADVENTURE, GameType.SPECTATOR};
     *///?} else {
-    private static final int KEY_ENTER = 257, KEY_KP_ENTER = 335, KEY_ESCAPE = 256, KEY_BACKSPACE = 259, KEY_UP = 265, KEY_DOWN = 264;
+    private static final int KEY_ENTER = 257, KEY_KP_ENTER = 335, KEY_BACKSPACE = 259, KEY_DOWN = 264;
     private static final GameMode[] MODES = {GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR};
     //?}
 
@@ -106,9 +94,6 @@ public class RoomWizardScreen extends Screen {
 
     /** 넣은 스트리머 — 프로토콜엔 이름만 실린다(P2PConfig.streamerChannels). id 는 검색에서 고른 경우의 동명이인 구분용(직접 입력·기존 설정이면 null). */
     private record Streamer(String name, String id) { }
-
-    /** 검색 목록 한 줄 — direct 면 "직접 입력" 줄(목록에 없는 이름을 그대로 넣는다). */
-    private record Row(String name, String id, int sameNameCount, boolean direct) { }
 
     private record SumRow(String label, String value, Step target) { }
 
@@ -142,16 +127,9 @@ public class RoomWizardScreen extends Screen {
     private String defaultTitle = "Room";
     private boolean consentOk;
 
-    // ---- 스트리머 검색(드롭다운) ----
-    private boolean dropOpen = false;
-    private int searchDueTick = -1;
-    private String pendingQuery = "";
-    private CompletableFuture<List<StreamerSearch.Hit>> pending;
-    private boolean searchFailed = false;
-    private List<Row> rows = List.of();
-    private int activeRow = -1;
-    private int ticks = 0;
-    private int dropMouseX = Integer.MIN_VALUE, dropMouseY = Integer.MIN_VALUE;
+    // ---- 스트리머 검색 목록(StreamerDropdown — 태그 및 채널 설정과 같이 쓴다) ----
+    private final StreamerDropdown drop = new StreamerDropdown(this::isAdded, this::chooseStreamer);
+    private final Wheel wheel = new Wheel();
 
     // ---- 그릴 때마다 다시 적는 값 ----
     private final List<Hit> hits = new ArrayList<>();
@@ -159,7 +137,7 @@ public class RoomWizardScreen extends Screen {
     private int scrollY = 0, contentH = 0;
     private int hoverOption = -1;
     private int dropAnchorX, dropAnchorY;
-    private int[] dropRect, streamerBoxRect;
+    private int[] streamerBoxRect;
 
     //? if >=26.1 {
     /*private EditBox titleField, tagField, streamerField, maxField;
@@ -211,9 +189,7 @@ public class RoomWizardScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        this.ticks++;
-        if (this.searchDueTick >= 0 && this.ticks >= this.searchDueTick) this.startSearch();
-        if (this.pending != null && this.pending.isDone()) this.finishSearch();
+        this.drop.tick(this.streamerTyped);
     }
 
     // ======================= 단계 이동 =======================
@@ -263,7 +239,7 @@ public class RoomWizardScreen extends Screen {
     private void go(Step s) {
         this.step = s;
         this.scrollY = 0;
-        this.closeDrop();
+        this.drop.close();
         this.hits.clear();
         this.rebuild();
     }
@@ -305,12 +281,8 @@ public class RoomWizardScreen extends Screen {
                 : tr("instant-p2p.wizard.room.title_placeholder_invite"));
     }
 
+    // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막는다(CustomRoomScreen 과 같다) — 방 목록 칸보다 길면 칸에서 끝이 …로 줄어 보인다.
     private void onTitleInput(String text) {
-        // 방 목록 칸에 들어가는 폭까지만(CustomRoomScreen 과 같다) — 넘치면 잘라 다시 넣고, 다시 불린 응답이 값을 적는다.
-        if (this.textW(text) > RoomListScreen.TITLE_TEXT_W) {
-            setValueOf(this.titleField, this.trimTo(text, RoomListScreen.TITLE_TEXT_W));
-            return;
-        }
         this.title = text;
     }
 
@@ -402,96 +374,17 @@ public class RoomWizardScreen extends Screen {
     private void onStreamerInput(String text) {
         this.streamerTyped = text;
         this.streamerError = "";
-        if (text.isBlank()) {
-            this.closeDrop();
-            return;
-        }
-        this.dropOpen = true;
-        this.searchDueTick = this.ticks + SEARCH_DELAY_TICKS; // 잠깐 쉬었다 찾는다 — 실 API 가 붙어도 글자마다 요청하지 않게
+        this.drop.onQuery(text);
     }
 
     private void focusStreamerField() {
         this.setFocused(this.streamerField);
-        if (!this.streamerTyped.isBlank()) this.openDrop();
+        if (!this.streamerTyped.isBlank()) this.drop.open();
     }
 
-    private void openDrop() {
-        this.dropOpen = true;
-        this.searchDueTick = this.ticks;
-    }
-
-    private void closeDrop() {
-        this.dropOpen = false;
-        this.searchDueTick = -1;
-        this.pending = null;
-        this.activeRow = -1;
-    }
-
-    private void startSearch() {
-        this.searchDueTick = -1;
-        String q = this.streamerTyped.trim();
-        if (q.isEmpty()) {
-            this.closeDrop();
-            return;
-        }
-        this.pendingQuery = q;
-        this.pending = StreamerSearch.search(q);
-    }
-
-    private void finishSearch() {
-        CompletableFuture<List<StreamerSearch.Hit>> done = this.pending;
-        this.pending = null;
-        if (!this.pendingQuery.equals(this.streamerTyped.trim())) return; // 그사이 더 입력했다 — 새 검색이 곧 돈다
-        List<StreamerSearch.Hit> found = List.of();
-        this.searchFailed = false;
-        try {
-            found = done.join();
-        } catch (CompletionException | CancellationException e) {
-            LOG.warn("[wizard] 스트리머 검색 실패: {}", e.toString());
-            this.searchFailed = true;
-        }
-        this.rows = this.buildRows(this.pendingQuery, found);
-        this.activeRow = this.firstSelectable();
-    }
-
-    private List<Row> buildRows(String q, List<StreamerSearch.Hit> found) {
-        List<Row> out = new ArrayList<>();
-        for (StreamerSearch.Hit h : found) {
-            if (out.size() >= MAX_DROP_RESULTS) break;
-            out.add(new Row(h.channelName(), h.channelId(), h.sameNameCount(), false));
-        }
-        // 목록에 없는 이름도 그대로 넣을 수 있다 — 검색은 모드에 연동한 방송인 채널만 찾아 주므로, 그 밖의 진짜 치지직 채널도 넣을 수 있게. 다듬는 규칙은 설정 저장과 같다.
-        String name = P2PConfig.cleanStreamerChannel(q.startsWith("@") ? q.substring(1) : q);
-        boolean listed = out.stream().anyMatch(r -> P2PConfig.sameStreamerChannel(r.name(), name));
-        if (!name.isEmpty() && !listed) out.add(new Row(name, null, 0, true));
-        return out;
-    }
-
-    private int firstSelectable() {
-        for (int i = 0; i < this.rows.size(); i++) if (!this.isAdded(this.rows.get(i).name())) return i;
-        return -1;
-    }
-
-    private void moveActive(int dir) {
-        int n = this.rows.size();
-        if (n == 0) return;
-        int i = this.activeRow < 0 ? (dir > 0 ? -1 : 0) : this.activeRow;
-        for (int k = 0; k < n; k++) {
-            i = Math.floorMod(i + dir, n);
-            if (!this.isAdded(this.rows.get(i).name())) {
-                this.activeRow = i;
-                return;
-            }
-        }
-    }
-
-    private void choose(int index) {
-        if (index < 0 || index >= this.rows.size()) {
-            if (!this.rows.isEmpty()) this.streamerError = tr("instant-p2p.wizard.streamers.err.dup");
-            return;
-        }
-        Row r = this.rows.get(index);
-        if (this.isAdded(r.name())) {
+    // 목록에서 고른 줄을 칩으로 넣는다 — r 이 null 이면 고를 줄이 없었다(전부 이미 넣은 채널).
+    private void chooseStreamer(StreamerDropdown.Row r) {
+        if (r == null || this.isAdded(r.name())) {
             this.streamerError = tr("instant-p2p.wizard.streamers.err.dup");
             return;
         }
@@ -501,7 +394,7 @@ public class RoomWizardScreen extends Screen {
         }
         this.streamers.add(new Streamer(r.name(), r.id()));
         setValueOf(this.streamerField, ""); // 응답이 streamerTyped 를 비우고 목록을 닫는다
-        this.closeDrop();
+        this.drop.close();
         this.streamerError = "";
         this.refreshChipFields();
     }
@@ -610,25 +503,9 @@ public class RoomWizardScreen extends Screen {
         boolean enter = key == KEY_ENTER || key == KEY_KP_ENTER;
         boolean inTag = this.tagField != null && this.tagField.isFocused();
         boolean inStreamer = this.streamerField != null && this.streamerField.isFocused();
-        if (inStreamer && this.dropOpen) {
-            if (key == KEY_UP || key == KEY_DOWN) {
-                this.moveActive(key == KEY_DOWN ? 1 : -1);
-                return true;
-            }
-            if (key == KEY_ESCAPE) {
-                this.closeDrop();
-                return true;
-            }
-            if (enter) {
-                // 쉬는 중인 검색은 바로 돌리고, 결과가 와 있으면 고른 줄을 넣는다(서버 응답을 기다리는 중이면 이번 Enter 는 넘긴다)
-                if (this.searchDueTick >= 0) this.startSearch();
-                if (this.pending != null && this.pending.isDone()) this.finishSearch();
-                if (this.pending == null) this.choose(this.activeRow);
-                return true;
-            }
-        }
+        if (inStreamer && this.drop.keyPressed(key, this.streamerTyped)) return true; // 목록이 열려 있으면 ↑↓·Esc·Enter 는 목록이 받는다
         if (inStreamer && key == KEY_DOWN && !this.streamerTyped.isBlank()) {
-            this.openDrop();
+            this.drop.open();
             return true;
         }
         if (key == KEY_BACKSPACE) {
@@ -644,15 +521,15 @@ public class RoomWizardScreen extends Screen {
         }
         if (!enter) return false;
         if (inTag && !this.tagTyped.isBlank()) this.commitTag();
-        else if (inStreamer && !this.streamerTyped.isBlank()) this.openDrop(); // 적던 이름을 버리고 넘어가지 않게 — 목록을 다시 연다
+        else if (inStreamer && !this.streamerTyped.isBlank()) this.drop.open(); // 적던 이름을 버리고 넘어가지 않게 — 목록을 다시 연다
         else this.next();
         return true;
     }
 
     private boolean handleClick(double x, double y) {
-        boolean inDrop = inRect(this.dropRect, x, y);
-        if (!inDrop && this.overField(x, y)) return false; // 입력란 위는 바닐라가 처리한다(커서 위치·선택)
-        if (this.dropOpen && !inDrop && !inRect(this.streamerBoxRect, x, y)) this.closeDrop();
+        if (this.drop.click(x, y)) return true; // 목록 위 클릭은 목록이 받는다(줄을 누르면 넣는다)
+        if (this.overField(x, y)) return false; // 입력란 위는 바닐라가 처리한다(커서 위치·선택)
+        if (this.drop.isOpen() && !inRect(this.streamerBoxRect, x, y)) this.drop.close();
         for (int i = this.hits.size() - 1; i >= 0; i--) {
             Hit h = this.hits.get(i);
             if (!h.contains(x, y)) continue;
@@ -669,12 +546,29 @@ public class RoomWizardScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (this.drop.mouseScrolled(mouseX, mouseY, verticalAmount)) return true; // 검색 목록 위 휠은 목록만 넘긴다
         int max = Math.max(0, this.contentH - (this.height - FOOT_H - HEAD_H));
         if (max > 0 && mouseY >= HEAD_H && mouseY < this.height - FOOT_H) {
-            this.scrollY = Math.max(0, Math.min(max, this.scrollY - (int) Math.round(verticalAmount * SCROLL_STEP)));
+            this.scrollY = Math.max(0, Math.min(max, this.scrollY - this.wheel.pixels(verticalAmount * SCROLL_STEP)));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    /**
+     * 휠 양을 픽셀로 바꾼다 — 1픽셀이 안 되는 나머지는 버리지 않고 다음 휠에 더한다. 부드러운 휠·터치패드는 한 번에 작은 값을
+     * 여러 번 보내는데, Math.round 로 바로 바꾸면 0.5 미만은 양쪽 다 사라지고 딱 0.5 는 위로만(+1) 움직여
+     * (Math.round(-0.5) = 0) 한쪽으로만 굴러가는 일이 생긴다. 약관 화면(TermsScreen)도 같이 쓴다.
+     */
+    static final class Wheel {
+        private double rest;
+
+        int pixels(double amount) {
+            double d = amount + this.rest;
+            int px = (int) d; // 0 쪽으로 자르기 — 위·아래가 똑같다
+            this.rest = d - px;
+            return px;
+        }
     }
 
     // ======================= 그리기(버전 공통) =======================
@@ -682,7 +576,7 @@ public class RoomWizardScreen extends Screen {
     private void drawAll(Gfx g, int mouseX, int mouseY) {
         this.hits.clear();
         // 드롭다운은 맨 나중(drawOverlay)에 그린다 — 그 아래 요소가 같이 강조되지 않게 마우스를 숨긴다
-        boolean overDrop = inRect(this.dropRect, mouseX, mouseY);
+        boolean overDrop = this.drop.contains(mouseX, mouseY);
         int mx = overDrop ? -1 : mouseX, my = overDrop ? -1 : mouseY;
         int x = this.width / 2 - COL_W / 2;
         // 바탕은 바닐라 화면 배경(super 가 그린 흐림·어둠) 그대로 — 머리·꼬리는 칠하지 않는다
@@ -897,7 +791,7 @@ public class RoomWizardScreen extends Screen {
         box(g, x, y, w, CHIP_H, C_CHIP, hover ? C_BORDER_HOVER : C_BORDER);
         if (st) {
             Streamer s = this.streamers.get(i);
-            this.avatar(g, x + 2, y + 2, 10, s.name(), s.id());
+            StreamerDropdown.avatar(g, x + 2, y + 2, 10, s.name(), s.id());
             String main = this.trimTo(s.name(), CHIP_TEXT_MAX);
             g.text(main, x + 16, y + 3, C_FG);
             if (s.id() != null) g.text(this.trimTo(" (" + s.id() + ")", CHIP_TEXT_MAX), x + 16 + this.textW(main), y + 3, C_AQUA);
@@ -906,15 +800,6 @@ public class RoomWizardScreen extends Screen {
         }
         g.text("×", cx, y + 3, hover ? C_ERR : C_MUTED);
         this.hit(cx - 3, y, x + w, y + CHIP_H, () -> this.removeChip(st, i));
-    }
-
-    // 채널 첫 글자 상자 — 시안의 썸네일 자리(실 API 가 썸네일을 주면 그때 그림으로 바꾼다).
-    private void avatar(Gfx g, int x, int y, int size, String name, String id) {
-        String key = id != null ? id : name;
-        g.fill(x, y, x + size, y + size, AVATAR_COLORS[Math.floorMod(key.hashCode(), AVATAR_COLORS.length)]);
-        if (name.isEmpty()) return;
-        String letter = name.substring(0, name.offsetByCodePoints(0, 1));
-        g.textFlat(letter, x + (size - this.textW(letter) + 1) / 2, y + (size - 8) / 2 + 1, 0xFFFFFFFF);
     }
 
     private int drawGame(Gfx g, int x, int y, int mx, int my) {
@@ -993,72 +878,10 @@ public class RoomWizardScreen extends Screen {
         return y + LINE_H + 1;
     }
 
-    // 스트리머 검색 목록 — 입력란 글자 위에 오도록 다른 레이어에 맨 나중에 그린다.
+    // 스트리머 검색 목록 — 입력란 글자 위에 오도록 다른 레이어에 맨 나중에 그린다. 아래 막대(이전·다음)는 덮지 않는다.
     private void drawOverlay(Gfx g, int mx, int my) {
-        this.dropRect = null;
-        if (this.step != Step.STREAMERS || !this.dropOpen) return;
-        int x = this.dropAnchorX, y = this.dropAnchorY, w = COL_W;
-        // 아래 막대(이전·다음)는 덮지 않는다 — 작은 창에서 입력란이 아래로 밀려 자리가 없으면 목록을 그리지 않는다(클릭도 안 가로챈다).
-        int room = this.height - FOOT_H - 3 - y - 4 - ROW_HEAD_H;
-        if (room < 0) return;
-        boolean loading = this.pending != null || this.searchDueTick >= 0;
-        int fit = room / ROW_H;
-        int shown = loading ? 0 : Math.min(this.rows.size(), fit);
-        int first = !loading && this.activeRow >= shown ? Math.min(this.activeRow - shown + 1, this.rows.size() - shown) : 0;
-        int found = 0;
-        for (Row r : this.rows) if (!r.direct()) found++;
-        String head = loading ? tr("instant-p2p.wizard.streamers.searching")
-                : this.searchFailed ? tr("instant-p2p.wizard.streamers.err.failed")
-                : found == 0 ? tr("instant-p2p.wizard.streamers.none", this.pendingQuery)
-                : tr("instant-p2p.wizard.streamers.results", found);
-        int h = 2 + ROW_HEAD_H + shown * ROW_H + 2;
-        g.raise();
-        // 다른 팝업(ConfirmPopup·FilterPopup)과 같은 검정 바탕·A0A0A0 테두리, 고른 줄은 바닐라 명령어 제안처럼 노랑 글자
-        box(g, x, y, w, h, C_BOX, C_BORDER);
-        g.text(this.ellipsis(head, w - 8), x + 4, y + 3, this.searchFailed && !loading ? C_ERR : C_MUTED);
-        this.hitQuiet(x, y, x + w, y + h, () -> { }); // 드롭다운 위 클릭이 아래 요소로 새지 않게
-        // 마우스가 실제로 움직였을 때만 가리킨 줄로 옮긴다 — 커서를 목록 위에 둔 채 ↑↓ 로 고른 걸 매 프레임 덮어쓰지 않게
-        boolean moved = mx != this.dropMouseX || my != this.dropMouseY;
-        this.dropMouseX = mx;
-        this.dropMouseY = my;
-        for (int i = 0; i < shown; i++) {
-            int idx = first + i;
-            Row r = this.rows.get(idx);
-            int ry = y + 2 + ROW_HEAD_H + i * ROW_H;
-            boolean added = this.isAdded(r.name());
-            if (moved && !added && inside(mx, my, x + 1, ry, w - 2, ROW_H)) this.activeRow = idx;
-            boolean active = idx == this.activeRow;
-            if (active) g.fill(x + 1, ry, x + w - 1, ry + ROW_H, C_ROW_SEL);
-            int right = x + w - 5;
-            if (added) {
-                String a = tr("instant-p2p.wizard.streamers.added");
-                right -= this.textW(a);
-                g.text(a, right, ry + 5, C_OK);
-                right -= 4;
-            }
-            if (r.direct()) {
-                g.text(this.ellipsis(tr("instant-p2p.wizard.streamers.direct", r.name()), right - x - 9), x + 5, ry + 5,
-                        added ? C_MUTED : active ? C_YELLOW : C_AQUA);
-            } else {
-                if (r.sameNameCount() > 1) {
-                    String d = tr("instant-p2p.wizard.streamers.same_name", r.sameNameCount());
-                    int bw = this.textW(d) + 4;
-                    right -= bw;
-                    box(g, right, ry + 3, bw, 12, C_BOX, C_DIVIDER);
-                    g.text(d, right + 2, ry + 5, C_YELLOW);
-                    right -= 4;
-                }
-                this.avatar(g, x + 5, ry + 3, 12, r.name(), r.id());
-                int tx = x + 21;
-                String name = this.trimTo(r.name(), Math.max(0, right - tx));
-                g.text(name, tx, ry + 5, added ? C_MUTED : active ? C_YELLOW : C_FG);
-                tx += this.textW(name);
-                if (r.id() != null && tx < right) g.text(this.trimTo(" (" + r.id() + ")", right - tx), tx, ry + 5, C_MUTED);
-            }
-            if (!added) this.hit(x + 1, ry, x + w - 1, ry + ROW_H, () -> this.choose(idx));
-        }
-        g.lower();
-        this.dropRect = new int[]{x, y, x + w, y + h};
+        if (this.step != Step.STREAMERS) return;
+        this.drop.draw(g, this.dropAnchorX, this.dropAnchorY, COL_W, this.height - FOOT_H - 3, mx, my);
     }
 
     // ---- 그리기 조각 ----
@@ -1161,7 +984,7 @@ public class RoomWizardScreen extends Screen {
         return this.trimTo(s, w - this.textW("…")) + "…";
     }
 
-    private static void box(Gfx g, int x, int y, int w, int h, int fill, int border) {
+    static void box(Gfx g, int x, int y, int w, int h, int fill, int border) {
         g.fill(x, y, x + w, y + h, border);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
     }
@@ -1285,6 +1108,14 @@ public class RoomWizardScreen extends Screen {
 
         void textFlat(String s, int x, int y, int color) {
             this.ctx.text(this.font, s, x, y, color, false);
+        }
+
+        int width(String s) {
+            return this.font.width(s);
+        }
+
+        String trim(String s, int w) {
+            return this.font.plainSubstrByWidth(s, Math.max(0, w));
         }
 
         void sprite(String id, int x, int y, int w, int h) {
@@ -1421,6 +1252,14 @@ public class RoomWizardScreen extends Screen {
 
         void textFlat(String s, int x, int y, int color) {
             this.ctx.drawText(this.font, s, x, y, color, false);
+        }
+
+        int width(String s) {
+            return this.font.getWidth(s);
+        }
+
+        String trim(String s, int w) {
+            return this.font.trimToWidth(s, Math.max(0, w));
         }
 
         void sprite(String id, int x, int y, int w, int h) {

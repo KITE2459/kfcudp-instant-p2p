@@ -219,6 +219,8 @@
   "instant-p2p.room_action.report": "Report this room (inappropriate title/content)",
   "instant-p2p.room_action.note": "Report if you suspect a crime - the server keeps the room record at report time.",
   "instant-p2p.report.category.title": "Room title/content",
+  "instant-p2p.report.room_heading": "Report Room",
+  "instant-p2p.report.room_name": "Room title: %s",
   "instant-p2p.report.room_note": "When reported, the server keeps the room record (titles, members), and",
   "instant-p2p.cmd.not_hosting": "§cOnly available while hosting a room.",
   "instant-p2p.cmd.player_not_found": "§cCould not find a player named %s",

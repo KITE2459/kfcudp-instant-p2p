@@ -36,6 +36,10 @@ import java.util.List;
  * 그 아래의 <b>스트리머 채널</b>은 같은 입력란·칸 모양이고 항상 or 로만 동작한다(규칙 버튼은 위쪽 태그에만 걸린다). 둘 다 최대 5개이고, 각자의 제목줄에
  * "최대 5개"가 같은 방식으로 붙는다(P2PConfig.streamerChannels, ExpelManager.streamerEntitled).
  * <p>
+ * 스트리머 채널 입력란은 방 만들기 마법사(RoomWizardScreen)의 스트리머 단계처럼 치지직 채널을 검색해 입력란 아래에 목록으로 보여 준다 — 쉼표로
+ * 적는 칸이라 지금 적고 있는 마지막 이름(마지막 쉼표 뒤)으로 찾고, 고르면(↑↓·Enter 또는 클릭) 그 이름을 바꿔 넣고 쉼표를 붙여 다음 이름을 바로
+ * 적게 한다. 목록은 마법사와 같은 부품(StreamerDropdown)이다.
+ * <p>
  * 적용을 누르면 저장하고, 공개 중인 방이 있으면 새 채널로 다시 공지한다(KfcudpClient.republishForChannelChange).
  * <p>
  * 세로 위치는 설명이 몇 줄로 접히는지, 두 칸에 칩이 몇 줄 들어가는지에 맞춰 {@link #computeLayout}이 위에서부터 빈틈 없이 계산한다. 칩 줄 수가 바뀌면
@@ -113,6 +117,9 @@ public class ChannelScreen extends Screen {
 
     // computeLayout 이 채우는 세로 위치(위에서부터 차례로).
     private int titleY, descY, ruleY, fieldY, chipsY, streamerLabelY, streamerFieldY, streamerChipY, buttonsY;
+
+    // ---- 스트리머 검색 목록(StreamerDropdown — 방 만들기 마법사와 같이 쓴다) ----
+    private final StreamerDropdown drop = new StreamerDropdown(this::isAdded, this::chooseStreamer);
 
     public ChannelScreen(Screen parent) {
         super(TITLE_TEXT);
@@ -215,6 +222,61 @@ public class ChannelScreen extends Screen {
         this.closeScreen();
     }
 
+    // ======================= 스트리머 검색 목록(버전 공통) =======================
+
+    /** 지금 적고 있는 이름 — 마지막 쉼표 뒤. */
+    private String typedName() {
+        return this.streamerText.substring(this.streamerText.lastIndexOf(',') + 1).trim();
+    }
+
+    /** 마지막 쉼표까지 — 이미 적어 둔 이름들. */
+    private String typedHead() {
+        return this.streamerText.substring(0, this.streamerText.lastIndexOf(',') + 1);
+    }
+
+    private void onStreamerInput(String text) {
+        this.streamerText = text;
+        if (P2PConfig.parseStreamerChannels(this.typedHead()).size() >= P2PConfig.MAX_STREAMER_CHANNELS) this.drop.close(); // 다 찼다
+        else this.drop.onQuery(this.typedName());
+    }
+
+    private void tickSearch() {
+        if (this.drop.isOpen() && !this.streamerField.isFocused()) this.drop.close(); // 다른 칸으로 옮기면 닫는다
+        this.drop.tick(this.typedName());
+    }
+
+    /** 이미 적어 둔 이름인지 — 지금 적고 있는 마지막 이름은 빼고 본다. */
+    private boolean isAdded(String name) {
+        return P2PConfig.parseStreamerChannels(this.typedHead()).stream().anyMatch(s -> P2PConfig.sameStreamerChannel(s, name));
+    }
+
+    /** 고른 줄의 이름으로 지금 적고 있는 이름을 바꾸고, 아직 자리가 남으면 쉼표를 붙여 다음 이름을 바로 적게 한다. */
+    private void chooseStreamer(StreamerDropdown.Row row) {
+        if (row == null || this.isAdded(row.name())) return; // 고를 줄이 없거나(전부 이미 적은 이름) 이미 적은 이름
+        String head = this.typedHead();
+        boolean more = P2PConfig.parseStreamerChannels(head).size() + 1 < P2PConfig.MAX_STREAMER_CHANNELS;
+        this.setStreamerValue(head + row.name() + (more ? "," : ""));
+        this.drop.close(); // 값을 바꾸면 응답이 다시 불려 목록이 열릴 수 있다(쉼표를 안 붙인 마지막 자리) — 그래도 닫는다
+    }
+
+    // 스트리머 입력란에 초점이 있을 때만 목록이 키를 받는다(↑↓·Esc·Enter).
+    private boolean handleDropKey(int key) {
+        return this.streamerField.isFocused() && this.drop.keyPressed(key, this.typedName());
+    }
+
+    // 목록 위 클릭은 목록이 받고, 목록·입력란 밖을 누르면 목록만 닫는다(클릭은 그대로 아래 위젯으로 간다).
+    private boolean handleDropClick(double x, double y) {
+        if (this.drop.click(x, y)) return true;
+        if (this.drop.isOpen() && !this.streamerField.isMouseOver(x, y)) this.drop.close();
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (this.drop.mouseScrolled(mouseX, mouseY, verticalAmount)) return true; // 목록 위 휠은 목록만 넘긴다
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
     // 닫기 메서드 이름이 Yarn(close)과 Mojang(onClose)에서 다르다.
     private void closeScreen() {
         //? if >=26.1 {
@@ -261,7 +323,7 @@ public class ChannelScreen extends Screen {
         this.streamerField.setValue(this.streamerText);
         this.streamerField.setHint(STREAMER_HINT_TEXT.copy().withStyle(ChatFormatting.DARK_GRAY));
         this.streamerField.setTooltip(Tooltip.create(STREAMER_TOOLTIP_TEXT));
-        this.streamerField.setResponder(t -> this.streamerText = t);
+        this.streamerField.setResponder(this::onStreamerInput);
         this.addRenderableWidget(this.streamerField);
 
         this.mineBuiltKey = this.mineKey();
@@ -295,6 +357,7 @@ public class ChannelScreen extends Screen {
         super.tick();
         if (!this.mineKey().equals(this.mineBuiltKey)) this.rebuildWidgets();
         else this.relayoutIfNeeded();
+        this.tickSearch();
     }
 
     @Override
@@ -317,6 +380,8 @@ public class ChannelScreen extends Screen {
             if (mine == null) context.text(this.font, MINE_LACK_TEXT, x + w - nameW, this.streamerLabelY, 0xFFFFFFFF);
         }
         this.drawChips(context, this.streamerChips(), x, this.streamerChipY);
+        this.drop.draw(new RoomWizardScreen.Gfx(context, this.font, java.util.Objects.requireNonNull(this.minecraft).level != null),
+                this.panelX(), this.streamerFieldY + 21, this.panelW(), this.height - 4, mouseX, mouseY);
     }
 
     // 라벨(흰색) 뒤에 "최대 N개"(회색, 가득 차면 노란색).
@@ -372,6 +437,22 @@ public class ChannelScreen extends Screen {
             y += LINE_H;
         }
     }
+
+    // 키·마우스 콜백 시그니처가 버전마다 달라(RoomWizardScreen 과 같은 3분기) 판정은 handleDropKey/handleDropClick 이 한다.
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent input) {
+        return this.handleDropKey(input.key()) || super.keyPressed(input);
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent click, boolean doubleClick) {
+        if (click.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && this.handleDropClick(click.x(), click.y())) return true;
+        return super.mouseClicked(click, doubleClick);
+    }
+
+    private void setStreamerValue(String s) {
+        this.streamerField.setValue(s);
+    }
     *///?} else {
     private void updateRuleLabel() {
         this.ruleButton.setMessage(Text.translatable(this.and ? "instant-p2p.channel.rule.and" : "instant-p2p.channel.rule.or"));
@@ -404,7 +485,7 @@ public class ChannelScreen extends Screen {
         this.streamerField.setText(this.streamerText);
         this.streamerField.setPlaceholder(STREAMER_HINT_TEXT.copy().formatted(Formatting.DARK_GRAY));
         this.streamerField.setTooltip(Tooltip.of(STREAMER_TOOLTIP_TEXT));
-        this.streamerField.setChangedListener(t -> this.streamerText = t);
+        this.streamerField.setChangedListener(this::onStreamerInput);
         this.addDrawableChild(this.streamerField);
 
         this.mineBuiltKey = this.mineKey();
@@ -438,6 +519,7 @@ public class ChannelScreen extends Screen {
         super.tick();
         if (!this.mineKey().equals(this.mineBuiltKey)) this.clearAndInit();
         else this.relayoutIfNeeded();
+        this.tickSearch();
     }
 
     @Override
@@ -460,6 +542,8 @@ public class ChannelScreen extends Screen {
             if (mine == null) context.drawTextWithShadow(this.textRenderer, MINE_LACK_TEXT, x + w - nameW, this.streamerLabelY, 0xFFFFFFFF);
         }
         this.drawChips(context, this.streamerChips(), x, this.streamerChipY);
+        this.drop.draw(new RoomWizardScreen.Gfx(context, this.textRenderer, java.util.Objects.requireNonNull(this.client).world != null),
+                this.panelX(), this.streamerFieldY + 21, this.panelW(), this.height - 4, mouseX, mouseY);
     }
 
     // 라벨(흰색) 뒤에 "최대 N개"(회색, 가득 차면 노란색).
@@ -523,6 +607,35 @@ public class ChannelScreen extends Screen {
         *///?} else {
         context.drawBorder(x, y, w, h, color);
         //?}
+    }
+
+    // 키·마우스 콜백 시그니처가 1.21.9 에서 바뀌었다(KeyInput·Click) — 판정은 handleDropKey/handleDropClick 이 한다.
+    //? if >=1.21.9 {
+    /*@Override
+    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+        return this.handleDropKey(input.key()) || super.keyPressed(input);
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubleClick) {
+        if (click.button() == 0 && this.handleDropClick(click.x(), click.y())) return true;
+        return super.mouseClicked(click, doubleClick);
+    }
+    *///?} else {
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return this.handleDropKey(keyCode) || super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.handleDropClick(mouseX, mouseY)) return true;
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+    //?}
+
+    private void setStreamerValue(String s) {
+        this.streamerField.setText(s);
     }
     //?}
 }

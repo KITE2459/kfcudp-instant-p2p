@@ -289,14 +289,8 @@ public class CustomRoomScreen extends Screen {
         }
         this.titleField.visible = this.publicRoom;
         this.addRenderableWidget(this.titleField);
-        this.titleField.setResponder(text -> {
-            // 방 목록 칸에 들어가는 폭까지만 — 넘치면 잘라 다시 넣는다(다시 불린 응답은 폭 안이라 여기서 끝).
-            if (this.font.width(text) > RoomListScreen.TITLE_TEXT_W) {
-                this.titleField.setValue(this.font.plainSubstrByWidth(text, RoomListScreen.TITLE_TEXT_W));
-                return;
-            }
-            this.refreshSettingsApplyButton();
-        });
+        // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막는다 — 방 목록 칸보다 길면 칸에서 끝이 …로 줄어 보인다(RoomListScreen.fitTitle).
+        this.titleField.setResponder(text -> this.refreshSettingsApplyButton());
 
         // Checkbox.Builder.build()의 tooltip()은 라벨이 한 줄을 넘칠 때만(overflowsRowLimit) 실제로
         // setTooltip을 불러준다(바이트코드로 확인) — 우리 라벨은 전부 한 줄이라 빌더로는 절대 안 뜬다.
@@ -441,14 +435,8 @@ public class CustomRoomScreen extends Screen {
         }
         this.titleField.visible = this.publicRoom;
         this.addDrawableChild(this.titleField);
-        this.titleField.setChangedListener(text -> {
-            // 방 목록 칸에 들어가는 폭까지만 — 넘치면 잘라 다시 넣는다(다시 불린 응답은 폭 안이라 여기서 끝).
-            if (this.textRenderer.getWidth(text) > RoomListScreen.TITLE_TEXT_W) {
-                this.titleField.setText(this.textRenderer.trimToWidth(text, RoomListScreen.TITLE_TEXT_W));
-                return;
-            }
-            this.refreshSettingsApplyButton();
-        });
+        // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막는다 — 방 목록 칸보다 길면 칸에서 끝이 …로 줄어 보인다(RoomListScreen.fitTitle).
+        this.titleField.setChangedListener(text -> this.refreshSettingsApplyButton());
 
         this.addDrawableChild(
                 CheckboxWidget.builder(PUBLIC_TEXT, this.textRenderer)
@@ -595,14 +583,8 @@ public class CustomRoomScreen extends Screen {
         }
         this.titleField.visible = this.publicRoom;
         this.addDrawableChild(this.titleField);
-        this.titleField.setChangedListener(text -> {
-            // 방 목록 칸에 들어가는 폭까지만 — 넘치면 잘라 다시 넣는다(다시 불린 응답은 폭 안이라 여기서 끝).
-            if (this.textRenderer.getWidth(text) > RoomListScreen.TITLE_TEXT_W) {
-                this.titleField.setText(this.textRenderer.trimToWidth(text, RoomListScreen.TITLE_TEXT_W));
-                return;
-            }
-            this.refreshSettingsApplyButton();
-        });
+        // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막는다 — 방 목록 칸보다 길면 칸에서 끝이 …로 줄어 보인다(RoomListScreen.fitTitle).
+        this.titleField.setChangedListener(text -> this.refreshSettingsApplyButton());
 
         this.addDrawableChild(
                 CheckboxWidget.builder(PUBLIC_TEXT, this.textRenderer)

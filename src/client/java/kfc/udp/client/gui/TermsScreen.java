@@ -95,6 +95,7 @@ public class TermsScreen extends Screen {
     private final List<Integer> chapterY = new ArrayList<>();
     private final List<Hit> hits = new ArrayList<>();
     private int laidOutW = -1, contentH, scrollY, maxScroll, viewH;
+    private final RoomWizardScreen.Wheel wheel = new RoomWizardScreen.Wheel();
 
     /** @param fromConsent 동의 창에서 열었으면 true — 아래 버튼이 [돌아가기]가 된다 */
     public TermsScreen(Screen parent, boolean fromConsent) {
@@ -377,7 +378,7 @@ public class TermsScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (this.maxScroll > 0) return this.scrollBy(-(int) Math.round(verticalAmount * LINE_H * 3));
+        if (this.maxScroll > 0) return this.scrollBy(-this.wheel.pixels(verticalAmount * LINE_H * 3));
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 

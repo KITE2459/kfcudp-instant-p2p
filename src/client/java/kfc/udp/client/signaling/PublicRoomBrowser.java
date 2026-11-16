@@ -229,9 +229,11 @@ public final class PublicRoomBrowser {
 
     /** 디버그: 방 목록 레이아웃 확인용 가짜 방 수(-Dkfcudp.debug.fakeRooms=84). 누르면 입장 직전 확인에서 "삭제됨"이 된다(서버 목록에 없는 코드). */
     private static final int FAKE_ROOMS = Integer.getInteger("kfcudp.debug.fakeRooms", 0);
-    /** 폭 제한 끝까지 찬 제목(한글 12자·영문 18자)과 짧은 제목을 섞는다. */
+    /** 짧은 제목, 방 칸에 딱 차는 제목(한글 12자·영문 18자), 칸을 넘는 긴 제목(글자 수 상한 32자까지 — 칸에서 끝이 …로 줄어든다)을 섞는다. */
     private static final String[] FAKE_TITLES = {
-            "야생 같이해요", "가나다라마바사아자차카타", "Survival SMP", "ABCDEFGHIJKLMNOPQR", "건축", "Room - Dummy"};
+            "야생 같이해요", "가나다라마바사아자차카타", "Survival SMP", "ABCDEFGHIJKLMNOPQR", "건축", "Room - Dummy",
+            "주말마다 함께하는 느긋한 야생 서버, 초보자도 환영해요", "[공방] 하드코어 같이 하실 분 구합니다 8명까지",
+            "Chill survival SMP, newbies OK!!", "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"};
     private Snapshot fakeSnapshot;
     private Snapshot fakeSource;
     private String fakeChannel;

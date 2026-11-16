@@ -769,6 +769,15 @@ public class KfcudpClient implements ClientModInitializer {
                 java.util.List<Button> tabs = kfc.udp.client.gui.MultiplayerTabs.buttons(scaledWidth, () -> { },
                         () -> kfcudp$openWithSafetyWarning(client, screen, new RoomListScreen(screen)));
                 Screens.getWidgets(screen).addAll(tabs);
+                // 바닐라 서버 목록을 탭 줄 바로 아래(BOTTOM)부터 시작하게 올린다 — 숨긴 제목 자리(32·33)의 틈을 없애 목록 위 구분선이
+                // 탭 줄 구분선과 같은 줄에 오게 한다(방 목록 화면과 같은 모양). 아래 끝은 그대로 둔다. 창 크기가 바뀌면 바닐라가
+                // 목록을 원래 자리로 되돌리지만 이 콜백도 다시 불려 다시 올린다.
+                for (net.minecraft.client.gui.components.AbstractWidget w : Screens.getWidgets(screen)) {
+                    if (w instanceof net.minecraft.client.gui.screens.multiplayer.ServerSelectionList list) {
+                        list.updateSizeAndPosition(list.getWidth(), list.getBottom() - kfc.udp.client.gui.MultiplayerTabs.BOTTOM,
+                                kfc.udp.client.gui.MultiplayerTabs.BOTTOM);
+                    }
+                }
                 kfcudp$injectedWidgets.put(screen, new java.util.ArrayList<net.minecraft.client.gui.components.AbstractWidget>(tabs));
                 // 탭 그림은 화면 그리기가 끝난 뒤에 얹는다. 창 크기가 바뀌면 이 콜백이 다시 등록될 수 있어서,
                 // 가장 최근 등록분(token)만 그리게 해 두 번 겹쳐 그리지 않는다.
@@ -1001,6 +1010,13 @@ public class KfcudpClient implements ClientModInitializer {
                 java.util.List<ButtonWidget> tabs = kfc.udp.client.gui.MultiplayerTabs.buttons(scaledWidth, () -> { },
                         () -> kfcudp$openWithSafetyWarning(client, screen, new RoomListScreen(screen)));
                 Screens.getButtons(screen).addAll(tabs);
+                // 바닐라 서버 목록을 탭 줄 바로 아래부터 시작하게 올린다. 26.1 분기 주석 참고.
+                for (net.minecraft.client.gui.widget.ClickableWidget w : Screens.getButtons(screen)) {
+                    if (w instanceof net.minecraft.client.gui.screen.multiplayer.MultiplayerServerListWidget list) {
+                        list.position(list.getWidth(), list.getBottom() - kfc.udp.client.gui.MultiplayerTabs.BOTTOM,
+                                kfc.udp.client.gui.MultiplayerTabs.BOTTOM);
+                    }
+                }
                 kfcudp$injectedWidgets.put(screen, new java.util.ArrayList<net.minecraft.client.gui.widget.ClickableWidget>(tabs));
                 Object token = new Object();
                 kfcudp$tabRenderTokens.put(screen, token);

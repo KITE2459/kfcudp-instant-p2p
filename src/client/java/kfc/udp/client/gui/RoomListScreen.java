@@ -139,10 +139,10 @@ public class RoomListScreen extends Screen {
     private static final int COUNT_GAP = 4;
     /** 방송 허용 표시(작은 TV, drawBroadcastIcon) 크기와 색 — 칸 둘째 줄 인원 바로 왼쪽. */
     private static final int BADGE_W = 9, BADGE_H = 8, BADGE_COLOR = 0xFF55FFFF;
-    /** 방 제목이 차지할 수 있는 폭 = 칸에서 핑 막대·차단 버튼 앞 글자 영역. 글자 수가 아니라 폭으로 막아서
-     * 한글(9px)은 12자, 영문(대부분 6px)은 18자 안팎까지 들어간다 — CustomRoomScreen 제목 입력란이 이 폭으로 막는다. */
-    public static final int TITLE_TEXT_W = CELL_W - 6 - (3 + BLOCK_BTN + 3 + PING_W + 2);
-    /** 폭 제한과 별개로 공지 payload가 커지지 않게 거는 글자 수 상한(좁은 글자만 쓰는 경우 대비). */
+    /** 방 제목이 차지할 수 있는 폭 = 칸에서 핑 막대·차단 버튼 앞 글자 영역. 한글(9px)은 12자, 영문(대부분 6px)은 18자 안팎 —
+     * 입력은 이 폭으로 막지 않고(MAX_TITLE_LENGTH 글자까지 쓸 수 있다) 넘치는 제목은 칸에서 끝을 …로 줄인다(fitTitle). */
+    private static final int TITLE_TEXT_W = CELL_W - 6 - (3 + BLOCK_BTN + 3 + PING_W + 2);
+    /** 방 제목 글자 수 상한 — 공지 payload가 커지지 않게. 서버는 100자까지 받는다(lobbyguard cleanText). */
     public static final int MAX_TITLE_LENGTH = 32;
     static final int DIVIDER_COLOR = 0xFF555555;
     /** 두 구분선 사이(방 목록 섹션) 배경을 살짝 어둡게 — 기존 마크 멀티플레이/LAN
@@ -299,8 +299,8 @@ public class RoomListScreen extends Screen {
         this.codeRowY = this.bottomRowY - 24;
         this.divider2Y = this.height - BOTTOM_H;
 
-        // 맨 위 탭 줄 — 이 화면이 '커스텀 방' 탭이고, '서버 목록'은 부모(바닐라 멀티플레이 화면)로 돌아간다.
-        for (Button tab : MultiplayerTabs.buttons(this.width, this::onClose, () -> { })) this.addRenderableWidget(tab);
+        // 맨 위 탭 줄 — 이 화면이 '커스텀 방' 탭이고, '서버 목록'은 부모(바닐라 멀티플레이 화면)로 돌아간다. ESC 는 메인 메뉴로 간다(onClose).
+        for (Button tab : MultiplayerTabs.buttons(this.width, this::backToServerList, () -> { })) this.addRenderableWidget(tab);
 
         // 찾기 줄 — 검색창(왼쪽)·[새로고침]·[필터](오른쪽). [새로고침]은 목록을 처음부터 새로 받는다(onRefresh).
         // 어떤 방을 볼지(태그·채널, 방송 필터, 다른 버전 숨기기)는 전부 필터 창
@@ -439,7 +439,7 @@ public class RoomListScreen extends Screen {
         this.codeRowY = this.bottomRowY - 24;
         this.divider2Y = this.height - BOTTOM_H;
 
-        for (ButtonWidget tab : MultiplayerTabs.buttons(this.width, this::close, () -> { })) this.addDrawableChild(tab);
+        for (ButtonWidget tab : MultiplayerTabs.buttons(this.width, this::backToServerList, () -> { })) this.addDrawableChild(tab);
 
         this.searchField = new TextFieldWidget(this.textRenderer, cx - 155, TOOLBAR_Y, SEARCH_FIELD_W, 20, SEARCH_LABEL_TEXT);
         this.searchField.setMaxLength(32);
@@ -1474,7 +1474,6 @@ public class RoomListScreen extends Screen {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.font, this.width, mouseX, mouseY, true);
         drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
-        context.fill(0, MultiplayerTabs.BOTTOM, this.width, MultiplayerTabs.BOTTOM + 1, DIVIDER_COLOR);
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
         // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
         // 사이는 배경을 살짝 어둡게(MIDDLE_SECTION_BG) 칠해 목록 섹션이 구분되게 한다.
@@ -1502,8 +1501,8 @@ public class RoomListScreen extends Screen {
             boolean otherVersion = !r.sameVersion();
             context.fill(x, y, x + CELL_W, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
             context.outline(x, y, CELL_W, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
-            // 제목은 MAX_TITLE_LENGTH로 막지만 다른 클라이언트가 보낸 값이라 폭으로도 한 번 더 자른다.
-            context.text(this.font, this.font.plainSubstrByWidth(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
+            // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막아 칸 폭을 넘을 수 있다 — 넘치면 끝을 …로 줄인다.
+            context.text(this.font, this.fitTitle(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
             if (closed) {
                 context.text(this.font, REMOVED_TEXT.getString(), x + 6, y + 13, 0xFFFF5555);
             } else {
@@ -1558,7 +1557,6 @@ public class RoomListScreen extends Screen {
         super.render(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
         drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
-        context.fill(0, MultiplayerTabs.BOTTOM, this.width, MultiplayerTabs.BOTTOM + 1, DIVIDER_COLOR);
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
         // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
         // 사이는 배경을 살짝 어둡게(MIDDLE_SECTION_BG) 칠해 목록 섹션이 구분되게 한다.
@@ -1586,8 +1584,8 @@ public class RoomListScreen extends Screen {
             boolean otherVersion = !r.sameVersion();
             context.fill(x, y, x + CELL_W, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
             context.drawStrokedRectangle(x, y, CELL_W, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
-            // 제목은 MAX_TITLE_LENGTH로 막지만 다른 클라이언트가 보낸 값이라 폭으로도 한 번 더 자른다.
-            context.drawTextWithShadow(this.textRenderer, this.textRenderer.trimToWidth(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
+            // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막아 칸 폭을 넘을 수 있다 — 넘치면 끝을 …로 줄인다.
+            context.drawTextWithShadow(this.textRenderer, this.fitTitle(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
             if (closed) {
                 context.drawTextWithShadow(this.textRenderer, REMOVED_TEXT.getString(), x + 6, y + 13, 0xFFFF5555);
             } else {
@@ -1642,7 +1640,6 @@ public class RoomListScreen extends Screen {
         super.render(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
         drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
-        context.fill(0, MultiplayerTabs.BOTTOM, this.width, MultiplayerTabs.BOTTOM + 1, DIVIDER_COLOR);
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
         // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
         // 사이는 배경을 살짝 어둡게(MIDDLE_SECTION_BG) 칠해 목록 섹션이 구분되게 한다.
@@ -1670,8 +1667,8 @@ public class RoomListScreen extends Screen {
             boolean otherVersion = !r.sameVersion();
             context.fill(x, y, x + CELL_W, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
             context.drawBorder(x, y, CELL_W, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
-            // 제목은 MAX_TITLE_LENGTH로 막지만 다른 클라이언트가 보낸 값이라 폭으로도 한 번 더 자른다.
-            context.drawTextWithShadow(this.textRenderer, this.textRenderer.trimToWidth(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
+            // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막아 칸 폭을 넘을 수 있다 — 넘치면 끝을 …로 줄인다.
+            context.drawTextWithShadow(this.textRenderer, this.fitTitle(r.title(), textW), x + 6, y + 3, closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF);
             if (closed) {
                 context.drawTextWithShadow(this.textRenderer, REMOVED_TEXT.getString(), x + 6, y + 13, 0xFFFF5555);
             } else {
@@ -1928,33 +1925,44 @@ public class RoomListScreen extends Screen {
     }
     *///?}
 
-    // 16×16 텍스처 한 장(아래 줄 [규칙·약관] 버튼의 책 그림 = 바닐라 책 아이템 그림) — 그리는 API 가 1.21.2·1.21.6·26.x 에서 바뀌어 넷으로 나눈다
-    // (RoomWizardScreen.Gfx 의 구분선 그리기와 같은 호출).
+    // 텍스처 한 장(texW×texH 를 w×h 에 바둑판으로 — 탭 줄의 머리 구분선·메뉴 바탕) — 그리는 API 가 1.21.2·1.21.6·26.x 에서
+    // 바뀌어 넷으로 나눈다(RoomWizardScreen.Gfx 의 구분선 그리기와 같은 호출).
     //? if >=26.1 {
-    /*static void drawIcon16(GuiGraphicsExtractor context, String texture, int x, int y) {
+    /*static void drawTexture(GuiGraphicsExtractor context, String texture, int x, int y, int w, int h, int texW, int texH) {
         context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.resources.Identifier.withDefaultNamespace(texture), x, y, 0f, 0f, 16, 16, 16, 16);
+                net.minecraft.resources.Identifier.withDefaultNamespace(texture), x, y, 0f, 0f, w, h, texW, texH);
+    }
+
+    static void drawIcon16(GuiGraphicsExtractor context, String texture, int x, int y) {
+        drawTexture(context, texture, x, y, 16, 16, 16, 16);
     }
     *///?}
     //? if >=1.21.6 <26.1 {
-    /*static void drawIcon16(DrawContext context, String texture, int x, int y) {
+    /*static void drawTexture(DrawContext context, String texture, int x, int y, int w, int h, int texW, int texH) {
         context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, 16, 16, 16, 16);
+                net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, w, h, texW, texH);
     }
     *///?}
     //? if >=1.21.2 <1.21.6 {
-    static void drawIcon16(DrawContext context, String texture, int x, int y) {
+    static void drawTexture(DrawContext context, String texture, int x, int y, int w, int h, int texW, int texH) {
         context.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured,
-                net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, 16, 16, 16, 16);
+                net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, w, h, texW, texH);
     }
     //?}
     //? if <1.21.2 {
-    /*static void drawIcon16(DrawContext context, String texture, int x, int y) {
+    /*static void drawTexture(DrawContext context, String texture, int x, int y, int w, int h, int texW, int texH) {
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        context.drawTexture(net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, 16, 16, 16, 16);
+        context.drawTexture(net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, w, h, texW, texH);
         com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
     *///?}
+
+    // 16×16 텍스처 한 장(아래 줄 [규칙·약관] 버튼의 책 그림 = 바닐라 책 아이템 그림).
+    //? if <26.1 {
+    static void drawIcon16(DrawContext context, String texture, int x, int y) {
+        drawTexture(context, texture, x, y, 16, 16, 16, 16);
+    }
+    //?}
 
     // 가로 스크롤바 — 바닐라 서버 목록의 세로 스크롤바 스프라이트(widget/scroller[_background], 6px 폭 nine-slice)를
     // 6×len 세로로 그린 뒤 시계 방향 90° 돌려 len×6 가로로 눕힌다. 행렬 API가 1.21.6(MatrixStack → Matrix3x2fStack)에서,
@@ -2008,15 +2016,37 @@ public class RoomListScreen extends Screen {
 
     //?}
 
+    // ESC 는 메인 메뉴로 바로 간다 — 이 화면은 멀티플레이 화면의 한 탭이라 부모(서버 목록)로 가면 ESC 를 두 번 눌러야 나간다.
+    // 서버 목록으로는 맨 위 [서버 목록] 탭(backToServerList)으로 간다.
     //? if >=26.1 {
     /*@Override
     public void onClose() {
+        Objects.requireNonNull(this.minecraft).setScreenAndShow(new net.minecraft.client.gui.screens.TitleScreen());
+    }
+
+    private void backToServerList() {
         Objects.requireNonNull(this.minecraft).setScreenAndShow(this.parent);
+    }
+
+    // 칸 폭을 넘는 제목은 끝을 …로 줄인다.
+    private String fitTitle(String title, int w) {
+        if (this.font.width(title) <= w) return title;
+        return this.font.plainSubstrByWidth(title, w - this.font.width("…")) + "…";
     }
     *///?} else {
     @Override
     public void close() {
+        Objects.requireNonNull(this.client).setScreen(new net.minecraft.client.gui.screen.TitleScreen());
+    }
+
+    private void backToServerList() {
         Objects.requireNonNull(this.client).setScreen(this.parent);
+    }
+
+    // 칸 폭을 넘는 제목은 끝을 …로 줄인다.
+    private String fitTitle(String title, int w) {
+        if (this.textRenderer.getWidth(title) <= w) return title;
+        return this.textRenderer.trimToWidth(title, w - this.textRenderer.getWidth("…")) + "…";
     }
     //?}
 }

@@ -271,6 +271,22 @@ public final class HostEventLog {
         }
     }
 
+    /** 모루로 아이템 이름을 바꿨다(결과물을 꺼낼 때) — 이름이 그대로면(수리·마법 부여만) 남기지 않는다. 바닐라 이름 상한은 50자다. */
+    public static void anvil(String uuid, String nick, String item, String before, String after) {
+        try {
+            if (before.equals(after)) return;
+            JsonObject o = new JsonObject();
+            o.addProperty("k", "anvil");
+            o.addProperty("by", uuid);
+            o.addProperty("nick", clip(nick, 32));
+            o.addProperty("item", clip(item, 48));
+            o.addProperty("before", clip(before, 64));
+            o.addProperty("after", clip(after, 64));
+            emit(o);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     /** 책을 썼거나 서명했다 — beforeJson/afterJson 은 {@link BookSnapshot#describeStack} 의 결과(책이 아니면 빈 문자열). */
     public static void book(String uuid, String nick, int slot, String beforeJson, String afterJson) {
         try {

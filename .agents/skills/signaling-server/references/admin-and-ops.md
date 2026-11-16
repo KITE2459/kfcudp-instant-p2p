@@ -1,6 +1,6 @@
 # Admin web page, test server badges, block screen
 
-**Admin web page** (`/admin`, `cmd/server/admin/`, embedded): vanilla HTML/JS, served **only to loopback without `X-Forwarded-For`**
+**Admin web page** (`/admin`, `cmd/server/admin/`, embedded): the React build of `signaling thing/admin-web` (a copy of its `dist/`; rebuild it before deploying or the old screens ship), served **only to loopback without `X-Forwarded-For`**
 (`localDirect`) and with a loopback `Host` — reach it through an SSH tunnel (a local port forwarded to the server's loopback listener →
 `http://localhost:<port>/admin`). Views: report queue (chat context, ban/dismiss/forward), live, search, per-user
 (same-IP accounts, ban toggle, **report history**: reports received/filed with their decisions + active sanctions — numbers for reference only, `/reports?reporter=` / `?target=`), bans, stats. It shows attacker-controlled text (nicknames, chat, titles), so **never use innerHTML** —

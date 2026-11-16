@@ -219,6 +219,8 @@
   "instant-p2p.room_action.report": "이 방 신고 (제목·내용이 부적절)",
   "instant-p2p.room_action.note": "범죄가 의심되면 신고하세요 — 서버가 신고 때의 방 기록을 보관합니다.",
   "instant-p2p.report.category.title": "방 제목·내용",
+  "instant-p2p.report.room_heading": "방 신고",
+  "instant-p2p.report.room_name": "방 제목: %s",
   "instant-p2p.report.room_note": "신고하면 서버가 방 기록(제목 이력·접속자)을 보관하고,",
   "instant-p2p.cmd.not_hosting": "§c방을 열어 둔 동안에만 사용할 수 있습니다",
   "instant-p2p.cmd.player_not_found": "§c%s 라는 플레이어를 찾을 수 없습니다",
