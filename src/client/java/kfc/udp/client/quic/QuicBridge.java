@@ -120,7 +120,8 @@ public final class QuicBridge {
     static String clientInfo() {
         return "v=" + java.net.URLEncoder.encode(P2PConfig.MOD_VERSION, java.nio.charset.StandardCharsets.UTF_8)
                 + "&mc=" + java.net.URLEncoder.encode(P2PConfig.MC_VERSION, java.nio.charset.StandardCharsets.UTF_8)
-                + "&j=" + java.net.URLEncoder.encode(Runtime.version().toString(), java.nio.charset.StandardCharsets.UTF_8) // 내 Java 버전 — 서버가 최소 버전(-min-java)과 대조한다
+                + "&j=" + java.net.URLEncoder.encode(Runtime.version().toString(), java.nio.charset.StandardCharsets.UTF_8)
+                + "&jf=" + (kfc.udp.client.JreGuard.isFixed() ? 1 : 0) // CVE 수정 여부(JreGuard) — 서버는 이게 1이면 j= 버전 표를 보지 않는다
                 + "&b=" + kfc.udp.client.signaling.BuildProof.sha256(); // 내 jar 해시 — 공식 빌드 대조용 신호(BuildProof)
     }
 
