@@ -23,7 +23,7 @@ import javax.net.ssl.X509TrustManager;
 /**
  * CVE-2026-91403(eMudhra 중간 CA 개인키 유출) 이 고쳐지지 않은 Java 에서는 게임을 시작하지 않는다.
  * 고치는 방식이 벤더마다 다르다 — Oracle·Corretto·Zulu 는 JDK 의 blocked.certs 에 인증서 지문을 넣고, Temurin 은 cacerts 에서 루트를 뺀다 — 그래서 버전 번호나
- * 파일 내용을 보지 않고 결과를 본다: 침해된 중간 CA 가 발급한 공식 시험 체인(emudhra.we-have-a-problem.com 의 chains.zip, 리소스 emudhra-chains.pem)을 내 JDK 의
+ * 파일 내용을 보지 않고 결과를 본다: 침해된 중간 CA 가 발급한 공식 시험 체인(emudhra.we-have-a-problem.com 의 chains.zip, 리소스 emudhra-chains.txt)을 내 JDK 의
  * 기본 신뢰 저장소로 검증해서 하나라도 통과하면 고쳐지지 않은 Java 다. 네트워크도 공격도 쓰지 않는다(체인은 jar 안에 있다).
  * 시험 체인의 리프는 만료되므로 검증 기준 시각은 체인 안 인증서 중 가장 늦은 notBefore 다음 날로 고정한다.
  * 신뢰 저장소를 못 읽는 등 판정할 수 없는 런타임은 막지 않는다.
@@ -32,7 +32,7 @@ public final class JreGuard {
 
     private static final String REASON_URL = "https://www.oracle.com/security-alerts/alert-cve-2026-91403.html";
     private static final String DOWNLOAD_URL = "https://adoptium.net/temurin/releases/";
-    private static final String CHAINS = "/assets/instant-p2p/emudhra-chains.pem";
+    private static final String CHAINS = "/assets/instant-p2p/emudhra-chains.txt";
 
     private static Boolean fixed; // null = 아직 안 봤다
 
