@@ -370,7 +370,10 @@ public final class PublicRoomBrowser {
                     .newBuilder(java.net.URI.create(MojangAuth.withToken(P2PConfig.SIGNALING_HTTP_URL + q.query())))
                     .timeout(java.time.Duration.ofSeconds(8)).GET();
             if (conditional) req.header("If-None-Match", cur.etag());
+            long sentAt = System.nanoTime();
             java.net.http.HttpResponse<String> res = HTTP.send(req.build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            // 방 목록이 HTTP 로 바뀐 뒤로는 웹소켓이 없어서 핑 막대의 표본이 접속을 한 번 시도해야 생겼다 — 이 왕복 시간도 표본으로 쓴다(최솟값을 쓰므로 첫 TLS 핸드셰이크가 낀 값은 곧 밀려난다).
+            if (res.statusCode() == 200 || res.statusCode() == 304) SignalingRtt.record((System.nanoTime() - sentAt) / 1_000_000);
             if (res.statusCode() == 200) {
                 Page p = parse(res.body());
                 publish(e, q, p.rooms(), p.more(), res.headers().firstValue("ETag").orElse(null));

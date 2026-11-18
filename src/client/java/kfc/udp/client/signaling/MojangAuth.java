@@ -240,7 +240,14 @@ public final class MojangAuth {
                 .timeout(Duration.ofSeconds(10))
                 .GET()
                 .build();
-        return CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
+        // 서버의 요청 속도 제한(429) — 인증·중계 계정은 한 번 실패하면 중계 없이/토큰 없이 접속하게 되므로, 잠깐 기다렸다가 두 번까지 다시 묻는다.
+        HttpResponse<String> res = CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
+        for (int i = 0; i < 2 && res.statusCode() == 429; i++) {
+            long sec = res.headers().firstValueAsLong("Retry-After").orElse(2);
+            Thread.sleep(Math.min(Math.max(sec, 1), 4) * 1000L + (long) (Math.random() * 400));
+            res = CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
+        }
+        return res;
     }
 
     /** 지금 로그인한 계정의 UUID(없으면 null) — 동의 기록을 계정별로 구분하는 데 쓴다. */

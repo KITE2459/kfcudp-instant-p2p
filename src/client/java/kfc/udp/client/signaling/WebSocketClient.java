@@ -52,6 +52,30 @@ public abstract class WebSocketClient {
      * 실패 시 예외를 던진다 (호출자가 재시도 판단).
      */
     public void connect() throws Exception {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                connectOnce();
+                return;
+            } catch (IOException e) {
+                // 서버의 접속 속도 제한(429) — 잠깐 기다리면 풀린다. 사용자에게 바로 오류를 보이지 않고 두 번까지 조용히 다시 붙는다.
+                long wait = retryAfterMs(e.getMessage());
+                if (wait < 0 || attempt >= 2 || closedByUser) throw e;
+                LOG.debug("[ws] 429 — {}ms 뒤 다시 시도({}/2)", wait, attempt + 1);
+                Thread.sleep(wait);
+            }
+        }
+    }
+
+    /** 핸드셰이크 실패 메시지가 429 면 기다릴 시간(ms, 상한 4초), 아니면 -1. */
+    static long retryAfterMs(String message) {
+        if (message == null || !message.contains("handshake failed: HTTP/1.1 429")) return -1;
+        long sec = 2;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("retry=(\\d{1,4})").matcher(message);
+        if (m.find()) sec = Long.parseLong(m.group(1));
+        return Math.min(Math.max(sec, 1), 4) * 1000L + (long) (Math.random() * 400);
+    }
+
+    private void connectOnce() throws Exception {
         URI uri = URI.create(url);
         boolean tls = "wss".equalsIgnoreCase(uri.getScheme());
         String host = uri.getHost();
@@ -110,16 +134,17 @@ public abstract class WebSocketClient {
             String statusLine = readHeaderLine(in);
             if (statusLine == null || !statusLine.startsWith("HTTP/1.1 101")) {
                 // 서버가 거절 사유를 헤더로 알려 준다(X-Reject, X-Reject-Until) — 사용자에게 이유를 보여 주려고 메시지에 싣는다(Reject).
-                String reject = null, until = null, hl;
+                String reject = null, until = null, retry = null, hl;
                 for (int i = 0; i < 40 && (hl = readHeaderLine(in)) != null && !hl.isEmpty(); i++) {
                     int c = hl.indexOf(':');
                     if (c <= 0) continue;
                     String name = hl.substring(0, c).trim(), value = hl.substring(c + 1).trim();
                     if (name.equalsIgnoreCase("X-Reject")) reject = value;
                     else if (name.equalsIgnoreCase("X-Reject-Until")) until = value;
+                    else if (name.equalsIgnoreCase("Retry-After")) retry = value;
                 }
                 throw new IOException("handshake failed: " + statusLine
-                        + (reject != null ? " reject=" + reject : "") + (until != null ? " until=" + until : ""));
+                        + (reject != null ? " reject=" + reject : "") + (until != null ? " until=" + until : "") + (retry != null ? " retry=" + retry : ""));
             }
             String accept = null;
             String line;

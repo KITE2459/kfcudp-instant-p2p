@@ -213,7 +213,8 @@ public final class Roles {
     }
 
     private static boolean verifySignature(String body, String sigB64) {
-        if (sigB64 == null || SIGNING_KEY == null) return false;
+        // Ed25519 서명은 64바이트 = base64 88자 — 길이가 다르면 디코딩하지 않는다(헤더는 밖에서 온 값, CVE-2026-114938 Base64 디코더 취약 경로를 입력 크기로 막는다).
+        if (sigB64 == null || sigB64.length() != 88 || SIGNING_KEY == null) return false;
         try {
             Signature verifier = Signature.getInstance("Ed25519");
             verifier.initVerify(SIGNING_KEY);

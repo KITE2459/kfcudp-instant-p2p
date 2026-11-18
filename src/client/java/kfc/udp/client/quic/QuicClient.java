@@ -547,6 +547,7 @@ public final class QuicClient {
                 // 서버가 이 계정·IP 를 밴했다(403) — "handshake failed: HTTP/1.1 403" 대신 이유를 알려 준다.
                 String why = kfc.udp.client.signaling.Reject.message(e.getMessage()); // 서버가 사유 코드를 붙였으면 그 사유(제재 기간 포함)
                 if (why != null) throw new IOException(why);
+                if (String.valueOf(e.getMessage()).contains(" 429")) throw new IOException(kfc.udp.client.signaling.L10n.t("err.busy")); // 자동 재시도(WebSocketClient.connect)까지 했는데도 제한에 걸렸다
                 if (String.valueOf(e.getMessage()).contains(" 426")) throw new IOException(kfc.udp.client.signaling.L10n.t("err.mod_outdated"));
                 if (String.valueOf(e.getMessage()).contains(" 403")) throw new IOException(kfc.udp.client.signaling.L10n.t("err.refused"));
                 // 토큰이 없거나 틀렸다(401) — 정품 계정으로 로그인해야 접속할 수 있다.
