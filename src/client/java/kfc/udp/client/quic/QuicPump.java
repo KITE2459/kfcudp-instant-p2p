@@ -91,20 +91,40 @@ final class QuicPump {
             try { quicIn.close(); } catch (IOException ignored) {}
             if (onClose != null) onClose.run();
         };
-        spawn(label + "-up", () -> copy(tcp.getInputStream(), quicOut, null), closeBoth);
-        spawn(label + "-down", () -> copy(quicIn, tcp.getOutputStream(), upThrottle), closeBoth);
+        // 터널이 끝난 이유를 한 줄 남긴다 — 먼저 끝난 쪽만(나머지는 그 여파다). "연결 끊김" 제보에서 어느 쪽이 먼저 닫았는지 로그만으로 가리려는 것이다.
+        final long start = System.nanoTime();
+        final java.util.concurrent.atomic.AtomicBoolean reported = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.function.BiConsumer<String, IOException> ended = (name, e) -> {
+            if (!reported.compareAndSet(false, true)) return;
+            boolean fromGame = name.endsWith("-up"); // up = 마크 → 터널 방향을 읽던 쪽. 여기서 끝났으면 마크(게임) 쪽 소켓이 먼저 닫힌 것이다
+            LOG.info("[pump] {} 터널 종료 — 먼저 끝난 쪽: {}, 사유: {}, 유지 {}초", label,
+                    fromGame ? "게임(마크) 쪽" : "터널 건너편(방장·경로) 쪽",
+                    e == null ? "정상 종료" : describe(e),
+                    String.format("%.1f", (System.nanoTime() - start) / 1e9));
+        };
+        spawn(label + "-up", () -> copy(tcp.getInputStream(), quicOut, null), closeBoth, ended);
+        spawn(label + "-down", () -> copy(quicIn, tcp.getOutputStream(), upThrottle), closeBoth, ended);
+    }
+
+    /** 예외를 짧게 — 주소가 섞여 있으면 가린다(로그에 상대 IP 를 남기지 않는다). */
+    static String describe(IOException e) {
+        String m = String.valueOf(e.getMessage()).replaceAll("\\b\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?\\b", "<ip>");
+        if (m.length() > 80) m = m.substring(0, 80);
+        return e.getClass().getSimpleName() + (m.equals("null") ? "" : ": " + m);
     }
 
     private interface Body { void run() throws IOException; }
 
-    private static void spawn(String name, Body body, Runnable onEnd) {
+    private static void spawn(String name, Body body, Runnable onEnd, java.util.function.BiConsumer<String, IOException> ended) {
         Thread t = new Thread(() -> {
+            IOException err = null;
             try {
                 body.run();
             } catch (IOException e) {
-                // 정상 종료(상대가 먼저 닫음)와 구분이 안 되므로 DEBUG — 진짜 문제는 상위에서 드러난다.
+                err = e;
                 LOG.debug("[pump] {} 종료: {}", name, e.getMessage());
             } finally {
+                ended.accept(name, err);
                 onEnd.run();
             }
         }, "quic-" + name);

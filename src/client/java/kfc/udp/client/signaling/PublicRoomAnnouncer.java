@@ -74,13 +74,21 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
 
     /** 마지막 발표에 실은 방장 RTT — 막대 수가 달라질 만큼 변했을 때만 재발표(메시지)한다. */
     private volatile long announcedRttMs = -1;
+    /** 마지막으로 공지를 보낸 시각·이 공개가 시작된 시각 — 주기적 재공지(위 생성자)가 쓴다. */
+    private volatile long lastSentMs = 0, startedMs = 0;
 
     /** 방을 연 시각(방장 시계, epoch ms) — 방 목록 정렬용. publish() 참고. */
     private volatile long openedAtMs;
 
     public PublicRoomAnnouncer() {
         scheduler.scheduleWithFixedDelay(() -> {
-            if (running && SignalingRtt.bars(SignalingRtt.currentMs()) != SignalingRtt.bars(announcedRttMs)) {
+            if (!running) return;
+            long now = System.currentTimeMillis();
+            // 서버가 공지를 거절할 수 있다(방장 연결이 서버에 아직 반영되기 전에 공지가 먼저 닿는 경우 등 — 서버 로그 "sender is not the host") — 응답이 없어서 알 수 없으니,
+            // 올린 직후 20초는 5초마다, 그 뒤로는 30초마다 같은 내용을 다시 보낸다(서버는 1초에 한 번으로 합쳐 처리하고 같은 내용이면 목록이 바뀌지 않는다).
+            // 서버가 재시작돼 색인이 비었을 때도 이걸로 돌아온다.
+            boolean resend = now - lastSentMs >= (now - startedMs < 20_000 ? 4_000 : 30_000);
+            if (resend || SignalingRtt.bars(SignalingRtt.currentMs()) != SignalingRtt.bars(announcedRttMs)) {
                 sendUpdate();
             }
         }, 5, 5, TimeUnit.SECONDS);
@@ -93,6 +101,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
                                int currentPlayers, int maxPlayers) {
         boolean firstTime = !running;
         running = true;
+        if (firstTime) startedMs = System.currentTimeMillis();
         // 방 목록은 연 시각 순(오래된 방이 앞)이다 — 같은 방을 설정 변경으로 갱신할 땐 처음 연 시각을
         // 유지해야 목록에서 자리가 안 바뀐다. 코드가 바뀌면(새 방·초대코드 재생성) 새로 잡는다.
         if (!roomCode.equals(this.roomCode)) this.openedAtMs = System.currentTimeMillis();
@@ -145,6 +154,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
             if (!running) return;
             long rtt = SignalingRtt.currentMs();
             announcedRttMs = rtt;
+            lastSentMs = System.currentTimeMillis();
             String msg = VillasMsg.roomUpdate(roomCode, title, hostNickname, P2PConfig.announcedChannel(),
                     P2PConfig.isChannelAnd(), currentPlayers, maxPlayers, P2PConfig.MC_VERSION,
                     hostUuid, P2PBanManager.encodeBannedPlayerHashes(roomCode), rtt, openedAtMs);
