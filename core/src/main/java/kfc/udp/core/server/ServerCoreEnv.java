@@ -36,7 +36,7 @@ final class ServerCoreEnv implements CoreEnv {
         };
         this.auth = new SessionAuth(cfg::signalingHttp, () -> null, session);
         this.hooks = new HostHooks() {
-            @Override public boolean relayOnlyNow() { return cfg.relayOnly; }
+            @Override public boolean relayOnlyNow() { return false; }   // 서버는 중계 강제를 못 한다(접속자가 스스로 고르는 중계는 받는다)
             @Override public void registerTunnelPort(int localPort, String realIp) {}   // 접속자 IP 매핑은 보류(밴은 다음 단계)
             @Override public void unregisterTunnelPort(int localPort) {}
             @Override public void registerConnectionType(String realIp, boolean usesRelay) {}
@@ -62,7 +62,7 @@ final class ServerCoreEnv implements CoreEnv {
     @Override public String signalingHttpUrl() { return cfg.signalingHttp(); }
     @Override public String stunUrl() { return cfg.stun; }
     @Override public String turnUrl() { return cfg.turn; }
-    @Override public boolean relayOnly() { return cfg.relayOnly; }
+    @Override public boolean relayOnly() { return false; }
     @Override public AuthProvider auth() { return auth; }
     /** 서버는 번역 파일이 없다 — 콘솔에 보일 영어 문구(시그널링이 거절한 사유 등). 모르는 키는 키 그대로. */
     private static final java.util.Map<String, String> EN = java.util.Map.ofEntries(
@@ -109,7 +109,7 @@ final class ServerCoreEnv implements CoreEnv {
         JsonObject opts = new JsonObject();
         opts.addProperty("cheats", false);
         opts.addProperty("broadcast", false);
-        opts.addProperty("relay_forced", cfg.relayOnly);
+        opts.addProperty("relay_forced", false);
         opts.addProperty("signed", platform.signedChatEnforced());
         o.add("opts", opts);
         return o.toString();

@@ -40,6 +40,13 @@ tasks.register<JavaExec>("serverProbe") {
     systemProperty("kfcudp.signaling", System.getProperty("kfcudp.signaling") ?: findProperty("signaling") as String? ?: "wss://kite-private-cloud.kro.kr")
 }
 
+// 정품 로그인 자체 시험 — 가짜 마이크로소프트·Xbox·마인크래프트 서버를 로컬에 띄워 로그인·갱신·오류 경로를 확인한다(MsLoginProbe)
+tasks.register<JavaExec>("loginProbe") {
+    group = "verification"
+    classpath = sourceSets.main.get().runtimeClasspath + configurations.compileClasspath.get()
+    mainClass = "kfc.udp.core.auth.MsLoginProbe"
+}
+
 // 하니스를 gradle 밖에서 여러 개 띄우려고 실행 클래스패스를 출력한다 — java -cp "<출력>" kfc.udp.core.server.ServerProbe ...
 tasks.register("probeClasspath") {
     doLast { println("CP=" + (sourceSets.main.get().runtimeClasspath + configurations.compileClasspath.get()).asPath) }

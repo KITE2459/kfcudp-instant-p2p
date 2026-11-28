@@ -1162,7 +1162,9 @@ final class QuicIce {
             try {
                 super.send(p);
             } catch (IOException | RuntimeException e) {
-                LOG.warn("[ice] 직접 보내기 실패: {}", e.toString()); // 주소는 남기지 않는다
+                // 닫는 중에 남은 패킷이 나가려다 실패하는 건 정상이다 — 경고로 띄우지 않는다. 주소는 남기지 않는다
+                if (ice.closed.get()) LOG.debug("[ice] 닫는 중 보내기 실패: {}", e.toString());
+                else LOG.warn("[ice] 직접 보내기 실패: {}", e.toString());
                 throw e;
             }
         }

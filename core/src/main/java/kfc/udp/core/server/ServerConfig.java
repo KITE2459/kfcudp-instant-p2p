@@ -35,8 +35,6 @@ public final class ServerConfig {
     /** 공개 방 채널(태그) — 방 목록 필터와 맞는 사람에게만 보인다. */
     public String channel = "";
     public boolean channelAnd = false;
-    /** 「중계 통신 강제」 — 직접 연결 없이 TURN 중계로만 잇는다(운영자 IP 를 접속자에게 안 알리려고). */
-    public boolean relayOnly = false;
     /** 방 정원 표시(공개 방 목록) — 0 이면 어댑터가 서버의 정원을 쓴다. */
     public int maxPlayers = 0;
     /** 시험용 — 정품 로그인 없이 서버의 오프라인 예외 목록(offline-hosts.json)에 올라 있는 닉네임을 쓴다. 비우면 정품 계정이어야 한다. */

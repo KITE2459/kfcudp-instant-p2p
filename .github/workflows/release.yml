@@ -50,7 +50,9 @@ jobs:
           ./gradlew build -Dorg.gradle.jvmargs=-Xmx5g --console=plain
       - name: checksum
         working-directory: versions/all
-        run: sha256sum "instant-p2p-$VERSION.jar" | tee SHA256SUMS
+        run: |
+          sha256sum "instant-p2p-$VERSION.jar" | tee SHA256SUMS
+          sha256sum "instant-p2p-velocity-$VERSION.jar" | tee "instant-p2p-velocity-$VERSION.jar.sha256"
       - name: update manifest (unsigned - signed on the operator's PC)
         working-directory: versions/all
         run: |
@@ -69,8 +71,11 @@ jobs:
             "" \
             "sha256: $sha" \
             "" \
+            "Velocity 프록시용 플러그인(별도 jar, Java 21 이상): instant-p2p-velocity-$VERSION.jar — sha256 은 같은 이름의 .sha256 파일" \
+            "" \
             "공개하기 전에: 운영자 PC 에서 server/tools/sign-release.sh draft $GITHUB_REF_NAME 로 매니페스트에 서명해 update-manifest.sig 를 이 초안에 올린다." \
             "공개하면 mod-publish 가 서명을 확인해 테스트 서버에 올리고 알린다. 운영은 확인 뒤 mod-publish 를 수동 실행(production 켜기)해 올린다." \
             > notes.md
           gh release create "$GITHUB_REF_NAME" "versions/all/instant-p2p-$VERSION.jar" versions/all/SHA256SUMS versions/all/update-manifest.json \
+            "versions/all/instant-p2p-velocity-$VERSION.jar" "versions/all/instant-p2p-velocity-$VERSION.jar.sha256" \
             --draft --title "$GITHUB_REF_NAME" --notes-file notes.md

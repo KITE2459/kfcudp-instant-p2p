@@ -8,6 +8,7 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyReloadEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ConsoleCommandSource;
@@ -56,6 +57,21 @@ public final class KfcudpVelocity {
                 svc.start();
             } catch (Exception ex) {
                 logger.warn("[instant-p2p] 터널을 열지 못했다(프록시는 그대로 동작한다): {}", ex.getMessage());
+            }
+        }).schedule();
+    }
+
+    /** {@code /velocity reload} — 플러그인 설정(p2p-server.json)도 다시 읽고 방을 다시 연다(콘솔 {@code p2p reload} 와 같다). */
+    @Subscribe
+    public void onReload(ProxyReloadEvent e) {
+        ServerRoomService svc = service;
+        if (svc == null) return;
+        proxy.getScheduler().buildTask(this, () -> {
+            try {
+                svc.stop();
+                svc.start();
+            } catch (Exception ex) {
+                logger.warn("[instant-p2p] 다시 열지 못했다: {}", ex.getMessage());
             }
         }).schedule();
     }

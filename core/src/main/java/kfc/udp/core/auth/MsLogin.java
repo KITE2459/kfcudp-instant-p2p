@@ -21,7 +21,11 @@ public final class MsLogin {
     private MsLogin() {}
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
-    private static final String MS = "https://login.microsoftonline.com/consumers/oauth2/v2.0/";
+    // 시험용으로 바꿀 수 있다(MsLoginProbe 가 가짜 서버를 띄운다) — 운영에서는 기본값만 쓴다
+    private static final String MS = System.getProperty("kfcudp.ms.login", "https://login.microsoftonline.com/consumers/oauth2/v2.0/");
+    private static final String XBL = System.getProperty("kfcudp.ms.xbl", "https://user.auth.xboxlive.com/user/authenticate");
+    private static final String XSTS = System.getProperty("kfcudp.ms.xsts", "https://xsts.auth.xboxlive.com/xsts/authorize");
+    private static final String MC = System.getProperty("kfcudp.ms.mc", "https://api.minecraftservices.com");
     private static final String SCOPE = "XboxLive.signin offline_access";
 
     /** 사용자에게 보여줄 안내와 폴링에 쓰는 값. */
@@ -68,17 +72,17 @@ public final class MsLogin {
 
     /** MS 액세스 토큰 → 마인크래프트 토큰과 프로필. */
     public static Minecraft toMinecraft(String msAccessToken) throws IOException, InterruptedException {
-        JsonObject xbl = postJson("https://user.auth.xboxlive.com/user/authenticate",
+        JsonObject xbl = postJson(XBL,
                 "{\"Properties\":{\"AuthMethod\":\"RPS\",\"SiteName\":\"user.auth.xboxlive.com\",\"RpsTicket\":\"d=" + msAccessToken
                         + "\"},\"RelyingParty\":\"http://auth.xboxlive.com\",\"TokenType\":\"JWT\"}");
         if (!xbl.has("Token")) throw new LoginException("Xbox Live 인증 실패");
-        JsonObject xsts = postJson("https://xsts.auth.xboxlive.com/xsts/authorize",
+        JsonObject xsts = postJson(XSTS,
                 "{\"Properties\":{\"SandboxId\":\"RETAIL\",\"UserTokens\":[\"" + xbl.get("Token").getAsString()
                         + "\"]},\"RelyingParty\":\"rp://api.minecraftservices.com/\",\"TokenType\":\"JWT\"}");
         if (!xsts.has("Token")) throw new LoginException("Xbox 인증 실패(XErr " + (xsts.has("XErr") ? xsts.get("XErr").getAsString() : "?")
                 + ") — 2148916233 은 Xbox 프로필이 없는 계정, 2148916238 은 미성년 계정(가족 설정 필요)");
         String uhs = xsts.getAsJsonObject("DisplayClaims").getAsJsonArray("xui").get(0).getAsJsonObject().get("uhs").getAsString();
-        JsonObject mc = postJson("https://api.minecraftservices.com/authentication/login_with_xbox",
+        JsonObject mc = postJson(MC + "/authentication/login_with_xbox",
                 "{\"identityToken\":\"XBL3.0 x=" + uhs + ";" + xsts.get("Token").getAsString() + "\"}");
         if (!mc.has("access_token")) {
             String why = mc.has("errorMessage") ? mc.get("errorMessage").getAsString() : mc.has("error") ? mc.get("error").getAsString() : "";
@@ -87,7 +91,7 @@ public final class MsLogin {
         }
         String token = mc.get("access_token").getAsString();
         long exp = System.currentTimeMillis() + (mc.has("expires_in") ? mc.get("expires_in").getAsLong() : 3600) * 1000L;
-        HttpResponse<String> res = HTTP.send(HttpRequest.newBuilder(URI.create("https://api.minecraftservices.com/minecraft/profile"))
+        HttpResponse<String> res = HTTP.send(HttpRequest.newBuilder(URI.create(MC + "/minecraft/profile"))
                 .timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer " + token).GET().build(), HttpResponse.BodyHandlers.ofString());
         if (res.statusCode() == 404) throw new LoginException("이 계정은 마인크래프트 자바 에디션을 가지고 있지 않다");
         JsonObject p = parse(res);

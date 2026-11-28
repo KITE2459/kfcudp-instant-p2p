@@ -134,7 +134,7 @@ public final class ServerRoomService {
         out.add("상태: " + (running ? "열림" : "닫힘") + (c.enabled ? "" : " (설정에서 꺼짐)"));
         out.add("초대 코드: " + c.inviteCode);
         out.add("이어 주는 곳: " + (c.target != null && !c.target.isBlank() ? c.target : platform.defaultTarget()));
-        out.add("공개 방: " + (c.publicRoom ? "예 — " + c.title : "아니오") + " / 중계 강제: " + (c.relayOnly ? "예" : "아니오"));
+        out.add("공개 방: " + (c.publicRoom ? "예 — " + c.title : "아니오"));
         out.add("계정: " + accountLine(c));
         out.add("접속 중: " + platform.onlinePlayers());
         return out;
