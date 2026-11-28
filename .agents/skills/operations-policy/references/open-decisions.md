@@ -17,7 +17,9 @@ section 5 (Q), review B and review C section 7.
 - Q09 money inside invite rooms (D11; the draft recommends allowing private settlement but banning trading
   businesses and illegal trades) - 2026-11-04. Settled 2026-11-15 (`decisions.md` D11): cash trading is banned in
   every room, invite rooms included.
-- Q10 players under 14 - 2026-11-04.
+- Q10 players under 14 - 2026-11-04. Wording changed by 꼴드 on 2026-11-21: the consent page and the terms no
+  longer say a guardian's consent is required; they recommend reading and agreeing together with a guardian. Whether
+  that is enough under the Korean privacy law's under-14 guardian-consent rule (PIPA art. 22-2) is still open (Q13).
 - Q11 how logging consent is collected - 2026-11-04.
 - Q12 chat content logging on or off (draft default off) - 2026-11-05 evening. Settled for public rooms on
   2026-11-14 (`decisions.md`, "AI pre-detection"); invite-room chat logging is still open.
@@ -33,7 +35,8 @@ section 5 (Q), review B and review C section 7.
   unverified.
 - Consent revision: the server accepts revision 2, the client shows revision 4 (2026-11-15). Raising the server minimum to 4 at the launch is decided (꼴드); doing it is 카이트's deploy step.
 - Invite codes: `java.util.Random` today; whether to switch to a secure generator.
-- Sanction ladder, report SLA hours, protection and appeal periods, retention numbers: draft values only (Q17, Q31).
+- Sanction ladder, report SLA hours, protection and appeal periods, retention numbers: draft values only (Q17, Q31). Exception:
+  the public-room daily metrics keep 30 days (꼴드, 2026-11-24, `decisions.md` Grade metrics).
 - `autoRestrict`: whether the signature-verified automatic restriction stays under the new policy (review C).
 
 ## Admin tool scope (review C section 7) - decide with 카이트 before building

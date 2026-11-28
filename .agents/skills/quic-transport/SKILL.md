@@ -1,9 +1,9 @@
 ---
 name: quic-transport
-description: Use when reading or changing src/client/.../quic/ (QuicBridge, QuicHost, QuicClient, QuicIce, TURN/STUN, kwik, patched NewReno, ticket auth, path recovery, TURN over TCP). Contains the invariants and past relay bugs.
+description: Use when reading or changing core/.../core/quic/ or src/client/.../quic/ (QuicBridge, QuicHost, QuicClient, QuicIce, TURN/STUN, kwik, patched NewReno, ticket auth, path recovery, TURN over TCP). Contains the invariants and past relay bugs.
 ---
 
-# QUIC transport (`src/client/.../quic/`)
+# QUIC transport (module `core`, `core/src/main/java/kfc/udp/core/quic/`; `QuicBridge` stays in `src/client/.../quic/`)
 
 - **`QuicBridge`** — static facade (`start`/`stop` for the joiner, `startHost`/`stopHost` for the host),
   and the only place that touches game state (`HostHooks` is the seam so `QuicHost` stays game-free).
@@ -39,23 +39,23 @@ description: Use when reading or changing src/client/.../quic/ (QuicBridge, Quic
   (a) refresh the allocation **and re-send ChannelBind for every bound peer** (channel bindings expire at
   600s and permissions at 300s; an allocation Refresh does not renew them — forgetting this dropped every
   relay player at ~10.5 min), and (b) release on close with a `LIFETIME=0` Refresh (UDP gives coturn no
-  close signal; leaked allocations caused `486 Allocation Quota Reached` server-wide).
+  close signal; leaked allocations caused `486 Allocation Quota Reached` server-wide)). **Host order matters:** kwik's `ServerConnector.close()` closes the socket it was given, so `QuicHost.close()` calls `agent.releaseTurn()` *before* `server.close()`; releasing after it failed with "Socket closed" and every opened/closed room (invite-code regeneration spam) leaked one allocation until the per-UUID quota (8) gave 486 to that account's next join. Leaked ones last ~10 min (coturn seems to clamp short lifetimes up to its 600 s default — inferred, not read from coturn). Test: `-Dkfcudp.dev.auto=host -Dkfcudp.dev.reopen=12` (use a fresh dev account; the quota is per UUID) and expect no `486` / `allocation 해제 실패` lines.
   **TURN over TCP:** if UDP allocate gets *no response at all*, it retries over TCP on the same port —
   client↔server only; the relay leg stays UDP. Frames are split like pion's `consumeSingleTURNFrame` (STUN =
   20+len, ChannelData = 4+len padded to 4) and **re-injected into the same UDP socket via its own loopback
   address**, so kwik and `IceSocket.receive` are unchanged (`fromServer`/`sendToServer` are the only TCP-aware
   points; the `WAKE` self-packet is filtered first). `-Dkfcudp.turn.forcetcp=true` skips UDP for testing.
-  Server side: 1.4 uses its **own coturn instance** (`use-auth-secret`; ports and deploy scripts live in `signaling thing/`).
+  Server side: 1.4 uses its **own coturn instance** (`use-auth-secret`; ports and deploy scripts live in `server/ops/`).
   TCP 80 belongs to Caddy: kro.kr shares Let's Encrypt's weekly limit, so certificates often
   come from ZeroSSL, which only validates via HTTP-01 on port 80 — don't hand 80 to TURN. The original coturn keeps static users for the legacy
   clients and must not be touched — coturn can't serve static users and `use-auth-secret` at once.
 - **Reference implementations — compare against these before changing `quic/`.** Local copies (gitignored)
-  live in `signaling thing/ref/`: `libwebrtc/m137` (the p2p/TURN code 1.2.3 actually ran — webrtc-java 0.14.0
+  live in `server/local/ref/`: `libwebrtc/m137` (the p2p/TURN code 1.2.3 actually ran — webrtc-java 0.14.0
   was built from `branch-heads/7204`, between m137 and m144, whose TURN logic is identical) and `turn`/`ice`
   (pion, Go — easier to read). Every relay bug so far was behavior these already had: TURN/STUN requests must be
   **retransmitted** (RFC 5389 §7.2.1; RTO 200ms doubling), **438 Stale Nonce → take the new NONCE and resend**
   (coturn expires nonces after 600s by default), and never touch the shared socket's `SO_TIMEOUT` while kwik reads it.
-- **Patched kwik congestion control** (`src/client/java/tech/kwik/core/cc/NewRenoCongestionController.java`, LGPL, a modified copy of kwik 0.11's class): loss cuts cwnd to 4/5 (not 1/2), congestion-avoidance growth ×2, min window 4 packets. Same name/package, so it shadows the bundled original (our classes come first, `duplicatesStrategy = EXCLUDE`). Reason: relay paths with ~1% loss made stock NewReno crouch for too long (stutter). Benchmarked with a lossy UDP proxy harness (1% loss, 60ms RTT: echo median 87→70ms, chunk throughput ~1.7×); a harder bottleneck makes it a bit more tail-latency-prone — don't make it more aggressive without re-measuring. Re-diff against kwik when upgrading it.
+- **Patched kwik congestion control** (`core/src/main/java/tech/kwik/core/cc/NewRenoCongestionController.java` — it must live in `core/` (or `src/main`), **never `src/client`**: Loom marks client-source classes client-only and a dedicated Fabric server then fails every QUIC connection with "Cannot load class … in environment type SERVER" (found 2026-11-28), LGPL, a modified copy of kwik 0.11's class): loss cuts cwnd to 4/5 (not 1/2), congestion-avoidance growth ×2, min window 4 packets. Same name/package, so it shadows the bundled original (our classes come first, `duplicatesStrategy = EXCLUDE`). Reason: relay paths with ~1% loss made stock NewReno crouch for too long (stutter). Benchmarked with a lossy UDP proxy harness (1% loss, 60ms RTT: echo median 87→70ms, chunk throughput ~1.7×); a harder bottleneck makes it a bit more tail-latency-prone — don't make it more aggressive without re-measuring. Re-diff against kwik when upgrading it.
 - **`KwikLog`** — kwik → slf4j adapter (kwik has no default logger). Warnings only; `-Dkfcudp.quic.verbose=true`
   turns on flow/congestion/recovery logs. kwik's "sender is looping in busy wait; got 3 iterations" is benign
   (sub-ms ACK timers round to 0) and is demoted to DEBUG.

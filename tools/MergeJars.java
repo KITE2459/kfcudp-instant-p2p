@@ -167,6 +167,7 @@ public class MergeJars {
         String mcs = String.join(", ", variants.stream().map(v -> "\"" + v.mc() + "\"").toList());
         return json
                 .replace("\"kfc.udp.client.KfcudpClient\"", "\"kfc.udp.merged.Entry\"")
+                .replace("\"kfc.udp.server.KfcudpServer\"", "\"kfc.udp.merged.ServerEntry\"")
                 .replaceFirst("(?s)\"mixins\"\\s*:\\s*\\[.*?\\]", Matcher.quoteReplacement(mixins.toString()))
                 .replaceFirst("\"minecraft\"\\s*:\\s*\"[^\"]*\"", Matcher.quoteReplacement("\"minecraft\": [" + mcs + "]"))
                 .replaceFirst("\"fabricloader\"\\s*:\\s*\"[^\"]*\"", Matcher.quoteReplacement("\"fabricloader\": \"" + loader + "\""));

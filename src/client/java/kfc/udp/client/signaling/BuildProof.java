@@ -26,21 +26,30 @@ public final class BuildProof {
         }
     }
 
+    /**
+     * 게임이 실제로 읽은 내 모드 jar 파일(통합 jar 그 자체 — 안에 중첩된 jar 가 아니다). 개발 환경처럼 jar 가 아니면 null.
+     * 자동 업데이트(ModUpdater)도 이 파일을 갈아끼운다.
+     */
+    public static Path ownJar() {
+        var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("instant-p2p").orElse(null);
+        if (container == null) return null;
+        for (Path p : container.getOrigin().getPaths()) {
+            if (Files.isRegularFile(p) && p.getFileName().toString().endsWith(".jar")) return p;
+        }
+        return null;
+    }
+
     private static String compute() {
         try {
-            var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("instant-p2p").orElse(null);
-            if (container == null) return "dev";
-            for (Path p : container.getOrigin().getPaths()) {
-                if (Files.isRegularFile(p) && p.getFileName().toString().endsWith(".jar")) {
-                    MessageDigest md = MessageDigest.getInstance("SHA-256");
-                    try (InputStream in = Files.newInputStream(p)) {
-                        byte[] buf = new byte[1 << 16];
-                        int n;
-                        while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
-                    }
-                    return HexFormat.of().formatHex(md.digest());
-                }
+            Path p = ownJar();
+            if (p == null) return "dev";
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = Files.newInputStream(p)) {
+                byte[] buf = new byte[1 << 16];
+                int n;
+                while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
             }
+            return HexFormat.of().formatHex(md.digest());
         } catch (Exception ignored) {
             // 읽지 못하면 "dev" — 서버가 공식 빌드로 보지 않을 뿐이다
         }

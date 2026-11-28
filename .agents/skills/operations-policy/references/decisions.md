@@ -111,7 +111,7 @@ was decided from what was left open. "Code today" points to `enforced-today.md`.
 - Open: an automatic pipeline that searches for harmful structures.
 
 ## Player rules and terms in the mod (2026-11-15, 꼴드)
-- The player rules and terms are shown inside the mod instead of Discord: a full-text screen (`gui/TermsScreen`) opened from
+- The player rules and terms are shown inside the mod instead of Discord: a full-text screen (`gui/consent/TermsScreen`) opened from
   the consent dialog ([전문 보기]), the room list bottom row (book icon) and the wizard confirm step ([약관 보기]). Design:
   `약관 화면 시안 v1.html` (repo root, untracked), approved as recommended (table of contents on, button in the consent
   dialog, book icon).
@@ -141,9 +141,10 @@ Owner decisions for the Claude-API detection agent of D5 (design draft: `temp-do
   and forbid only training competing AI models (D.4), checked 2026-11-14.
 - Code today: on main since 2026-11-14 (not deployed) the server serves pseudonymised public-room
   windows from existing data (titles, signs, books, commands), stores worker flags and operator labels, and the admin
-  web has the "AI 검토" screen (skill `signaling-server`, admin-and-ops). Not built: chat/whisper collection, the
-  production worker (only the local test kit `signaling thing/ai-worker/`), the ML model. Chat still travels only with reports; the consent text (`public_consent.p2`) still says chat
-  is not collected, so the consent revision must ship before collection starts.
+  web has the "AI 검토" screen (skill `signaling-server`, admin-and-ops). Chat/whisper collection was built on
+  2026-11-20 (host event log kind `chat`, whisper bodies in `cmd`; public and invite rooms, 꼴드 2026-11-20; AI windows
+  public only) together with the short terms/consent wording (terms 5-1/5-3, `public_consent.p1`). Not built: the
+  production worker (only the local test kit `server/ai-worker/`), the ML model.
 
 ## Public-room rules discussion (2026-11-11, 꼴드)
 Owner decisions from organizing the public-room terms and rules. Items 1-3 of that discussion are recorded above under
@@ -174,7 +175,37 @@ D4, D5, D6 and D11.
   accessibility, the detail can scare players, and it shows offenders how to evade. This replaces the 2026-11-11
   public wording of the invite-room exception ("사람은 초방을 들여다보지 않는다 …"); the exception itself (D11) is unchanged.
 - Code today: `PublicConsent.REV` 4 with one page (`public_consent.p1`); the full text is
-  `assets/instant-p2p/terms/<lang>.txt`, shown by `gui/TermsScreen`.
+  `assets/instant-p2p/terms/<lang>.txt`, shown by `gui/consent/TermsScreen`.
 - Later the same day (꼴드): the consent page itself does not name crimes. Writing "don't commit crimes" on the main
   page can pull attention toward them (the "don't think of an elephant" effect), so the page uses an indirect line
   (help keep the place safe; operators help too) and the direct bans stay in the rules text only.
+- 2026-11-21 (꼴드): the rules text must tell players to follow the Minecraft EULA and Mojang's usage guidelines.
+  We do not accept donations ourselves, but complying with the EULA is the baseline for every room. Code today: terms
+  section 3 rule 15 in `terms/<lang>.txt`; the 4-2 note says the donation ban is a mod rule and EULA compliance is
+  required separately. The short consent page is unchanged, so `PublicConsent.REV` was not bumped.
+- 2026-11-22 (owner request in a coding session; 꼴드 to confirm the wording): the rules text says hacks, cheat mods,
+  macros, auto-clickers, X-ray and similar unfair-advantage tools are allowed only when the host of that room (public or
+  invite) permits them, and that using them without permission can lead to a global ban (every room of the mod). Code
+  today: terms section 3 rule 16 in `terms/<lang>.txt`. It is a possible operator action, not an automatic sanction; no
+  cheat detection exists. The short consent page is unchanged, so `PublicConsent.REV` was not bumped.
+- 2026-11-22 (owner, coding session): the Discord-role room mark is a separate `Maker` tag, not a fifth grade. It is shown only
+  next to the public room title in the room list ("Maker 등급 유저가 만든 공방"), never on players, and grants no powers. Code
+  today: `gui/room/RoomListScreen` draws it from the server's `official` row flag (warden `/설정 공식역할` picks the role).
+
+## Grade metrics (2026-11-23..24, 꼴드)
+- 2026-11-23: a certain user grade will use DAU and the maximum number of concurrent players. Condition 1: on any one day, 10 or
+  more users during the peak time (weekdays 18-24, weekends 09-24). The numbers are shown per day and found by room code.
+- 2026-11-24: only public rooms (공방) count, and the per-day results are kept 30 days - the same as the journal, so the privacy
+  notice's 30-day promise is unchanged.
+- 2026-11-25: concurrency is measured in 6-hour windows starting at every whole hour (18-24, 19-01, 20-02 ...): the window's
+  time-weighted average concurrency is the headline number, shown with the max concurrency of the same window, and the host detail
+  shows the day's windows as a graph. It replaces "peak-time users best" and "max concurrency best" in the host list. Condition 1
+  (peak-time users >= 10) is unchanged.
+- Implementation choices to confirm (made in the coding session, not decided): days and peak times are cut in Korean time (D2 says not
+  to assume players live in Korea); the host counts as a user and in concurrency; a joiner without a UUID counts once per IP; the
+  window average counts closed hours as 0; a window crossing midnight belongs to the day it starts; a room code resolves to the host
+  who opened it, because codes are new on every room open.
+- Open: the grade itself (name, powers, who grants it) and its other conditions. The numbers are reference only; a person sets the
+  grade, nothing is granted automatically.
+- Code today: `roomstats.go` (`GET /api/v1/roomstats`, `roomstats.json`), admin web `#/roomstats` ("공개 방 지표"),
+  `p2p-lookup dau` (skill `signaling-server`, references/admin-and-ops.md).

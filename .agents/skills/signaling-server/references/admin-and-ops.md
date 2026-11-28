@@ -1,6 +1,6 @@
 # Admin web page, test server badges, block screen
 
-**Admin web page** (`/admin`, `cmd/server/admin/`, embedded): the React build of `signaling thing/admin-web` (a copy of its `dist/`; rebuild it before deploying or the old screens ship), served **only to loopback without `X-Forwarded-For`**
+**Admin web page** (`/admin`, `cmd/server/admin/`, embedded): the React build of `server/admin-web` (a copy of its `dist/` made by `server/tools/build-admin.sh`; not committed — every deploy build rebuilds it, and local `go test` needs it built first), served **only to loopback without `X-Forwarded-For`**
 (`localDirect`) and with a loopback `Host` — reach it through an SSH tunnel (a local port forwarded to the server's loopback listener →
 `http://localhost:<port>/admin`). Views: report queue (chat context, ban/dismiss/forward), live, search, per-user
 (same-IP accounts, ban toggle, **report history**: reports received/filed with their decisions + active sanctions — numbers for reference only, `/reports?reporter=` / `?target=`), bans, stats. It shows attacker-controlled text (nicknames, chat, titles), so **never use innerHTML** —
@@ -18,6 +18,22 @@ admin audit row carries `operator`/`operator_name` via `opKV(r, ...)` (quarantin
 `admin()` and pass `opKV`. With the login off, behaviour is unchanged. Deployment (Caddy `/admin` routes, domain) is not done yet.
 **Audit read API:** `GET /api/v1/audit?limit=` (admin only, `guard.go` `handleAPIAudit`) returns the newest `admin-audit.jsonl` rows
 oldest-first (default 300, max 2000, reads only the file's last 4 MB). The admin web's "감사 기록" screen and overview read it.
+**Public room daily metrics (`roomstats.go`, 2026-11-24):** `GET /api/v1/roomstats?code=|uuid=` (admin only, in the Caddy 404 lists) gives
+per-host daily numbers for **public rooms only**, cut in Korean time: peak-time users (weekdays 18-24, weekends 09-24), condition 1
+(`meets`: peak-time users >= `roomStatsNeed` 10), all-day users, the day's room codes, and concurrency in **6-hour windows** (꼴드,
+2026-11-25): one window starts at every whole hour 0-23 of the day (18-24, 19-01, 20-02 ...; a window crossing midnight belongs to the
+day it starts), `win_avg[i]` = time-weighted average (person-time / 6 h, closed time counts 0), `win_max[i]` = max concurrency in the
+same window, only ended windows; `best_from/best_avg/best_max` = the window with the highest average (ties: higher max, then earlier;
+-1 if nobody). A room code resolves to the host who opened it publicly (codes are new on every room open); with no parameter it lists
+hosts with summary counts (`days`, `meets`, `best_avg`/`best_max`/`best_day`/`best_from` = best window over the 30 days, `last`). People = the host + joined joiners (UUID, else one per IP, IP never output), merged per
+person; host rows count only while `info.public`. Leave times come from the host mod and can be forged, so the numbers are reference
+only and grades are set by people. Startup and `journalSweepLoop` freeze each day once its last window (23-05) has ended plus a 15 min
+grace (05:15 KST next day) into `<config-dir>/roomstats.json` (`through` + `days`; the first run backfills the 28 days the journal still
+holds whole; days frozen before windows existed get only their windows counted once from the journal, other numbers kept), kept 30 days
+like the journal, no IP or nickname, not in `backupFiles`; today and the unfrozen yesterday are counted live from the journal (`partial`
+while a window is still open). Admin web `#/roomstats` ("공개 방 지표", `g m`; host detail `#/roomstats/<code|uuid>?day=` draws the
+day's 24 windows as a bar chart: average = bar, max = line); server shell `p2p-lookup dau [code|uuid]`. Decisions: `operations-policy`
+`references/decisions.md` (Grade metrics).
 **Roles admin API (`rolesadmin.go`, 2026-11-06):** `GET/POST/DELETE /api/v1/role`, admin only (the mod still reads the signed public
 `GET /api/v1/roles`). GET lists dev, supporter and manual streamer (with the last journal nick), Chzzk auto streamers (channel name, ID,
 followers; read-only), `editable`, `signed` (sign key present) and `file_error`. POST/DELETE `?uuid=&role=supporter|streamer&note=` edit
@@ -36,8 +52,12 @@ while in shadow mode, no webhook alert. Worker paths `/api/v1/ai/worker/{windows
 Caddy 404 lists on purpose so the worker on its own machine can reach them. `GET windows?after=<unix hour>` serves completed UTC
 hours (at most 24 per call with `more:true` while older completed hours remain, none older than 48 h; `-ai-window-span 5m`
 or `SIGNALING_AI_WINDOW_SPAN` shortens windows for local tests only, 5m-1h dividing an hour) of PUBLIC rooms only: journal host segments with `info.public` (events during an
-invite stretch are dropped), a title line when a public segment starts in that hour, and host-log sign/book/cmd/join/leave/death/
-blocks/open events. People become P1 (host), P2...; nickname tokens in text become the same aliases and PII is masked by
+invite stretch are dropped), a title line when a public segment starts in that hour, and host-log chat/sign/book/anvil/cmd/join/
+leave/death/blocks/open events. Chat lines carry `blocked:true` when the host mod's ChatGuard dropped them; `/msg` `/tell` `/w`
+become `whisper` lines with `to` = the recipient's alias (`?` for a name not in the window, only `@a`-style heads for selectors,
+so no raw nickname leaks). Each window starts with up to 20 `ctx:true` lines from the previous half window (30 min) so a
+conversation across the hour boundary keeps its start; a stretch with only such lines makes no window, and a flag whose evidence
+is only ctx lines is rejected. People become P1 (host), P2...; nickname tokens in text become the same aliases and PII is masked by
 `piiMask` (`triage_pii.go`, same rules as `piiHits`). Window IDs are `w` + HMAC(`<config-dir>/ai-window.key`, code|hour)[:12 bytes]:
 stable across restarts, no room code, short enough for a Batch API `custom_id`. `POST flags` takes at most 100 per call, validates
 rule (`^[SBPA][1-9][0-9]?$`, the internal public-room rule IDs), severity, confidence, 1-20 cited line numbers and summary, finds
@@ -47,13 +67,18 @@ cited lines from the server's own original text (real UUID/nick), never the work
 worker id, window, rule and label ("" when cleared) only. Admin side (`admin()`, in the non-prod Caddy 404 lists; `prod/` not
 touched): `GET /api/v1/ai/flags?status=open|labeled|all&rule=&limit=` (newest first; counts ignore status; `worker.configured`,
 latest status) and `POST /api/v1/ai/flags/label?id=&label=ok|no|unsure|clear&note=` (audit `ai-label` via `opKV`; a no-op answers
-`changed:false`). The admin web screen is `#/ai` ("AI 검토", shortcut `g i`). Not built yet: chat/whisper collection, the worker
-itself, the consent revision. Local test kit: `signaling thing/ai-worker/` (`worker.py` fake/claude modes, `rules_ko.txt`,
+`changed:false`). Whisper evidence text on the admin side is `→<recipient> <body>`. The admin web screen is `#/ai` ("AI 검토",
+shortcut `g i`). Export (`aiexport.go`, 2026-11-21): `GET /api/v1/ai/export?days=1..30` is server-shell only (`localOnly` +
+`admin()`, also in the Caddy 404 lists) and streams JSONL `{room, window, flags}` of the last N days of public windows in the
+worker's pseudonymised shape, with each window's AI flags and operator labels (evidence re-matched by time and kind). Window IDs
+and room pseudonyms (`R...`) use a fresh random key per export, so they link windows within one file but not to server IDs, room
+codes or other exports; audit `ai-export`. It reads the live server's memory on purpose: a second process on the config dir would
+rewrite the journal on load. Not built yet: the production worker (Batch API, ML filter), the consent revision. Local test kit: `server/ai-worker/` (`worker.py` fake/claude modes, `rules_ko.txt`,
 `scenario.py` seed/check, README with the two test stages); worker state and training excerpts live outside the repo.
 
 **Test server + role badges:** the mod ignores `/api/v1/roles` unless it carries a valid ed25519 signature, and `roles.json` is looked up relative to the
 service's working dir (not the config dir). the test deploy script therefore copies `SIGNALING_ROLES_SIGN_KEY` from the prod unit (server-side, never
 printed) and starts the test unit with `-roles-file <config-dir>/roles.json`; without both, badges/kick perks vanish on the test server.
 **Block screen:** a name that matches nothing in the list is looked up on Mojang (`MojangLookup`, debounced) so anyone can be blocked by nickname; reporting
-still needs a shared-room record. Admin web screens (React, `signaling thing/admin-web`): overview, reports (open / decided), full log (with an
+still needs a shared-room record. Admin web screens (React, `server/admin-web`): overview, reports (open / decided), full log (with an
 "in progress only" filter), bans·sanctions (+auto-blocked IPs, room signals, quarantine, Chzzk blocks), supporters·streamers (roles), audit log, stats, person, search.

@@ -53,7 +53,7 @@ Decided in the meeting of 2026-10-25..11-04. Rooms in code: skills `signaling-cl
   See `operations-policy/references/enforced-today.md`.
 - The automatic strict checks also run in invite rooms: a host-PC chat filter hit is dropped and auto-reported (it
   can lead to `autoRestrict`), and signs/books are checked by the server (`enforced-today.md`, Rooms).
-- Money/donation solicitation already has a keyword rule (server: `signaling thing/mc-signaling/cmd/server/`):
+- Money/donation solicitation already has a keyword rule (server: `server/mc-signaling/cmd/server/`):
   tag `금전유도` for demand/condition phrases (후원해야, 후원자만, 랭크판매, vip판매 ...) and a weak `후원언급` tag that only
   raises admin priority (`triage.go:30-35`). `금전유도` is in `titleBlockTags`, so a public room whose title has
   those phrases is kept off the list automatically (`titleViolation`, `triage.go:204-206`; logged at

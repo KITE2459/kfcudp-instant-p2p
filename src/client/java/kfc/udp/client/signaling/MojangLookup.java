@@ -1,5 +1,7 @@
 package kfc.udp.client.signaling;
 
+import kfc.udp.client.moderation.P2PBanManager;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 

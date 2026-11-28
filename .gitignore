@@ -15,7 +15,10 @@ bin
 .claude/*
 !/.claude/skills/
 !/.claude/skills/**
-signaling thing/
+server/
+# 서버 배포 워크플로는 전체본 저장소에만 둔다(gitfull.sh 가 .github 를 add -f 로 올린다)
+.github/workflows/server-deploy.yml
+.github/workflows/mod-publish.yml
 
 # eclipse
 

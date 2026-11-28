@@ -17,6 +17,9 @@
 	"entrypoints": {
 		"client": [
 			"kfc.udp.client.KfcudpClient"
+		],
+		"server": [
+			"kfc.udp.server.KfcudpServer"
 		]
 	},
 	"mixins": [

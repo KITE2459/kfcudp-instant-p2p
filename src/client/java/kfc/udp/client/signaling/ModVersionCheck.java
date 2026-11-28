@@ -1,5 +1,8 @@
 package kfc.udp.client.signaling;
 
+import kfc.udp.core.signaling.VillasMsg;
+import kfc.udp.client.util.P2PConfig;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,6 +37,8 @@ public final class ModVersionCheck {
     private static volatile String latest = "";
     /** 새 버전을 받을 페이지(https:// 만). 없으면 빈 문자열 — 그러면 안내는 뜨지만 눌러도 아무 일도 없다. */
     private static volatile String url = "";
+    /** 서명이 확인된 자동 업데이트 정보(내 버전보다 높을 때만). 없으면 null — 그러면 예전처럼 안내와 다운로드 링크만 띄운다. */
+    private static volatile kfc.udp.client.update.UpdateManifest update;
 
     private ModVersionCheck() {}
 
@@ -53,6 +58,19 @@ public final class ModVersionCheck {
     /** 채팅 안내와 방 목록 배너를 누르면 여는 주소. 모르면 빈 문자열. */
     public static String downloadUrl() {
         return url;
+    }
+
+    /** [업데이트] 버튼으로 받을 수 있는 새 버전(서명 확인됨). 없으면 null. */
+    public static kfc.udp.client.update.UpdateManifest update() {
+        return update;
+    }
+
+    /**
+     * "새 버전을 알려야 한다" — 서명이 확인된 새 버전이 있고 아직 받아 두지 않았다. 타이틀 좌측 하단 버튼과 업데이트 제안이 같은 조건을 쓴다
+     * (방 목록 배너는 서명 없는 옛 안내도 띄워야 해서 {@link #isOutdated()} 를 따로 쓴다).
+     */
+    public static boolean updatePending() {
+        return update != null && kfc.udp.client.update.ModUpdater.phase() != kfc.udp.client.update.ModUpdater.Phase.READY;
     }
 
     /**
@@ -81,6 +99,7 @@ public final class ModVersionCheck {
             String current = VillasMsg.field(res.body(), "current");
             if (current == null || current.isBlank()) { // 서버에 설정이 없다 = 기능 꺼짐
                 outdated = false;
+                update = null; // 지난번에 받아 둔 정보가 남아 알림이 계속 뜨지 않게
                 return;
             }
 
@@ -88,6 +107,7 @@ public final class ModVersionCheck {
             String n = VillasMsg.field(res.body(), "notice");
             notice = n != null ? n : "";
             url = httpsOrEmpty(VillasMsg.field(res.body(), "url"));
+            update = kfc.udp.client.update.UpdateManifest.verify(VillasMsg.field(res.body(), "manifest"), VillasMsg.field(res.body(), "sig"));
 
             boolean old = compare(P2PConfig.MOD_VERSION, current) < 0;
             outdated = old;
@@ -112,7 +132,7 @@ public final class ModVersionCheck {
      * 점으로 나눈 숫자 버전 비교 — 서버의 {@code compareVersions} 와 같은 규칙이어야 한다.
      * 자리 수가 달라도 되고("1.3" == "1.3.0"), 숫자가 아닌 꼬리는 무시한다("1.3-rc1" == "1.3").
      */
-    static int compare(String a, String b) {
+    public static int compare(String a, String b) {
         String[] as = a.split("\\."), bs = b.split("\\.");
         int n = Math.max(as.length, bs.length);
         for (int i = 0; i < n; i++) {

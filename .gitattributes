@@ -7,3 +7,7 @@
 # These are Windows script files and should use crlf
 *.bat           text eol=crlf
 
+# 관리 웹 디자인 계약(OmD)은 파일 바이트의 sha256 으로 묶여 있다 — 윈도우 checkout 에서 CRLF 로 바뀌면 검증이 깨지므로 어느 OS 에서나 LF
+server/admin-web/DESIGN.md      text eol=lf
+server/admin-web/.omd/**        text eol=lf
+

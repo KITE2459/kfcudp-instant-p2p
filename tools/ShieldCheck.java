@@ -17,7 +17,7 @@ public class ShieldCheck {
         for (JsonElement e : JsonParser.parseString(Files.readString(cases)).getAsJsonObject().getAsJsonArray("cases")) {
             String t = e.getAsJsonObject().get("t").getAsString();
             String expect = e.getAsJsonObject().get("expect").getAsString();
-            String got = kfc.udp.client.signaling.ChatShield.check(t);
+            String got = kfc.udp.client.chatguard.ChatShield.check(t);
             n++;
             if (!(got == null ? "" : got).equals(expect)) {
                 bad++;
@@ -29,7 +29,7 @@ public class ShieldCheck {
         for (int i = 1; i < args.length; i++) {
             for (String line : Files.readAllLines(Path.of(args[i]))) {
                 lines++;
-                String got = kfc.udp.client.signaling.ChatShield.check(line);
+                String got = kfc.udp.client.chatguard.ChatShield.check(line);
                 if (got != null) {
                     hits++;
                     System.out.println("말뭉치에서 걸림(" + got + "): " + line);

@@ -36,6 +36,8 @@ These apply to public rooms and invite-code rooms alike. Operators act against c
 12. **No false reports.** Reporting someone while knowing it is not true. (Honest mistakes are not punished; each case is judged on its own.)
 13. **No abuse of powers.** A host or streamer using kick or ban to harass people.
 14. **Respect the broadcast setting.** A room with Allow Broadcast on must tell joiners they may appear on a stream. Streaming secretly in a room where broadcasting is not allowed is a reason to report.
+15. **Follow the Minecraft EULA.** Every room must follow the Minecraft EULA and Mojang's usage guidelines (including the commercial use guidelines). Acts that go against the EULA, such as selling items, permissions or perks that affect gameplay for money, or spreading or selling Minecraft assets or code without permission, count as breaking these rules and are handled the same way.
+16. **No hacks or macros without permission.** Hacked clients, cheat mods, macros, auto-clickers, X-ray and similar programs or mods that give an unfair advantage may only be used when the host of that room (public or invite) allows them. Using them without permission can lead to a global ban: you lose access to every room of this mod, not just that one.
 
 > General swearing in chat is left flexible because of streams. In public rooms, swearing and hateful words in titles and hate incitement are not allowed. (See section 4.)
 
@@ -57,7 +59,7 @@ Public rooms cannot be used to make money with this service.
 - **Not allowed:** entry fees, donor-only rooms, giving items, permissions or ranks for donations, and asking for donations in titles, signs, books or chat.
 - **Allowed:** the donations a streamer normally receives on their streaming platform, and thanking donors.
 - Keeping a room open 24 hours is not a violation by itself.
-- This is a rule of this mod, not a claim that Minecraft's terms were broken.
+- This is a rule of this mod. Following the Minecraft EULA is required separately, in section 3, rule 15.
 
 ### 4-3. No hate incitement
 In public rooms you may not stir up hatred (hate incitement). This is judged separately from the flexible handling of general swearing in chat.
@@ -71,8 +73,7 @@ Accounts restricted from public rooms cannot use them. Rooms that do not meet th
 "If you play multiplayer with this mod, your actions are recorded." Operators do not watch in real time to punish people; records are kept separately in case something happens.
 
 - **Collected:** nickname, account ID, connection info (such as your IP), when you join and leave, room settings, list of joiners (title too for public rooms)
-- **In-room activity (30 days):** what you do in a room, such as sign and book text, commands, joins and leaves. Invite-code rooms too.
-- **When a report comes in:** the conversation needed to check it
+- **In-room activity (30 days):** what you do in a room, such as chat, sign and book text, commands, joins and leaves. Invite-code rooms too.
 - Conversations outside the room are never looked at.
 
 ### 5-2. How long records are kept
@@ -87,7 +88,7 @@ Accounts restricted from public rooms cannot use them. Rooms that do not meet th
 Scams, harassment and crimes against children can happen in rooms. We keep records so we can check what happened when they do.
 
 **We collect records, but operators never use them for private purposes.**
-- Records are used only to check reports, check rule breaks and settle disputes.
+- Records are used only to check reports, check rule breaks and settle disputes. Public-room records may first be checked by automatic tools, with names hidden.
 - We do not look at them out of curiosity, show them to others or sell them.
 - Records leave the operators only on a formal request from a court or investigators, and only as much as is requested.
 - We do not give IPs, records or chat to victims, informants or the press either. Reports are still accepted.
@@ -136,7 +137,7 @@ If you think an action was wrong, appeal on the official Discord. An operator re
 ## 8. Personal information and consent
 
 - **Without consent** you cannot use this mod's multiplayer (creating or joining rooms). Singleplayer works as usual.
-- **Under 14:** a guardian's consent is needed.
+- **Under 14:** we recommend reading and agreeing together with a guardian.
 - **Withdrawing consent:** ask an operator on the official Discord.
 - Agreeing stores your account and IP as a record.
 - Accounts are verified with Minecraft (Mojang) sign-in.

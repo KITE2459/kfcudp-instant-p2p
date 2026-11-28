@@ -1,5 +1,7 @@
 package kfc.udp.client.gui;
 
+import kfc.udp.client.gui.room.RoomListScreen;
+
 //? if >=26.1 {
 /*import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -24,7 +26,7 @@ import java.util.List;
  * 차단 유저 입장 확인({@link #openBlockedJoin})은 "네(10)"처럼 10초를 세고, 다 세면 "아니오"로 닫힌다. 차단한
  * 사람이 둘 이상이면 첫 이름만 보여주고 "그 외 n명"에 마우스를 올리면 나머지 이름이 툴팁으로 뜬다.
  */
-final class ConfirmPopup {
+public final class ConfirmPopup {
 
     private static final int PAD = 8, LINE = 13, BTN_W = 80, BTN_H = 20, BTN_GAP = 8, MIN_W = 200;
     // 26.3에서 키 번호 체계가 통째로 바뀌었다(Enter 257 → 40, Esc 256 → 41) — 26.x는 바닐라 상수를 그대로 쓴다.
@@ -49,11 +51,11 @@ final class ConfirmPopup {
     private int okX = -1, cancelX = -1, btnY = -1;
     private int othersX = -1, othersY, othersW;
 
-    boolean isOpen() {
+    public boolean isOpen() {
         return this.onConfirm != null;
     }
 
-    void open(String messageKey, String name, Runnable onConfirm) {
+    public void open(String messageKey, String name, Runnable onConfirm) {
         this.messageKey = messageKey;
         this.name = name;
         this.blockedNames = null;
@@ -61,7 +63,7 @@ final class ConfirmPopup {
         this.okX = -1;
     }
 
-    void openBlockedJoin(List<String> names, Runnable onConfirm) {
+    public void openBlockedJoin(List<String> names, Runnable onConfirm) {
         this.blockedNames = List.copyOf(names);
         this.deadlineMs = System.currentTimeMillis() + BLOCKED_JOIN_TIMEOUT_MS;
         this.onConfirm = onConfirm;
@@ -69,14 +71,14 @@ final class ConfirmPopup {
     }
 
     /** 떠 있으면 키를 전부 삼킨다(true) — 뒤 화면의 Enter 접속·Esc 닫기·입력란 타이핑이 안 먹게. */
-    boolean keyPressed(int keyCode) {
+    public boolean keyPressed(int keyCode) {
         if (!this.isOpen()) return false;
         if (keyCode == KEY_ENTER || keyCode == KEY_KP_ENTER) this.confirm();
         else if (keyCode == KEY_ESCAPE) this.onConfirm = null;
         return true;
     }
 
-    void mouseClicked(double mouseX, double mouseY) {
+    public void mouseClicked(double mouseX, double mouseY) {
         if (this.hit(this.okX, mouseX, mouseY)) {
             RoomListScreen.playClick();
             this.confirm();
@@ -134,7 +136,7 @@ final class ConfirmPopup {
     // 1.21.6~ createNewRootLayer, 그 전은 즉시 그리기라 툴팁처럼 z를 400 앞으로 민다.
     // 첫 줄은 "차단된 유저 A" / "그 외 n명"(노란 밑줄, 호버 영역) / "의 …" 조각으로 나눠 이어 그린다.
     //? if >=26.1 {
-    /*void render(GuiGraphicsExtractor ctx, int screenW, int screenH, int mouseX, int mouseY) {
+    /*public void render(GuiGraphicsExtractor ctx, int screenW, int screenH, int mouseX, int mouseY) {
         if (!this.isOpen() || this.expired()) return;
         Font font = Minecraft.getInstance().font;
         List<String> names = this.blockedNames;
@@ -199,7 +201,7 @@ final class ConfirmPopup {
         ctx.text(font, label, bx + (BTN_W - font.width(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
     }
     *///?} else {
-    void render(DrawContext ctx, int screenW, int screenH, int mouseX, int mouseY) {
+    public void render(DrawContext ctx, int screenW, int screenH, int mouseX, int mouseY) {
         if (!this.isOpen() || this.expired()) return;
         TextRenderer font = MinecraftClient.getInstance().textRenderer;
         List<String> names = this.blockedNames;

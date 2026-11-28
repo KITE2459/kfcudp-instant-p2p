@@ -1,0 +1,62 @@
+{
+  "versions": [
+    {
+      "version": "1.7.3",
+      "date": "",
+      "ko": [
+        "1.7.1·1.7.2 와 이전 버전이 **초대 코드 방**에서 섞이면 접속이 끊길 수 있던 문제를 고쳤습니다. 버전이 달라도 함께 할 수 있습니다."
+      ],
+      "en": [
+        "Fixed a problem where 1.7.1/1.7.2 and older versions could be disconnected from each other in **invite-code rooms**. Different versions can play together again."
+      ]
+    },
+    {
+      "version": "1.7.2",
+      "date": "",
+      "ko": [
+        "서버 쪽 운영 지표 개선과 함께 나가는 안정화 버전입니다. 눈에 띄는 변화는 없습니다."
+      ],
+      "en": [
+        "A stability release shipped together with server-side operations improvements. No visible changes."
+      ]
+    },
+    {
+      "version": "1.7.1",
+      "date": "",
+      "ko": [
+        "**새 버전 알림** — 새 버전이 나오면 게임을 켜 둔 채로도 알림(토스트·채팅)이 뜹니다. 타이틀 화면 좌측 하단의 아이콘이나 채팅의 [클릭하여 업데이트]로 바로 업데이트할 수 있고, 방을 열거나 들어갈 때도 확인합니다.",
+        "업데이트를 받으면 \"n초 후 종료합니다\" 화면이 뜨고 게임이 종료됩니다. 다시 시작하면 새 버전입니다.",
+        "방 목록 [필터] 창에 **멀티플레이를 열면 서버 목록부터 보기**가 생겼습니다(기본은 커스텀 방부터). 게임 중 끊겼을 때는 마지막에 쓴 쪽으로 돌아갑니다.",
+        "방송인 권한이 있으면 **디스코드 인증자만 입장** 방에 디스코드 연동 없이 들어갈 수 있습니다.",
+        "타이틀 화면의 디스코드 버튼을 뺐습니다."
+      ],
+      "en": [
+        "**New-version alerts** — when a new version is out you now get a toast and a chat message even while the game is running. Update from the icon at the bottom left of the title screen or the [Click to update] link in chat; the check also runs when you open or join a room.",
+        "After an update downloads, a \"closing in n seconds\" screen appears and the game closes. Start it again to run the new version.",
+        "The room list [Filters] window has **Open the server list first in Multiplayer** (default: Custom Rooms first). After a disconnect you return to whichever you used last.",
+        "Streamers can join **Discord-verified only** rooms without linking Discord.",
+        "Removed the Discord button from the title screen."
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "",
+      "ko": [
+        "**자동 업데이트** — 새 버전이 나오면 게임을 켤 때 알려 주고, [업데이트]를 누르면 알아서 받아 둡니다. 게임을 다시 시작하면 적용됩니다. 이번 1.7.0 이 손으로 까는 마지막 버전입니다.",
+        "받은 파일은 개발자 서명과 해시를 확인한 뒤에만 설치합니다. 업데이트 뒤 처음 켜면 이 \"달라진 점\" 화면이 한 번 뜹니다.",
+        "**디스코드 연동** — 방 목록 아래 [디스코드 연동]에서 코드를 받고, 공식 디스코드 인증 채널에서 [마인크래프트 연동] 버튼을 눌러 입력하면 계정이 연결됩니다. 타이틀 화면의 디스코드 버튼으로 공식 디스코드에 바로 들어갈 수 있습니다.",
+        "방 설정에 **디스코드 인증자만 입장** 옵션을 추가했습니다(공방·초대 코드 방 모두). 인증하지 않은 사람은 서버가 막습니다.",
+        "멀티플레이 화면 탭을 [커스텀 방 | 서버 목록] 순서로 바꾸고, 멀티플레이를 누르면 커스텀 방이 먼저 열립니다.",
+        "서버 인증이 바뀐 뒤 \"정품 계정 필요\"가 계속 뜨던 문제를 고쳤습니다(다음 시도 때 인증을 새로 받습니다)."
+      ],
+      "en": [
+        "**Automatic updates** - when a new version is out you are told at startup, and [Update] downloads it for you. It takes effect when you restart the game. 1.7.0 is the last version you install by hand.",
+        "Downloads are installed only after the developer signature and hash check out. After an update, this \"What's new\" screen shows once.",
+        "**Discord link** - get a code from [Discord link] under the room list, then press [Minecraft Link] (마인크래프트 연동) in the verify channel of the official Discord and enter it to link your account. The Discord button on the title screen opens the official Discord.",
+        "Rooms can now be set to **Discord-verified only** (public and invite rooms). The server turns away anyone who is not verified.",
+        "The multiplayer tabs are now [Custom Rooms | Server List], and Multiplayer opens Custom Rooms first.",
+        "Fixed \"premium account required\" repeating after the server's login key changed (the next try gets a fresh login)."
+      ]
+    }
+  ]
+}

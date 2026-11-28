@@ -1,0 +1,76 @@
+# 모드 릴리스 — v* 태그를 올리면 17개 버전과 통합 jar 를 빌드해 GitHub Release "초안"을 만든다. 공개 버튼은 사람이 누른다.
+# 태그는 stonecutter.properties.toml 의 mod.version 과 같아야 한다(v1.6.5 ↔ mod.version = "1.6.5"), 다르면 멈춘다.
+# 초안에 붙는 것: versions/all/instant-p2p-<버전>.jar 와 SHA256SUMS, 그리고 자동 업데이트용 update-manifest.json·update-manifest.sig.
+# 게임 안 릴리스 노트(src/main/resources/assets/instant-p2p/changelog.json)의 맨 위 항목이 이 버전이고 ko·en 이 둘 다 있어야 한다 — 없으면 멈춘다.
+#
+# 자동 업데이트 매니페스트(UpdateManifest.java 주석)는 서명 없이 만들어 초안에 붙인다. jar 주소는 /dl/instant-p2p-<버전>.jar 로
+# 경로만 적는다 — 모드는 자기가 붙는 시그널링 서버에서 받는다(서버 download.go).
+# 서명은 CI 가 아니라 운영자 PC 에서 한다(server/tools/sign-release.sh draft <태그>) — 비공개 저장소의 우리 요금제에는
+# 배포 승인(required reviewers)·환경 시크릿·태그 보호가 없어서, 키를 시크릿에 두면 태그만 올려도 누구나 모든 설치본에 깔릴
+# 업데이트에 서명을 받을 수 있다. 서명(.sig)을 초안에 올린 뒤 공개하면 mod-publish 워크플로(전체본 저장소)가 jar 를 테스트 서버에
+# 올리고 알린다(운영은 사람이 따로 돌린다 — mod-publish.yml). Actions 를 못 쓸 때는 같은 일을 server/tools/build-mod-release.sh 가 한다.
+# 나중에 Modrinth 에도 올리려면 이 job 끝에 업로드 step 을 붙인다(MODRINTH_TOKEN 시크릿).
+name: release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: tag must match mod.version
+        run: |
+          ver="$(sed -n 's/^mod\.version *= *"\(.*\)"$/\1/p' stonecutter.properties.toml)"
+          if [ "v$ver" != "$GITHUB_REF_NAME" ]; then
+            echo "태그 $GITHUB_REF_NAME 과 mod.version $ver 이 다르다"; exit 1
+          fi
+          echo "VERSION=$ver" >> "$GITHUB_ENV"
+      - name: changelog must describe this version
+        run: |
+          cl=src/main/resources/assets/instant-p2p/changelog.json
+          top="$(jq -r '.versions[0].version' "$cl")"
+          if [ "$top" != "$VERSION" ]; then
+            echo "changelog.json 맨 위 항목($top)이 mod.version($VERSION)과 다르다 — 게임 안 릴리스 노트를 먼저 쓴다"; exit 1
+          fi
+          jq -e '.versions[0] | (.ko | length > 0) and (.en | length > 0)' "$cl" >/dev/null \
+            || { echo "changelog.json 의 $VERSION 항목에 ko·en 문구가 둘 다 있어야 한다"; exit 1; }
+      - name: build all versions and the merged jar
+        run: |
+          chmod +x ./gradlew
+          ./gradlew build -Dorg.gradle.jvmargs=-Xmx5g --console=plain
+      - name: checksum
+        working-directory: versions/all
+        run: sha256sum "instant-p2p-$VERSION.jar" | tee SHA256SUMS
+      - name: update manifest (unsigned - signed on the operator's PC)
+        working-directory: versions/all
+        run: |
+          jar="instant-p2p-$VERSION.jar"
+          jq -cn --arg v "$VERSION" --arg url "/dl/$jar" \
+            --arg sha "$(sha256sum "$jar" | cut -d' ' -f1)" --argjson size "$(stat -c%s "$jar")" \
+            --slurpfile cl ../../src/main/resources/assets/instant-p2p/changelog.json \
+            '{schema: 1, version: $v, url: $url, sha256: $sha, size: $size, notes: $cl[0].versions[:50]}' > update-manifest.json
+      - name: draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(cut -d' ' -f1 versions/all/SHA256SUMS)"
+          printf '%s\n' \
+            "통합 jar 하나로 1.21–1.21.11, 26.1–26.3 을 모두 지원한다: instant-p2p-$VERSION.jar" \
+            "" \
+            "sha256: $sha" \
+            "" \
+            "공개하기 전에: 운영자 PC 에서 server/tools/sign-release.sh draft $GITHUB_REF_NAME 로 매니페스트에 서명해 update-manifest.sig 를 이 초안에 올린다." \
+            "공개하면 mod-publish 가 서명을 확인해 테스트 서버에 올리고 알린다. 운영은 확인 뒤 mod-publish 를 수동 실행(production 켜기)해 올린다." \
+            > notes.md
+          gh release create "$GITHUB_REF_NAME" "versions/all/instant-p2p-$VERSION.jar" versions/all/SHA256SUMS versions/all/update-manifest.json \
+            --draft --title "$GITHUB_REF_NAME" --notes-file notes.md

@@ -110,3 +110,47 @@ tasks.register("build") {
     stonecutter.versions.forEach { v -> dependsOn("${v.project}:build") }
     finalizedBy(collectAllVersionJars, mergeJars)
 }
+
+/**
+ * ./gradlew release — 서명된 릴리스를 한 번에(server/tools/build-mod-release.sh 와 같은 일, Git Bash 에서 실행).
+ * 순서: releasePreflight(서명 키·릴리스 노트·커밋하지 않은 소스·이미 낸 버전을 본다) → 모든 버전 빌드·통합 jar(mergeJars) → release(서명·확인·확정).
+ * 점검이 빌드보다 먼저 돌게 순서만 정한다 — 평범한 ./gradlew build 에는 영향이 없다. 서명은 jar 가 아니라 매니페스트에 하므로 build 만으로는 서명된 릴리스가 나오지 않는다.
+ * PUBLISH=test 환경변수를 주면 확정한 뒤 테스트 서버에 바로 게시한다(HOST·PORT·SSH_KEY_FILE 필요).
+ */
+val releaseScript = "server/tools/build-mod-release.sh"
+
+// 윈도우에서 맨 이름 "bash" 는 시스템 폴더의 WSL bash 가 먼저 잡힌다(CreateProcess 가 PATH 보다 System32 를 먼저 본다) — Git for Windows 의 bash 를 직접 가리킨다.
+fun releaseBash(): String {
+    if (!System.getProperty("os.name").startsWith("Windows")) return "bash"
+    val candidates = listOfNotNull(System.getenv("EXEPATH")?.let { "$it/usr/bin/bash.exe" },
+        "C:/Program Files/Git/usr/bin/bash.exe", "C:/Program Files (x86)/Git/usr/bin/bash.exe")
+    return candidates.firstOrNull { File(it).exists() } ?: error("Git for Windows 의 bash.exe 를 못 찾았다(WSL 의 bash 는 쓰지 않는다)")
+}
+// Git 의 bash 는 CRLF 로 체크아웃된 스크립트의  을 igncr 로 무시한다(Git Bash 쉘은 이 값을 이미 갖고 있다)
+fun releaseEnv(exec: Exec) { if (System.getProperty("os.name").startsWith("Windows")) exec.environment("SHELLOPTS", "igncr") }
+
+val releasePreflight by tasks.registering(Exec::class) {
+    group = "release"
+    description = "릴리스 시작 전 점검 — 서명 키·릴리스 노트·커밋하지 않은 소스·이미 낸 버전."
+    workingDir = rootProject.layout.projectDirectory.asFile
+    releaseEnv(this)
+    commandLine(releaseBash(), releaseScript, "preflight")
+}
+
+tasks.register("release", Exec::class) {
+    group = "release"
+    description = "점검 → 모든 버전 빌드·통합 jar → 매니페스트 서명·확인 → server/local/releases/<버전> 확정(전부 성공했을 때만)."
+    dependsOn(releasePreflight, mergeJars)
+    workingDir = rootProject.layout.projectDirectory.asFile
+    environment("FROM_GRADLE", "1")
+    releaseEnv(this)
+    commandLine(releaseBash(), releaseScript, "finish")
+}
+
+// 점검이 컴파일을 포함한 어떤 빌드 작업보다도 먼저 돌게 한다 — build 만이 아니라 서브프로젝트의 모든 작업에 건다(mustRunAfter 는 순서만 정하므로 평범한 빌드에는 영향이 없다)
+gradle.projectsEvaluated {
+    stonecutter.versions.forEach { v ->
+        project(":${v.project}").tasks.configureEach { mustRunAfter(releasePreflight) }
+    }
+    collectAllVersionJars.configure { mustRunAfter(releasePreflight) }
+}

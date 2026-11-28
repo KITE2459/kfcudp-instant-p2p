@@ -9,6 +9,9 @@ Decided in the meeting of 2026-10-25..11-04. Mod-side code: skill `signaling-cli
 
 ## Decided
 - **Grades: 4 only** - developer, supporter, streamer, normal. Do not add more.
+- **Maker room tag is not a grade (owner, 2026-11-22):** hosts holding the Discord role chosen in warden
+  (`/설정 공식역할`, server field `official`) get a `Maker` tag next to their public room title ("Maker 등급 유저가 만든 공방").
+  It carries no powers and is never shown on player names, chat or name tags.
 - **Relay-only default (D2):** streamers get 중계 통신 강제 ON by default, once at client start, with a notice popup
   on connect. The popup's "don't show again" button must be the large one. It is not system-enforced: the user turns
   it off themselves. Warn that turning it off can leak their IP. Never assume players or streamers live in Korea.
@@ -25,7 +28,7 @@ Decided in the meeting of 2026-10-25..11-04. Mod-side code: skill `signaling-cli
 - Powers need "allow broadcast" plus a room streamer channel tag equal to the streamer's Chzzk channel name in the
   signed roles list. Manually listed streamers have no name, so no in-room powers.
 - Relay default is still applied once per config with a toast at client start (`StreamerRelay`). Since 2026-11-10 the D2
-  popup exists too: `gui/RelayNoticeScreen` opens for a streamer account **every time** it joins a `quic.` room
+  popup exists too: `gui/safety/RelayNoticeScreen` opens for a streamer account **every time** it joins a `quic.` room
   (`ConnectScreenMixin`) or opens a room (`KfcudpClient.startCustomRoom`). On: notice + [Continue]/[Cancel]; off: IP
   warning + [Turn on and continue]/[Continue as is]; a large "don't show again" button below continues as is. Esc
   cancels the join/open. Roles not loaded yet = not a streamer = no popup.

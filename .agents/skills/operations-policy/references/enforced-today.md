@@ -1,15 +1,15 @@
 # What the code enforces today (verified 2026-11-03, updated for 1.5.2 on 2026-11-04)
 
-Paths: `S/` = `signaling thing/mc-signaling/cmd/server/` (test server source; the production copy
-`signaling thing/prod/mc-signaling/` matched it on 2026-11-03, but 1.5.2 on 2026-11-04 changed `chzzk.go`, `roles.go`,
-`main.go` and `lobbyguard.go` only here), `M/` = `src/client/java/kfc/udp/client/`.
+Paths: `S/` = `server/mc-signaling/cmd/server/` (the only server source; the separate production copy `server/prod/` was
+removed on 2026-11-20 — production runs whichever commit the server-deploy workflow last installed there), `M/` = `src/client/java/kfc/udp/client/`.
 Keep these behaviours unless a recorded decision changes them. Implementation details are in the `signaling-server`
 and `signaling-client` skills.
 
 ## Logging and retention
 - The host event log is sent from every mod room, public and invite alike, while a room is open
-  (`M/signaling/HostEventLog.java:53,82`, gate `KfcudpClient.isRoomActive()`). The server keeps it 30 days
-  (`S/hostlog.go:31`), at most 150k rows (`S/hostlog.go:29`).
+  (`M/hostlog/HostEventLog.java:53,82`, gate `KfcudpClient.isRoomActive()`). The server keeps it 30 days
+  (`S/hostlog.go:34`), at most 600k rows and 30k per room (`S/hostlog.go:32-33`, raised from 150k/8k for chat by
+  꼴드 on 2026-11-21).
 - The server journal (who hosted and joined, when) is kept 30 days (`S/journal.go:36`). It stores room codes and IP
   addresses as they are (review B, G11).
 - Reports are kept 30 days (`S/report.go:24`); rows held as evidence survive retention (see the `signaling-server`
@@ -32,7 +32,7 @@ and `signaling-client` skills.
 - Consent is enforced by the server at the rendezvous: without a consent record of at least the minimum revision the
   host/join is refused with 403 `need-consent-host|join` (`S/consent.go:121-136`).
 - The server minimum is `-consent-min-rev`, default 2 (`S/consent.go:123`, `S/main.go:97`); the client dialog is
-  revision 4 since 2026-11-15 (`M/gui/PublicConsent.java:36`, revision 3 before). The server therefore still accepts revision-2 and -3 consents until the minimum is raised at the launch.
+  revision 4 since 2026-11-15 (`M/gui/consent/PublicConsent.java:38`, revision 3 before). The server therefore still accepts revision-2 and -3 consents until the minimum is raised at the launch.
 
 ## Streamers
 - The streamer role is granted automatically to Chzzk-linked accounts whose channel has at least 1000 followers and is
@@ -40,10 +40,10 @@ and `signaling-client` skills.
   entries are edited by hand in `roles.json` with no validation, approval or audit (review B, G15).
 - Relay-only default (D2): checked when the client starts and after a Chzzk link; applied once per config (a stored
   "done" flag), turns relay-only on with a toast, and is not forced again after the user turns it off
-  (`M/signaling/StreamerRelay.java:24-37`).
+  (`M/streamer/StreamerRelay.java:28-41`).
 - In-room streamer powers (1.5.2) need both the room's "allow broadcast" flag and a room streamer channel tag equal to the
   streamer's Chzzk channel name from the signed roles response (`streamerNames`). Manually listed streamers have no name
-  and therefore no in-room powers (`M/signaling/ExpelManager.java:184,189,192-193,322-323`, `S/roles.go:34-36,120`,
+  and therefore no in-room powers (`M/moderation/ExpelManager.java:190,195,198-199,328-329`, `S/roles.go:34-36,120`,
   `S/chzzk.go:528`). The server side is on the test server only. Live status is still not checked: D10 is not
   implemented. Details: skill `signaling-client`, streamer channel tag.
 
@@ -51,8 +51,8 @@ and `signaling-client` skills.
 - Invite codes are generated on the host with `java.util.Random` over `CODE_CHARS` (`M/KfcudpClient.java:62-63,2064`).
   The server checks the format and that the host owns the code, not how random it is.
 - While a mod room is open the host forces signed chat and blocks the server `transfer` packet
-  (`M/mixin/SecureChatMixin.java`, `M/mixin/TransferBlockMixin.java`); host-side `ChatShield` and `ChatGuard` filter
-  and rate-limit chat (`M/signaling/ChatShield.java`, `M/signaling/ChatGuard.java`).
+  (`M/mixin/chat/SecureChatMixin.java`, `M/mixin/routing/TransferBlockMixin.java`); host-side `ChatShield` and `ChatGuard` filter
+  and rate-limit chat (`M/chatguard/ChatShield.java`, `M/chatguard/ChatGuard.java`).
 - The automatic strict checks run in every mod room, invite rooms included (verified 2026-11-11; the D11 exception).
   `ChatGuard.applies` = `KfcudpClient.isRoomActive()` and not the host. A chat line that hits `ChatShield` (child /
   illegal) is not delivered, the host is told, and the signed message goes to the server as an automatic `illegal`
@@ -67,6 +67,6 @@ and `signaling-client` skills.
 - Requests from loopback without proxy headers are allowed with no login (`S/auth.go:36-39,64-74`). Remote requests
   pass only with the shared `-api-password` or `-api-token` (`S/auth.go:15-20,40-53`); no deploy script sets either.
 - Admin actions are appended to `admin-audit.jsonl` (`S/guard.go:257`, `S/main.go:166`) without a per-person identity.
-- Caddy 404 lists differ between the two Caddy deploy scripts in `signaling thing/`: the current one lacks `/api/v1/cooldowns`, and
+- Caddy 404 lists differ between the two Caddy deploy scripts in `server/`: the current one lacks `/api/v1/cooldowns`, and
   the older production copy lacks most admin paths. This is not an open door while no shared
   credential is set, but the live server's settings must be checked.

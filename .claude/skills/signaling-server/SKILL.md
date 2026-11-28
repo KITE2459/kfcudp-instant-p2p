@@ -1,6 +1,6 @@
 ---
 name: signaling-server
-description: "Use for anything about the Go signaling/rendezvous server (signaling thing/mc-signaling, gitignored): reports, triage, sanctions, journal, host log, quarantine, consent, rate limits, admin page, audits, deployment, and the mod-side counterparts (ChatGuard, ChatShield, AdmitGate, SignSnapshot, HostEventLog)."
+description: "Use for anything about the Go signaling/rendezvous server (server/mc-signaling, gitignored): reports, triage, sanctions, journal, host log, quarantine, consent, rate limits, admin page, audits, deployment, and the mod-side counterparts (ChatGuard, ChatShield, AdmitGate, SignSnapshot, HostEventLog)."
 ---
 
 # Signaling server

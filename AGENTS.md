@@ -8,11 +8,10 @@ its own), so write guidance here, never there.
 ## What this is
 
 A **client-side Fabric mod** (Minecraft 1.21–1.21.11 on Java 21, 26.1–26.3 on Java 25) that lets players connect
-without port forwarding by typing a magic address into the vanilla Multiplayer screen. Two transports, selected by prefix:
+without port forwarding by typing a magic address into the vanilla Multiplayer screen. One transport, selected by prefix:
 
 - `quic.<inviteCode>` — P2P tunnel over **QUIC** (`tech.kwik:kwik`) with a **hand-rolled ICE layer** (STUN hole punching +
   TURN relay fallback). Main path; players only see the bare invite code, the mod adds the prefix.
-- `kcp.<host:port>` — reliable-UDP transport implemented **by hand** on top of Netty.
 
 The host opens a singleplayer world to LAN and relays its TCP port through QUIC. Everything is done by intercepting vanilla
 networking with Mixins — no server-side mod, no custom protocol visible to Minecraft.
@@ -24,10 +23,13 @@ History: until 1.2.3 the transport was WebRTC (`dev.onvoid.webrtc`, ~31MB of bun
 ## Language and conventions
 
 - Comments and commit messages are written in **Korean**. Match that.
-- `.gitignore` ignores `*.md`, `.claude/` and `signaling thing/` because the main developer's working folder also holds the
+- `.gitignore` ignores `*.md`, `.claude/` and `server/` because the main developer's working folder also holds the
   **public** repo, which shares this file. `AGENTS.md`, `.agents/skills/` and `.claude/skills/` are the exceptions and are
-  tracked (in the public repo too). The full repo is synced from that folder by `signaling thing/gitfull.sh` (an INCLUDE
+  tracked (in the public repo too). The full repo is synced from that folder by `server/tools/gitfull.sh` (an INCLUDE
   allowlist) - add any new top-level path there.
+- **Where code goes** follows skill `project-structure`: mod code in its feature package, mixins in `mixin/<area>/`, server scripts
+  in `server/ops/` (they run on the server) or `server/tools/` (they run on a PC or in CI). When a feature's files change, update its
+  feature map (`.agents/skills/project-structure/references/features.md`) in the same commit.
 - User-visible strings are never hard-coded in one language: `assets/instant-p2p/lang/{en_us,ko_kr}.json`. Command feedback and
   refusal messages use `P2PBanManager.msgFb(key, englishFallback, args)` (`translatableWithFallback`: localized for clients with
   this mod's lang, readable English for vanilla LAN joiners); strings that must travel as `String` (exceptions) use `L10n.t(key)`.
@@ -44,7 +46,8 @@ Repo root is a **Stonecutter** controller; `src/` is the editable source for the
 ./gradlew ":1.21.5:runClient"                # dev client (runs under versions/<v>/run/)
 ./gradlew "Set active project to 1.21.11"    # switch editable src/
 ./gradlew "Reset active project"             # REQUIRED before committing (back to 1.21.5)
-./gradlew build                              # all versions -> versions/all/ (needs -Xmx4G)
+./gradlew build                              # all versions -> versions/all/ (needs -Xmx4G) — UNSIGNED jar
+./gradlew release                            # Git Bash: preflight -> build -> sign manifest -> verify -> server/local/releases/<version> (atomic; see server/ops/README.md)
 ```
 
 - Version splits use `//? if <cond> { ... //?}`; per-version dependency values are in `stonecutter.properties.toml`
@@ -57,39 +60,39 @@ Repo root is a **Stonecutter** controller; `src/` is the editable source for the
 - `build.gradle.kts` uses `loom.splitEnvironmentSourceSets()`. `src/main/` (the common/server side) has **no Java code** (the
   template's `Kfcudp.java` and `ExampleMixin` were deleted; there is no main entrypoint or mixin config) — only `fabric.mod.json`
   and `assets/instant-p2p/` resources (icon, `lang/*.json`).
-- `src/client/` holds all functionality, gated by one mixin config `instant-p2p.client.mixins.json` (package `kfc.udp.client.mixin`).
-  Add features here. A mixin target rename in a new MC version fails at load (`defaultRequire 1`) — re-check them per version.
+- `src/client/` holds all functionality in feature packages under `kfc.udp.client` (`signaling/`, `room/`, `moderation/`, `chatguard/`,
+  `hostlog/`, `streamer/`, `util/`, `quic/` (only `QuicBridge`), `gui/{room,safety,consent}/`), gated by one mixin config
+  `instant-p2p.client.mixins.json` (mixins in `kfc.udp.client.mixin.<area>`, listed as `<area>.<Name>`). A mixin target rename in a new MC version fails at load (`defaultRequire 1`) — re-check them per version.
 
 ## Address routing (Mixins)
 
 - `ConnectScreenMixin` (`ConnectScreen.connect` HEAD) routes by prefix: `quic.` → `QuicBridge.parseRoomId` (`[A-Z0-9]{4,32}`,
   uppercased; anything else falls through to vanilla) + `QuicBridge.start(roomId)` opens a local TCP listener and MC reconnects to
-  `127.0.0.1:<port>`; `kcp.` → `KcpAddressRegistry.register()` then connects to the real host:port.
-- `ClientConnectionMixin` (`ClientConnection.connect` HEAD) swaps Netty's socket channel for `KcpChannel` (standard MC pipeline on
-  top) when `KcpAddressRegistry.consumeIfKcp()` is set — a deliberately racy one-shot flag that ignores the "Server Pinger" thread.
-- `ServerAddressMixin` (`MultiplayerServerListPinger.add` HEAD) strips the prefix so the server-list ping resolves the real address
-  (matters for `kcp.`); `quic.` entries are never pinged (keeps the invite code out of DNS).
+  `127.0.0.1:<port>`.
+- `ServerAddressMixin` (`MultiplayerServerListPinger.add` HEAD) never pings `quic.` entries (keeps the invite code out of DNS).
 
 ## Where the details are (skills)
 
 | Task | Skill |
 |---|---|
+| where code goes (mod packages, mixin areas, `server/ops` vs `server/tools`), feature → files map, deploy and release workflows | `project-structure` |
 | `src/client/.../quic/` (QuicHost/Client/Ice, TURN, kwik, ticket, path recovery) | `quic-transport` |
 | mod-side signaling, auth tokens, public room list | `signaling-client` |
 | Go signaling server, reports, sanctions, host log, consent, admin page | `signaling-server` |
-| React admin UI `signaling thing/admin-web/` (DESIGN.md, oh-my-design skills installed only under its own `.claude/`) | its `AGENTS.md` |
+| React admin UI `server/admin-web/` (DESIGN.md, oh-my-design skills installed only under its own `.claude/`) | its `AGENTS.md` |
 | Stonecutter, versions, CI, jar bundling | `stonecutter-build` |
 | policy: what is decided / enforced / still open for reports, sanctions, logging, consent, streamers, 공방·초방, admin tool | `operations-policy` |
 | policy: logging, retention, handing logs over | `policy-logging` |
 | policy: streamer grades, relay default, streamer tag, in-room powers | `policy-streamer` |
 | policy: 공방/초방, donation servers, automatic detection | `policy-public-room` |
 
-## KCP transport (`src/client/.../kcp/`)
+## Core module (`core/`)
 
-- `KcpCore` is a from-scratch KCP tuned to a `kcp-go` peer (MTU 1450, nodelay, 2ms interval, RTO_MIN 40ms, no congestion control).
-  Do not change constants casually; the class header explains the jitter/RTO tuning for a ~20ms-ping deployment.
-- `KcpChannel` is a Netty `AbstractChannel` over NIO `DatagramChannel`, single event loop so `KcpCore` needs no locks.
-  `MAX_READ_PER_LOOP`/`DRAIN_MAX_BYTES` keep keepalive stable under chunk bursts — perf-sensitive.
+Pure-Java Gradle module `:core` (package `kfc.udp.core`, no Minecraft/Fabric imports): the QUIC transport (`core.quic`: QuicHost/Client/Ice, TURN, `HostHooks`),
+signaling transport (`core.signaling`: `WebSocketClient`, `VillasMsg`, `SignalingRtt`), public room announce (`core.room.PublicRoomAnnouncer`), `Reject`, `PublicRoomIds`, `HostBridge` (host side facade: start/stop the tunnel, public room announce; `QuicBridge` in the client only delegates), `core.auth.SessionAuth` + `McSession` (Mojang joinServer/hasJoined identity flow, any session source), and `core.server` (server adapters: `ServerConfig` = `p2p-server.json` with a persistent invite code, `ServerPlatform` = what an adapter tells the core, `ServerRoomService` = open/close/regenerate/status + 30 s heartbeat; `ServerProbe` = headless harness, `gradlew :core:serverProbe`). **Fabric dedicated-server adapter** = `src/main/java/kfc/udp/server/KfcudpServer` (same jar as the client mod, `server` entrypoint via `kfc.udp.merged.ServerEntry` + `Variants`, both in `src/main`): opens the server port as a fixed invite-code tunnel from `config/instant-p2p/p2p-server.json` (code and `hostKey` created once; the key lets a restart reuse the same code at once), console-only `/p2p status|reload|regenerate`, public-room player count = players actually on the server (direct + P2P; the signaling server trusts it only for `srv` announcements, bounded by max and by confirmed P2P joiners). Test it with the real merged jar on a real Fabric server (dev `runServer` hides jar problems — e.g. client-source classes are refused on a server). Notes: a 26.x server has `white-list=true` by default; the operator account needs the terms consent recorded on the signaling server and a Java that passes `JreFix`. **Velocity adapter** = `velocity/` (separate Gradle module and jar `instant-p2p-velocity.jar`, bundles core + kwik; `KfcudpVelocity` plugin, config `plugins/instant-p2p/p2p-server.json`, console-only `p2p status|reload|regenerate`, count = `proxy.getPlayerCount()`; needs Java 21+; `online-mode` proxy ⇒ signed-chat claim). Only one adapter may own the tunnel in a network (enable it on the proxy, not on the servers behind it).
+It reaches the outside only through `Core.env()` (`CoreEnv`: addresses, versions, `AuthProvider`, translations, `HostHooks`, `PublicRoomEnv`);
+the client mod installs `kfc.udp.client.ClientCoreEnv` at the top of `onInitializeClient`, and `QuicProbe` installs its own. Keep MC/Fabric/`kfc.udp.client` imports out of `core/`.
+The merged jar carries core per version group like the rest of the mod.
 
 ## Host session and bans
 
@@ -122,13 +125,17 @@ Repo root is a **Stonecutter** controller; `src/` is the editable source for the
   anything that matters is enforced on the server. Reports/anomalies are signals for the admin, never automatic sanctions.
 - Signaling input is untrusted: `Candidate.parse` is the trust boundary; never parse signaling JSON with substring tricks.
 - The jar contains **no TURN credentials**; they come from the server with a Mojang-verified token.
-- `signaling thing/` (Go server, deploy scripts) is gitignored for the public repo and reaches only the private full repo through
-  `gitfull.sh`. Datasets, trained model files (`triage-*.json`), reference sources (`ref/`, coturn, villas copies) and keys never
-  go into any repo (`gitfull.sh` EXCLUDE list).
+- `server/` (Go server, deploy scripts) is gitignored for the public repo and reaches only the private full repo through
+  `gitfull.sh`. Datasets and reference sources (`ref/`, coturn, villas copies) — all kept under `server/local/` — trained model
+  files (`triage-*.json`) and keys never go into any repo (`gitfull.sh` EXCLUDE list).
 - Admin web page: never use `innerHTML`; keep the strict CSP. Do not propose Tailscale/VPN for admin access (it is a public website).
-- Production signaling is `wss://kite-private-cloud.kro.kr`; the test server is a separate endpoint (`-Dkfcudp.signaling=…`, see the test deploy script in `signaling thing/`). Changes go to the
-  test server first; production only when the owner says so.
-- Before changing `quic/`, compare against the reference implementations in `signaling thing/ref/` (see skill `quic-transport`).
+- **Production patches go live Monday 09:00 KST only** (hotfixes excepted): upload with `NO_RESTART=1 server/tools/publish-mod.sh prod …` during the week; the Oracle timer `mc-signaling-weekly-restart.timer` (`server/ops/setup-weekly-restart.sh`) restarts `mc-signaling` then. Hotfix = manual restart. Details in `server/ops/README.md`.
+- Production signaling is `wss://kite-private-cloud.kro.kr`; the test server is a separate endpoint (`-Dkfcudp.signaling=…`, see `server/ops/README.md`). Changes go to the
+  test server first; production only when the owner says so — the `server-deploy` workflow installs on test automatically and on
+  production only when someone runs it by hand from `main` with `production` on (our private-repo plan has no environment approval,
+  so the workflows use no environments); manual fallback `server/tools/deploy.sh`. Mod update manifests are signed on the releaser's PC
+  (`server/tools/sign-release.sh`), never in CI.
+- Before changing `quic/`, compare against the reference implementations in `server/local/ref/` (see skill `quic-transport`).
 
 ## Logs when debugging a connection
 
