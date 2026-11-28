@@ -1,0 +1,240 @@
+package kfc.udp.core.server;
+
+import kfc.udp.core.Core;
+import com.google.gson.JsonObject;
+import kfc.udp.core.HostBridge;
+import kfc.udp.core.auth.MsLogin;
+import kfc.udp.core.auth.ServerAccount;
+import kfc.udp.core.auth.SessionAuth;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 서버 쪽 방 하나 — 서버(또는 프록시)의 포트를 고정 초대 코드의 QUIC 터널로 열어 둔다. Fabric 서버 모드와 Velocity 플러그인이 같이 쓴다.
+ * 클라이언트와 다른 점: 코드는 설정 파일에 저장돼 재시작해도 같고, 하트비트(공개 방 조건)를 방을 연 직후부터 30초마다 이 클래스가 보낸다.
+ */
+public final class ServerRoomService {
+
+    private final ServerPlatform platform;
+    private final Path configFile;
+    private volatile ServerConfig cfg;
+    private volatile ServerCoreEnv env;
+    private volatile ScheduledExecutorService timer;
+    private volatile boolean running;
+
+    public ServerRoomService(ServerPlatform platform) {
+        this.platform = platform;
+        this.configFile = platform.configDir().resolve("p2p-server.json");
+    }
+
+    public ServerConfig config() { return cfg; }
+
+    public synchronized boolean isRunning() { return running; }
+
+    /** 설정을 읽고 방을 연다. 꺼져 있으면(enabled=false) 아무것도 안 한다. 실패하면 예외 — 어댑터가 서버를 멈추지 말고 로그만 남기게 한다. */
+    public synchronized void start() throws Exception {
+        if (running) return;
+        cfg = ServerConfig.load(configFile);
+        if (cfg.loadError != null) platform.log("WARN", cfg.loadError);
+        if (!cfg.enabled) {
+            platform.log("INFO", "instant-p2p 서버 모드가 꺼져 있다(" + configFile + " 의 enabled)");
+            return;
+        }
+        env = new ServerCoreEnv(cfg, platform);
+        if (!kfc.udp.core.JreFix.isFixed()) platform.log("WARN", "이 Java 는 보안 수정(CVE-2026-91403/114938)을 갖추지 않았다 — 시그널링이 터널을 거절할 수 있다. Java 를 최신 보안 패치로 올려라");
+        Core.install(env);
+        String target = cfg.target != null && !cfg.target.isBlank() ? cfg.target : platform.defaultTarget();
+        // 같은 코드로 곧바로 다시 열면(재로드) 서버가 이전 방장 연결을 아직 안 놓아 409 로 거절한다 — 잠깐 쉬었다가 다시 해 본다.
+        for (int attempt = 1; ; attempt++) {
+            try {
+                HostBridge.startHost(cfg.inviteCode, target, cfg.hostKey);
+                break;
+            } catch (Exception e) {
+                if (attempt >= 6 || e.getMessage() == null || !e.getMessage().contains(" 409")) throw e;
+                Thread.sleep(1500);
+            }
+        }
+        running = true;
+        platform.log("INFO", "초대 코드 " + cfg.inviteCode + " 로 " + target + " 을(를) 연다" + (cfg.publicRoom ? " (공개 방)" : " (비공개)"));
+        timer = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "instant-p2p-server-room");
+            t.setDaemon(true);
+            return t;
+        });
+        timer.scheduleAtFixedRate(this::tick, 0, 30, TimeUnit.SECONDS); // 첫 하트비트는 바로 — 서버는 방을 연 뒤 20초 안에 안 오면 공개 방에서 내린다
+    }
+
+    private void tick() {
+        try {
+            if (!running) return;
+            HostBridge.hostLog("{\"k\":\"hb\"}");
+            publishIfPublic();
+        } catch (RuntimeException e) {
+            platform.log("WARN", "방 유지 작업 실패: " + e);
+        }
+    }
+
+    private void publishIfPublic() {
+        ServerConfig c = cfg;
+        if (!c.publicRoom) return;
+        int max = c.maxPlayers > 0 ? c.maxPlayers : platform.maxPlayers();
+        int now = platform.onlinePlayers();
+        logCount(now, max);
+        HostBridge.publishPublicRoom(c.inviteCode, c.title, hostName(c), "", now, max);
+    }
+
+    private volatile int lastLoggedCount = -1;
+
+    /** 목록에 알리는 인원이 바뀔 때만 한 줄 — 서버에 실제 접속한 사람 수(직결·P2P 모두)다. */
+    private void logCount(int now, int max) {
+        if (now == lastLoggedCount) return;
+        lastLoggedCount = now;
+        platform.log("INFO", "공개 방 인원 " + now + "/" + max + " (서버에 실제 접속한 사람 수)");
+    }
+
+    private static String hostName(ServerConfig c) { return c.offlineName != null && !c.offlineName.isBlank() ? c.offlineName : "server"; }
+
+    /** 접속자가 들어오거나 나갔다 — 공개 방 인원 표시를 바로 갱신한다. */
+    public void playerCountChanged() {
+        ServerConfig c = cfg;
+        if (!running || c == null || !c.publicRoom) return;
+        int max = c.maxPlayers > 0 ? c.maxPlayers : platform.maxPlayers();
+        int now = platform.onlinePlayers();
+        logCount(now, max);
+        HostBridge.updatePublicRoomPlayerCount(now, max);
+    }
+
+    /** 새 초대 코드로 바꿔 다시 연다 — 옛 코드는 바로 닫힌다. */
+    public synchronized String regenerateCode() throws Exception {
+        boolean was = running;
+        stop();
+        ServerConfig c = ServerConfig.load(configFile);
+        c.inviteCode = ServerConfig.newCode();
+        c.save(configFile);
+        if (was) start();
+        return c.inviteCode;
+    }
+
+    public synchronized void stop() {
+        running = false;
+        ScheduledExecutorService t = timer;
+        timer = null;
+        if (t != null) t.shutdownNow();
+        HostBridge.stopHost();
+    }
+
+    /** 명령어·콘솔 상태 출력용 한 줄들. */
+    public synchronized java.util.List<String> status() {
+        ServerConfig c = cfg != null ? cfg : ServerConfig.load(configFile);
+        java.util.List<String> out = new java.util.ArrayList<>();
+        out.add("상태: " + (running ? "열림" : "닫힘") + (c.enabled ? "" : " (설정에서 꺼짐)"));
+        out.add("초대 코드: " + c.inviteCode);
+        out.add("이어 주는 곳: " + (c.target != null && !c.target.isBlank() ? c.target : platform.defaultTarget()));
+        out.add("공개 방: " + (c.publicRoom ? "예 — " + c.title : "아니오") + " / 중계 강제: " + (c.relayOnly ? "예" : "아니오"));
+        out.add("계정: " + accountLine(c));
+        out.add("접속 중: " + platform.onlinePlayers());
+        return out;
+    }
+
+    // ── 운영자 정품 계정과 약관 동의 ────────────────────────────────────────
+
+    /** 서버 약관 동의 판 — 클라이언트의 PublicConsent.REV 와 같아야 한다(서버 -consent-min-rev). */
+    public static final int CONSENT_REV = 4;
+
+    private volatile Thread loginThread;
+
+    private ServerAccount account() {
+        ServerCoreEnv e = env;
+        return e != null ? e.account() : new ServerAccount(platform.configDir(), ServerConfig.load(configFile).serverId, () -> ServerConfig.load(configFile).msClientId);
+    }
+
+    private String accountLine(ServerConfig c) {
+        ServerAccount a = account();
+        if (a.loggedIn()) return a.name() + " (정품 로그인)";
+        return c.offlineName != null && !c.offlineName.isBlank() ? c.offlineName + " (오프라인 시험 이름)" : "없음 — p2p login";
+    }
+
+    /** 로그인 안내 줄들을 돌려주고, 사용자가 로그인을 마칠 때까지 뒤에서 기다린다(끝나면 로그로 알리고 방을 다시 연다). */
+    public List<String> loginStart() {
+        ServerConfig c = ServerConfig.load(configFile);
+        if (c.msClientId == null || c.msClientId.isBlank())
+            return List.of("로그인할 수 없다: " + configFile.getFileName() + " 의 msClientId(Azure 앱 client ID)가 비어 있다");
+        try {
+            MsLogin.Device d = MsLogin.begin(c.msClientId);
+            Thread t = new Thread(() -> loginWait(c.msClientId, d), "instant-p2p-login");
+            t.setDaemon(true);
+            Thread old = loginThread;
+            loginThread = t;
+            if (old != null) old.interrupt();
+            t.start();
+            return List.of("다른 기기의 브라우저에서 " + d.verificationUri() + " 을(를) 열고 코드 " + d.userCode() + " 를 입력해 운영자 계정으로 로그인하라",
+                    "(" + (d.expiresInSec() / 60) + "분 안에 — 끝나면 이 콘솔에 알려 준다)");
+        } catch (Exception e) {
+            return List.of("로그인을 시작하지 못했다: " + e.getMessage());
+        }
+    }
+
+    /** 진행 중인 로그인이 끝날 때까지 기다린다(시험 하니스용). */
+    void awaitLogin() throws InterruptedException {
+        Thread t = loginThread;
+        if (t != null) t.join();
+    }
+
+    private void loginWait(String clientId, MsLogin.Device d) {
+        try {
+            JsonObject tok = MsLogin.awaitToken(clientId, d);
+            ServerAccount a = account();
+            a.completeLogin(tok);
+            platform.log("INFO", "정품 로그인 완료: " + a.name() + " — 방을 다시 연다");
+            if (env != null) env.sessionAuth().invalidate();
+            synchronized (this) { stop(); start(); }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            platform.log("WARN", "정품 로그인 실패: " + e.getMessage());
+        }
+    }
+
+    public synchronized List<String> logout() {
+        boolean was = running;
+        account().logout();
+        stop();
+        try {
+            if (was) start();
+        } catch (Exception e) {
+            return List.of("로그아웃했다(계정 파일 삭제) — 방을 다시 열지 못했다: " + e.getMessage());
+        }
+        return List.of("로그아웃했다(계정 파일 삭제)");
+    }
+
+    /** 약관 안내 — 동의는 {@link #consentAccept()}. */
+    public List<String> consentInfo() {
+        ServerAccount a = account();
+        return List.of("운영자 계정(" + (a.loggedIn() ? a.name() : "로그인 필요") + ")이 약관(판 " + CONSENT_REV + ")에 동의해야 방을 열 수 있다",
+                "약관 전문: 공식 디스코드 https://discord.gg/3JT2YMTAPb 또는 모드 jar 의 assets/instant-p2p/terms/*.txt",
+                "동의하려면: p2p consent accept (시간·판·운영자 계정이 시그널링 서버에 기록된다)");
+    }
+
+    /** 시그널링 서버에 방장 동의를 기록한다. 로그인한 계정이 있어야 한다. */
+    public List<String> consentAccept() {
+        ServerAccount a = account();
+        if (!a.loggedIn()) return List.of("먼저 p2p login 으로 운영자 계정에 로그인하라");
+        ServerConfig c = ServerConfig.load(configFile);
+        try {
+            SessionAuth auth = env != null ? env.sessionAuth() : new SessionAuth(c::signalingHttp, () -> null, a);
+            if (auth.ensureToken() == null) return List.of("계정 확인(토큰)을 못 받았다: " + auth.lastError());
+            java.net.http.HttpResponse<String> res = java.net.http.HttpClient.newHttpClient().send(
+                    java.net.http.HttpRequest.newBuilder(java.net.URI.create(auth.withToken(c.signalingHttp() + "/api/v1/consent")))
+                            .timeout(java.time.Duration.ofSeconds(10)).header("Content-Type", "application/json")
+                            .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"rev\":" + CONSENT_REV + ",\"role\":\"host\"}")).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString());
+            return List.of(res.statusCode() / 100 == 2 ? "동의를 기록했다 — p2p reload 로 방을 다시 연다" : "동의를 기록하지 못했다(HTTP " + res.statusCode() + ")");
+        } catch (Exception e) {
+            return List.of("동의를 기록하지 못했다: " + e.getMessage());
+        }
+    }
+}
