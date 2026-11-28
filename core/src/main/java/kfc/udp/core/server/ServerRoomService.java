@@ -237,4 +237,52 @@ public final class ServerRoomService {
             return List.of("동의를 기록하지 못했다: " + e.getMessage());
         }
     }
+
+    // ── IP 밴(클라이언트 모드와 같은 수준: 메모리에서만 IP 를 쓰고, 디스크엔 HMAC, 화면·로그엔 태그) ──
+
+    /** 터널 접속자의 로그인을 막아야 하면 거절 문구, 아니면 null. 어댑터가 로그인 시점에 부른다 — 인자는 마인크래프트 서버가 본 접속자의 로컬 포트. */
+    public String loginCheck(int localPort) {
+        ServerCoreEnv e = env;
+        if (e == null || e.bans == null) return null;
+        String ip = e.tunnelIps.get(localPort);
+        if (ip == null || !e.bans.isBanned(ip)) return null; // 터널이 아닌 직접 접속이거나 밴이 아니다
+        platform.log("INFO", "IP 밴으로 접속을 막았다");
+        return "Your IP is banned from this server.";
+    }
+
+    public List<String> ipBan(String player) {
+        ServerCoreEnv e = env;
+        if (e == null || e.bans == null) return List.of("IP 밴을 쓸 수 없다(방이 닫혔거나 키 파일을 못 만들었다)");
+        Integer port = platform.playerLocalPort(player);
+        String ip = port == null ? null : e.tunnelIps.get(port);
+        if (ip == null) return List.of("접속 중인 P2P(터널) 접속자 중에 '" + player + "' 가 없다 — 정확한 이름을 쓴다 (직접 포트 접속·중계 접속자는 IP 를 알 수 없어 UUID 밴으로 다룬다)"
+                + (port == null ? " [서버에서 그 이름의 접속을 못 찾았다]" : " [포트 " + port + ", 매핑 " + e.tunnelIps.size() + "건]"));
+        try {
+            String tag = e.bans.ban(ip, player);
+            return List.of("IP 밴 — 태그 " + tag + " (" + player + "). 다음 접속부터 막힌다. 지금 접속 중이면 kick 으로 내보내라");
+        } catch (java.io.IOException ex) {
+            return List.of("저장하지 못했다: " + ex.getMessage());
+        }
+    }
+
+    public List<String> ipUnban(String tag) {
+        ServerCoreEnv e = env;
+        if (e == null || e.bans == null) return List.of("IP 밴을 쓸 수 없다(방이 닫혔거나 키 파일을 못 만들었다)");
+        try {
+            return List.of(e.bans.unban(tag) ? "태그 " + tag + " 의 IP 밴을 풀었다" : "그 태그의 IP 밴이 없다");
+        } catch (java.io.IOException ex) {
+            return List.of("저장하지 못했다: " + ex.getMessage());
+        }
+    }
+
+    public List<String> ipList() {
+        ServerCoreEnv e = env;
+        if (e == null || e.bans == null) return List.of("IP 밴을 쓸 수 없다(방이 닫혔거나 키 파일을 못 만들었다)");
+        List<IpBanList.Entry> all = e.bans.list();
+        if (all.isEmpty()) return List.of("IP 밴 없음");
+        List<String> out = new java.util.ArrayList<>();
+        out.add("IP 밴 " + all.size() + "건(IP 는 보관하지 않는다 — 태그로 관리):");
+        for (IpBanList.Entry x : all) out.add(x.tag() + "  " + x.name() + "  " + java.time.Instant.ofEpochMilli(x.at()));
+        return out;
+    }
 }

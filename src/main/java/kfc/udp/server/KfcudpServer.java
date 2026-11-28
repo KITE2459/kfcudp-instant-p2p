@@ -1,12 +1,14 @@
 package kfc.udp.server;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import kfc.udp.core.server.ServerPlatform;
 import kfc.udp.core.server.ServerRoomService;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
@@ -15,11 +17,13 @@ import org.slf4j.LoggerFactory;
 import java.nio.file.Path;
 //? if >=26.1 {
 /*import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 *///?} else {
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerLoginNetworkHandler;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.Text;
@@ -30,7 +34,7 @@ import net.minecraft.text.Text;
  * 클라이언트 모드와 같은 jar 안에 있고(진입점만 다르다), 마인크래프트를 아는 부분은 이 파일뿐이다 — 방 열기·설정·하트비트는 코어(core.server)가 한다.
  * <p>
  * 공개 방 목록의 인원수는 <b>서버에 실제로 접속해 있는 사람 수</b>다(P2P 로 들어온 사람만 세지 않는다) — 직접 포트로 들어온 사람도 포함한다.
- * 설정은 {@code config/instant-p2p/p2p-server.json}, 명령은 콘솔에서만 쓴다({@code /p2p status|regenerate|reload|login|logout|consent}).
+ * 설정은 {@code config/instant-p2p/p2p-server.json}, 명령은 콘솔에서만 쓴다({@code /p2p status|regenerate|reload|login|logout|consent|ipban|ipunban|iplist}).
  * Velocity 같은 프록시 뒤에서는 이 모드를 설치하지 않거나 설정의 {@code enabled} 를 끈다 — 터널은 한 곳(프록시)에서만 연다.
  */
 public final class KfcudpServer implements DedicatedServerModInitializer {
@@ -49,6 +53,7 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
         // 접속자 수가 바뀌면 공개 방 목록의 인원을 바로 갱신한다 — 나가는 사람은 목록에서 빠진 다음 틱에 센다
         ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> s.execute(this::playersChanged));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> s.execute(() -> s.execute(this::playersChanged)));
+        registerLoginCheck();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
     }
 
@@ -91,7 +96,12 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
                 .then(Commands.literal("login").executes(c -> reply(c, call(ServerRoomService::loginStart))))
                 .then(Commands.literal("logout").executes(c -> reply(c, async(() -> call(ServerRoomService::logout)))))
                 .then(Commands.literal("consent").executes(c -> reply(c, call(ServerRoomService::consentInfo)))
-                        .then(Commands.literal("accept").executes(c -> reply(c, async(() -> call(ServerRoomService::consentAccept)))))));
+                        .then(Commands.literal("accept").executes(c -> reply(c, async(() -> call(ServerRoomService::consentAccept))))))
+                .then(Commands.literal("ipban").then(Commands.argument("player", StringArgumentType.word())
+                        .executes(c -> reply(c, call(s -> s.ipBan(StringArgumentType.getString(c, "player")))))))
+                .then(Commands.literal("ipunban").then(Commands.argument("tag", StringArgumentType.word())
+                        .executes(c -> reply(c, call(s -> s.ipUnban(StringArgumentType.getString(c, "tag")))))))
+                .then(Commands.literal("iplist").executes(c -> reply(c, call(ServerRoomService::ipList)))));
     }
 
     private int reply(CommandContext<CommandSourceStack> c, java.util.List<String> lines) {
@@ -107,7 +117,12 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
                 .then(CommandManager.literal("login").executes(c -> reply(c, call(ServerRoomService::loginStart))))
                 .then(CommandManager.literal("logout").executes(c -> reply(c, async(() -> call(ServerRoomService::logout)))))
                 .then(CommandManager.literal("consent").executes(c -> reply(c, call(ServerRoomService::consentInfo)))
-                        .then(CommandManager.literal("accept").executes(c -> reply(c, async(() -> call(ServerRoomService::consentAccept)))))));
+                        .then(CommandManager.literal("accept").executes(c -> reply(c, async(() -> call(ServerRoomService::consentAccept))))))
+                .then(CommandManager.literal("ipban").then(CommandManager.argument("player", StringArgumentType.word())
+                        .executes(c -> reply(c, call(s -> s.ipBan(StringArgumentType.getString(c, "player")))))))
+                .then(CommandManager.literal("ipunban").then(CommandManager.argument("tag", StringArgumentType.word())
+                        .executes(c -> reply(c, call(s -> s.ipUnban(StringArgumentType.getString(c, "tag")))))))
+                .then(CommandManager.literal("iplist").executes(c -> reply(c, call(ServerRoomService::ipList)))));
     }
 
     private int reply(CommandContext<ServerCommandSource> c, java.util.List<String> lines) {
@@ -156,6 +171,49 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
         }
     }
 
+    // ── IP 밴 — 로그인 맨 앞(월드에 들어오기 전)에서 확인한다 — 입장·퇴장 채팅이 안 뜬다. 접속자는 서버에 127.0.0.1:포트 로 보이고, 코어가 그 포트로 실제 IP 를 찾는다 ──
+    // 로그인 핸들러의 connection 필드는 패키지 전용이라 리플렉션으로 읽는다(필드 이름은 실행 환경의 매핑에 맞춰 푼다). 못 읽으면 시작 때 경고한다.
+
+    //? if >=26.1 {
+    /*private static final Class<?> LOGIN_HANDLER = ServerLoginPacketListenerImpl.class;
+    private static final Class<?> CONNECTION = net.minecraft.network.Connection.class;
+    private static java.net.SocketAddress remoteOf(Object connection) { return ((net.minecraft.network.Connection) connection).getRemoteAddress(); }
+    private static void kick(ServerLoginPacketListenerImpl handler, String why) { handler.disconnect(Component.literal(why)); }
+    *///?} else {
+    private static final Class<?> LOGIN_HANDLER = ServerLoginNetworkHandler.class;
+    private static final Class<?> CONNECTION = net.minecraft.network.ClientConnection.class;
+    private static java.net.SocketAddress remoteOf(Object connection) { return ((net.minecraft.network.ClientConnection) connection).getAddress(); }
+    private static void kick(ServerLoginNetworkHandler handler, String why) { handler.disconnect(Text.literal(why)); }
+    //?}
+
+    /** 연결 필드를 이름이 아니라 타입으로 찾는다 — 클래스 리터럴은 빌드가 실행 환경의 매핑으로 바꿔 주므로 개발·배포 어디서나 맞다. */
+    private static java.lang.reflect.Field loginConnectionField() {
+        for (java.lang.reflect.Field f : LOGIN_HANDLER.getDeclaredFields()) {
+            if (CONNECTION.isAssignableFrom(f.getType())) {
+                f.setAccessible(true);
+                return f;
+            }
+        }
+        LOG.warn("[instant-p2p] 로그인 연결 정보를 읽지 못해 IP 밴이 꺼진다(연결 필드를 못 찾았다)");
+        return null;
+    }
+
+    private void registerLoginCheck() {
+        java.lang.reflect.Field conn = loginConnectionField();
+        if (conn == null) return;
+        ServerLoginConnectionEvents.QUERY_START.register((handler, srv, sender, sync) -> {
+            ServerRoomService svc = service;
+            if (svc == null) return;
+            try {
+                if (!(remoteOf(conn.get(handler)) instanceof java.net.InetSocketAddress a)) return;
+                String why = svc.loginCheck(a.getPort());
+                if (why != null) kick(handler, why);
+            } catch (IllegalAccessException | RuntimeException e) {
+                LOG.warn("[instant-p2p] IP 밴 확인에 실패했다: {}", e.toString());
+            }
+        });
+    }
+
     // ── 코어가 서버에 묻는 것 ───────────────────────────────────────────────
 
     private static final class Platform implements ServerPlatform {
@@ -178,11 +236,19 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
         @Override public Path configDir() { return FabricLoader.getInstance().getConfigDir().resolve("instant-p2p"); }
 
         //? if >=26.1 {
-        /*@Override public String defaultTarget() { return "127.0.0.1:" + s.getPort(); }
+        /*@Override public Integer playerLocalPort(String name) {
+            net.minecraft.server.level.ServerPlayer p = s.getPlayerList().getPlayerByName(name);
+            return p != null && p.connection.getRemoteAddress() instanceof java.net.InetSocketAddress a ? a.getPort() : null;
+        }
+        @Override public String defaultTarget() { return "127.0.0.1:" + s.getPort(); }
         @Override public int onlinePlayers() { return s.getPlayerCount(); }   // 서버에 실제로 접속한 사람 전부
         @Override public int maxPlayers() { return s.getMaxPlayers(); }
         @Override public boolean signedChatEnforced() { return s.enforceSecureProfile() || DEV_SIGNED; }
         *///?} else {
+        @Override public Integer playerLocalPort(String name) {
+            net.minecraft.server.network.ServerPlayerEntity p = s.getPlayerManager().getPlayer(name);
+            return p != null && p.networkHandler.getConnectionAddress() instanceof java.net.InetSocketAddress a ? a.getPort() : null;
+        }
         @Override public String defaultTarget() { return "127.0.0.1:" + s.getServerPort(); }
         @Override public int onlinePlayers() { return s.getCurrentPlayerCount(); }   // 서버에 실제로 접속한 사람 전부
         @Override public int maxPlayers() { return s.getMaxPlayerCount(); }

@@ -24,10 +24,21 @@ final class ServerCoreEnv implements CoreEnv {
     private final SessionAuth auth;
     private final ServerAccount account;
     private final HostHooks hooks;
+    /** 터널 로컬 포트 → 접속자 실제 IP. 메모리에만 두고 어디에도 찍지 않는다(IP 밴 확인용). */
+    final java.util.concurrent.ConcurrentHashMap<Integer, String> tunnelIps = new java.util.concurrent.ConcurrentHashMap<>();
+    /** IP 밴 목록 — 키 파일을 못 만들면 null(IP 밴 기능만 꺼진다). */
+    final IpBanList bans;
 
     ServerCoreEnv(ServerConfig cfg, ServerPlatform platform) {
         this.cfg = cfg;
         this.platform = platform;
+        IpBanList b = null;
+        try {
+            b = new IpBanList(platform.configDir(), cfg.serverId);
+        } catch (java.io.IOException e) {
+            platform.log("WARN", "IP 밴 목록을 열지 못했다(IP 밴 기능이 꺼진다): " + e.getMessage());
+        }
+        this.bans = b;
         this.account = new ServerAccount(platform.configDir(), cfg.serverId, () -> cfg.msClientId);
         McSession session = new McSession() {   // 로그인해 둔 정품 계정이 있으면 그걸, 없으면 시험용 오프라인 이름(서버의 예외 목록만 통과)
             @Override public UUID uuid() { return account.loggedIn() ? account.uuid() : null; }
@@ -37,8 +48,8 @@ final class ServerCoreEnv implements CoreEnv {
         this.auth = new SessionAuth(cfg::signalingHttp, () -> null, session);
         this.hooks = new HostHooks() {
             @Override public boolean relayOnlyNow() { return false; }   // 서버는 중계 강제를 못 한다(접속자가 스스로 고르는 중계는 받는다)
-            @Override public void registerTunnelPort(int localPort, String realIp) {}   // 접속자 IP 매핑은 보류(밴은 다음 단계)
-            @Override public void unregisterTunnelPort(int localPort) {}
+            @Override public void registerTunnelPort(int localPort, String realIp) { if (realIp != null && !realIp.isEmpty()) tunnelIps.put(localPort, realIp); }
+            @Override public void unregisterTunnelPort(int localPort) { tunnelIps.remove(localPort); }
             @Override public void registerConnectionType(String realIp, boolean usesRelay) {}
             @Override public String onlinePlayerHashes(String roomId) { return ""; }
             @Override public String authToken() { return auth.ensureToken(); }

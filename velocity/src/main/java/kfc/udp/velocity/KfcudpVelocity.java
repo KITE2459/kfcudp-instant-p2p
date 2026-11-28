@@ -7,6 +7,7 @@ import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
+import com.velocitypowered.api.event.connection.PreLoginEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyReloadEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -83,6 +84,15 @@ public final class KfcudpVelocity {
         if (svc != null) svc.stop();
     }
 
+    /** 로그인 맨 앞에서 IP 밴을 확인한다 — 접속자는 프록시에 127.0.0.1:포트 로 보이고, 코어가 그 포트로 실제 IP 를 찾는다(IP 는 여기로 나오지 않는다). */
+    @Subscribe
+    public void onPreLogin(PreLoginEvent e) {
+        ServerRoomService svc = service;
+        if (svc == null || !(e.getConnection().getRemoteAddress() instanceof InetSocketAddress a)) return;
+        String why = svc.loginCheck(a.getPort());
+        if (why != null) e.setResult(PreLoginEvent.PreLoginComponentResult.denied(Component.text(why)));
+    }
+
     @Subscribe
     public void onLogin(PostLoginEvent e) {
         countChanged();
@@ -126,13 +136,16 @@ public final class KfcudpVelocity {
                     if (inv.arguments().length > 1 && "accept".equals(inv.arguments()[1])) async(src, svc::consentAccept);
                     else reply(src, svc.consentInfo());
                 }
-                default -> reply(src, List.of("사용법: p2p status|reload|regenerate|login|logout|consent [accept]"));
+                case "ipban" -> reply(src, inv.arguments().length > 1 ? svc.ipBan(inv.arguments()[1]) : List.of("사용법: p2p ipban <접속자 이름>"));
+                case "ipunban" -> reply(src, inv.arguments().length > 1 ? svc.ipUnban(inv.arguments()[1]) : List.of("사용법: p2p ipunban <태그>"));
+                case "iplist" -> reply(src, svc.ipList());
+                default -> reply(src, List.of("사용법: p2p status|reload|regenerate|login|logout|consent [accept]|ipban <이름>|ipunban <태그>|iplist"));
             }
         }
 
         @Override
         public List<String> suggest(Invocation inv) {
-            return List.of("status", "reload", "regenerate", "login", "logout", "consent");
+            return List.of("status", "reload", "regenerate", "login", "logout", "consent", "ipban", "ipunban", "iplist");
         }
 
         @Override
@@ -172,6 +185,11 @@ public final class KfcudpVelocity {
             InetSocketAddress a = proxy.getBoundAddress();
             String host = a.getAddress() == null || a.getAddress().isAnyLocalAddress() ? "127.0.0.1" : a.getHostString();
             return host + ":" + a.getPort();
+        }
+
+        /** 터널 접속자의 프록시 쪽 로컬 포트(127.0.0.1:포트 의 포트) — 코어가 IP 밴에 쓴다. */
+        @Override public Integer playerLocalPort(String name) {
+            return proxy.getPlayer(name).map(p -> p.getRemoteAddress() instanceof InetSocketAddress a ? a.getPort() : null).orElse(null);
         }
 
         @Override public int onlinePlayers() { return proxy.getPlayerCount(); } // 프록시에 실제 접속한 사람 전부

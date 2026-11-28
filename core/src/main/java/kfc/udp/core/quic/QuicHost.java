@@ -943,6 +943,7 @@ public final class QuicHost {
             int tunnelPort = tcp.getLocalPort();
             // 중계 출처(전원이 우리 TURN 서버 주소로 보인다)는 매핑하지 않는다 — 그 주소로 IP 밴을 걸면 중계 접속자 전체가 밴되고,
             // 반대로 밴된 사람이 중계로 붙어 피해 간다. 그런 접속자는 UUID 밴으로 다룬다.
+            LOG.debug("[quic-host] 터널 포트 {} — 접속자 주소 {}, 중계 출처 {}", tunnelPort, peerIp != null ? "있음" : "없음", relaySource); // IP 는 남기지 않는다
             if (peerIp != null && !relaySource) hooks.registerTunnelPort(tunnelPort, peerIp);
             hooks.registerTunnelType(tunnelPort, () -> connRelay.get(conn)); // 중계 출처도 통신 방식은 표시한다(IP 매핑과 별개)
             // 접속자 → 방장 방향에 속도 상한을 건다(QuicPump.Throttle). 연결 하나의 스트림이 한 상한을 같이 쓴다.

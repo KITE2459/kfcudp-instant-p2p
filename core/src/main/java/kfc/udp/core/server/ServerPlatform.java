@@ -27,6 +27,12 @@ public interface ServerPlatform {
     /** 코어가 사용자에게 알릴 메시지(콘솔/로그). */
     void log(String level, String message);
 
+    /**
+     * 터널로 들어온 접속자의 <b>로컬 출발 포트</b>(마인크래프트 서버가 보는 127.0.0.1:포트 의 포트) — 이름은 대소문자 무시. 코어가 이 포트로 실제 IP 를
+     * 찾아 IP 밴에 쓴다(IP 는 어댑터에 돌려주지 않는다). 모르면 null.
+     */
+    default Integer playerLocalPort(String name) { return null; }
+
     /** 방 설정 JSON 의 opts — 서버가 공개 방 조건을 보는 값("signed" 등). 어댑터가 서버 설정에서 채운다. */
     default boolean signedChatEnforced() { return false; }
 }
