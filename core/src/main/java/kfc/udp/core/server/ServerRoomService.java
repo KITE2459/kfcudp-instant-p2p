@@ -38,6 +38,10 @@ public final class ServerRoomService {
 
     private volatile boolean backend;
 
+    /** 프록시 뒤 백엔드에서 로그인·동의 명령을 쳤을 때 — 계정은 방을 여는 프록시 하나에만 둔다(백엔드는 기록만 프록시로 보낸다). */
+    private static final List<String> BACKEND_NOTE = List.of(
+            "프록시 뒤 서버라서 여기서는 로그인·약관 동의를 하지 않는다 — 프록시(Velocity)의 콘솔에서 p2p login / p2p consent accept 를 한다(이 서버는 기록만 프록시로 보낸다)");
+
     /** 프록시 뒤 백엔드로 도는가(터널을 열지 않고 기록만 프록시로 보낸다) — 어댑터가 접속·퇴장 기록을 건너뛰는 데 쓴다(프록시가 만든다). */
     public boolean isBackend() { return backend; }
 
@@ -158,6 +162,9 @@ public final class ServerRoomService {
 
     /** 명령어·콘솔 상태 출력용 한 줄들. */
     public synchronized java.util.List<String> status() {
+        if (backend) {
+            return java.util.List.of("상태: 프록시 뒤 — 터널·하트비트·로그인·방장 기록 전송은 프록시가 한다(이 서버는 기록만 프록시로 보낸다)", "접속 중: " + platform.onlinePlayers());
+        }
         ServerConfig c = cfg != null ? cfg : ServerConfig.load(configFile);
         java.util.List<String> out = new java.util.ArrayList<>();
         out.add("상태: " + (running ? "열림" : "닫힘") + (c.enabled ? "" : " (설정에서 꺼짐)"));
@@ -189,6 +196,7 @@ public final class ServerRoomService {
 
     /** 로그인 안내 줄들을 돌려주고, 사용자가 로그인을 마칠 때까지 뒤에서 기다린다(끝나면 로그로 알리고 방을 다시 연다). */
     public List<String> loginStart() {
+        if (backend) return BACKEND_NOTE;
         ServerConfig c = ServerConfig.load(configFile);
         if (c.msClientId == null || c.msClientId.isBlank())
             return List.of("로그인할 수 없다: " + configFile.getFileName() + " 의 msClientId(Azure 앱 client ID)가 비어 있다");
@@ -229,6 +237,7 @@ public final class ServerRoomService {
     }
 
     public synchronized List<String> logout() {
+        if (backend) return BACKEND_NOTE;
         boolean was = running;
         account().logout();
         stop();
@@ -242,6 +251,7 @@ public final class ServerRoomService {
 
     /** 약관 안내 — 동의는 {@link #consentAccept()}. */
     public List<String> consentInfo() {
+        if (backend) return BACKEND_NOTE;
         ServerAccount a = account();
         return List.of("운영자 계정(" + (a.loggedIn() ? a.name() : "로그인 필요") + ")이 약관(판 " + CONSENT_REV + ")에 동의해야 방을 열 수 있다",
                 "약관 전문: 공식 디스코드 https://discord.gg/3JT2YMTAPb 또는 모드 jar 의 assets/instant-p2p/terms/*.txt",
@@ -250,6 +260,7 @@ public final class ServerRoomService {
 
     /** 시그널링 서버에 방장 동의를 기록한다. 로그인한 계정이 있어야 한다. */
     public List<String> consentAccept() {
+        if (backend) return BACKEND_NOTE;
         ServerAccount a = account();
         kfc.udp.core.auth.McSession dev = ServerCoreEnv.devSession; // 개발 하니스만 채운다
         if (!a.loggedIn() && dev == null) return List.of("먼저 p2p login 으로 운영자 계정에 로그인하라");

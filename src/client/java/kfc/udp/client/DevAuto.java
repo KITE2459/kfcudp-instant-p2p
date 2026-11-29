@@ -129,6 +129,15 @@ public final class DevAuto {
             case 460 -> simSend(c, signPacket(c.player.blockPosition().offset(2, 0, 0)));
             case 500 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:writable_book");
             case 540 -> simSend(c, new net.minecraft.network.protocol.game.ServerboundEditBookPacket(0, java.util.List.of("sim-page-1"), java.util.Optional.of("SimTitle")));
+            // 모루: 모루를 놓고 → 칼을 넣고 → 이름을 바꿔 → 결과물을 꺼낸다
+            case 600 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:anvil");
+            case 640 -> simPlace(c, 3);
+            case 660 -> act(c, null, "item replace entity @s hotbar.1 with minecraft:diamond_sword");
+            case 700 -> simUse(c, 3);
+            case 740 -> simClick(c, 31);
+            case 750 -> simClick(c, 0);
+            case 760 -> simSend(c, new net.minecraft.network.protocol.game.ServerboundRenameItemPacket("SimAnvil"));
+            case 790 -> simClick(c, 2);
             default -> { }
         }
     }
@@ -169,6 +178,21 @@ public final class DevAuto {
         throw new IllegalStateException("표지판 패킷 생성자를 못 찾았다");
     }
 
+    // 이미 놓인 블록(dx 칸 옆)을 위에서 우클릭한다 — 모루면 화면이 열린다
+    private static void simUse(net.minecraft.client.Minecraft c, int dx) {
+        if (c.player == null || c.gameMode == null) return;
+        net.minecraft.core.BlockPos at = c.player.blockPosition().offset(dx, 0, 0);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at).add(0, 0.5, 0), net.minecraft.core.Direction.UP, at, false);
+        LOG.info("[dev-auto] sim use dx={} -> {}", dx, c.gameMode.useItemOn(c.player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+    }
+
+    // 열려 있는 화면(모루)의 칸을 집었다 놓는다 — 첫 클릭은 집기, 다음은 놓기, 결과 칸은 집어서 꺼내기
+    private static void simClick(net.minecraft.client.Minecraft c, int slot) {
+        if (c.player == null || c.gameMode == null) return;
+        c.gameMode.handleContainerInput(c.player.containerMenu.containerId, slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, c.player);
+        LOG.info("[dev-auto] sim click slot={}", slot);
+    }
+
     private static void simSend(net.minecraft.client.Minecraft c, net.minecraft.network.protocol.Packet<?> packet) {
         LOG.info("[dev-auto] sim send {}", packet.getClass().getSimpleName());
         if (c.getConnection() != null) c.getConnection().send(packet);
@@ -183,6 +207,15 @@ public final class DevAuto {
             case 460 -> simSend(c, new net.minecraft.network.packet.c2s.play.UpdateSignC2SPacket(c.player.getBlockPos().add(2, 0, 0), true, "simtext", "line2", "", ""));
             case 500 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:writable_book");
             case 540 -> simSend(c, new net.minecraft.network.packet.c2s.play.BookUpdateC2SPacket(0, java.util.List.of("sim-page-1"), java.util.Optional.of("SimTitle")));
+            // 모루: 모루를 놓고 → 칼을 넣고 → 이름을 바꿔 → 결과물을 꺼낸다
+            case 600 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:anvil");
+            case 640 -> simPlace(c, 3);
+            case 660 -> act(c, null, "item replace entity @s hotbar.1 with minecraft:diamond_sword");
+            case 700 -> simUse(c, 3);
+            case 740 -> simClick(c, 31);
+            case 750 -> simClick(c, 0);
+            case 760 -> simSend(c, new net.minecraft.network.packet.c2s.play.RenameItemC2SPacket("SimAnvil"));
+            case 790 -> simClick(c, 2);
             default -> { }
         }
     }
@@ -192,6 +225,21 @@ public final class DevAuto {
         net.minecraft.util.math.BlockPos below = c.player.getBlockPos().down().add(dx, 0, 0);
         var hit = new net.minecraft.util.hit.BlockHitResult(net.minecraft.util.math.Vec3d.ofCenter(below).add(0, 0.5, 0), net.minecraft.util.math.Direction.UP, below, false);
         LOG.info("[dev-auto] sim place dx={} -> {}", dx, c.interactionManager.interactBlock(c.player, net.minecraft.util.Hand.MAIN_HAND, hit));
+    }
+
+    // 이미 놓인 블록(dx 칸 옆)을 위에서 우클릭한다 — 모루면 화면이 열린다
+    private static void simUse(net.minecraft.client.MinecraftClient c, int dx) {
+        if (c.player == null || c.interactionManager == null) return;
+        net.minecraft.util.math.BlockPos at = c.player.getBlockPos().add(dx, 0, 0);
+        var hit = new net.minecraft.util.hit.BlockHitResult(net.minecraft.util.math.Vec3d.ofCenter(at).add(0, 0.5, 0), net.minecraft.util.math.Direction.UP, at, false);
+        LOG.info("[dev-auto] sim use dx={} -> {}", dx, c.interactionManager.interactBlock(c.player, net.minecraft.util.Hand.MAIN_HAND, hit));
+    }
+
+    // 열려 있는 화면(모루)의 칸을 집었다 놓는다 — 첫 클릭은 집기, 다음은 놓기, 결과 칸은 집어서 꺼내기
+    private static void simClick(net.minecraft.client.MinecraftClient c, int slot) {
+        if (c.player == null || c.interactionManager == null) return;
+        c.interactionManager.clickSlot(c.player.currentScreenHandler.syncId, slot, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, c.player);
+        LOG.info("[dev-auto] sim click slot={}", slot);
     }
 
     private static void simSend(net.minecraft.client.MinecraftClient c, net.minecraft.network.packet.Packet<?> packet) {
