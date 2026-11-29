@@ -86,6 +86,17 @@ val mergeJars by tasks.registering {
         val kept = if (sums.exists()) sums.readLines().filter { it.isNotBlank() && !it.endsWith("  ${out.name}") } else emptyList()
         sums.writeText((kept + "$sha  ${out.name}").sorted().joinToString("\n", postfix = "\n"))
         println("SHA256SUMS: ${sums.absolutePath}")
+        // jar 를 낼 때마다 서명한다 — 매니페스트(update-manifest.json)를 jar 옆에 만들고 update-manifest.sig 로 서명한다(서명 키는 이 PC 에만 있다).
+        // 키가 없으면 빌드를 멈춘다. 서명하지 않는 곳(CI)만 SKIP_SIGN=1.
+        if (System.getenv("SKIP_SIGN") == "1") {
+            println("경고: SKIP_SIGN=1 — 서명하지 않았다(이 jar 는 업데이트로 배포할 수 없다)")
+        } else {
+            val sp = ProcessBuilder(releaseBash(), root.resolve("server/tools/sign-release.sh").absolutePath, "build", out.absolutePath)
+                .also { pb -> if (System.getProperty("os.name").startsWith("Windows")) pb.environment()["SHELLOPTS"] = "igncr" }
+                .inheritIO().start()
+            check(sp.waitFor() == 0) { "jar 서명 실패 — 서명 키(server/local/keys)·jq·openssl 을 확인한다(서명 없이 내려면 SKIP_SIGN=1)" }
+            println("서명됨: ${out.parentFile.resolve("update-manifest.sig").absolutePath}")
+        }
     }
 }
 

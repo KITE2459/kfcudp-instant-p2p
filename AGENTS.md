@@ -46,7 +46,7 @@ Repo root is a **Stonecutter** controller; `src/` is the editable source for the
 ./gradlew ":1.21.5:runClient"                # dev client (runs under versions/<v>/run/)
 ./gradlew "Set active project to 1.21.11"    # switch editable src/
 ./gradlew "Reset active project"             # REQUIRED before committing (back to 1.21.5)
-./gradlew build                              # all versions -> versions/all/instant-p2p-<ver>.jar (needs -Xmx4G) — UNSIGNED. ONE jar for everything: Fabric client + Fabric server (17 versions) + Paper plugin + Velocity plugin
+./gradlew build                              # all versions -> versions/all/instant-p2p-<ver>.jar (needs -Xmx4G) — SIGNED on every build (update-manifest.json + .sig next to the jar via `sign-release.sh build`; no key => the build fails, CI sets SKIP_SIGN=1). ONE jar for everything: Fabric client + Fabric server (17 versions) + Paper plugin + Velocity plugin
 ./gradlew :velocity:jar                      # Velocity plugin module only (intermediate; it is merged into the single jar)
 ./gradlew :paper:jar                         # Paper plugin module only (intermediate; merged into the single jar)
 ./gradlew :core:loginProbe                   # operator login against FAKE Microsoft/Xbox/Minecraft servers (login, refresh rotation, expiry, errors) - must end with ALL OK

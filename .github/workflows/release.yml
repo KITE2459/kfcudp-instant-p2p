@@ -47,7 +47,7 @@ jobs:
       - name: build all versions and the merged jar
         run: |
           chmod +x ./gradlew
-          ./gradlew build -Dorg.gradle.jvmargs=-Xmx5g --console=plain
+          SKIP_SIGN=1 ./gradlew build -Dorg.gradle.jvmargs=-Xmx5g --console=plain  # CI 는 서명하지 않는다(서명은 운영자 PC 에서)
       - name: checksum
         working-directory: versions/all
         run: |
