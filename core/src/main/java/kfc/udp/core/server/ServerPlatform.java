@@ -33,6 +33,12 @@ public interface ServerPlatform {
      */
     default Integer playerLocalPort(String name) { return null; }
 
+    /** 프록시(Velocity) 뒤에서 도는가 — 설정의 role 이 auto 일 때 이걸로 정한다. 알아낼 수 없으면 false(설정으로 backend 를 고른다). */
+    default boolean behindProxy() { return false; }
+
+    /** 프록시 뒤 백엔드: 방장 기록 한 건(JSON)을 프록시로 보낸다. 지금 못 보내면 false(어댑터가 쌓아 두었다 보내도 된다). */
+    default boolean sendToProxy(String eventJson) { return false; }
+
     /** 방 설정 JSON 의 opts — 서버가 공개 방 조건을 보는 값("signed" 등). 어댑터가 서버 설정에서 채운다. */
     default boolean signedChatEnforced() { return false; }
 }

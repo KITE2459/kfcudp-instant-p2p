@@ -54,6 +54,8 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> s.execute(this::playersChanged));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> s.execute(() -> s.execute(this::playersChanged)));
         registerLoginCheck();
+        ProxyChannel.register();                 // 프록시 뒤 백엔드가 방장 기록을 보내는 통로
+        ServerHostLog.register(() -> service);   // 방장 기록 수집
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
     }
 
@@ -222,6 +224,12 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
         Platform(MinecraftServer s) { this.s = s; }
 
         @Override public String name() { return "fabric-server"; }
+
+        /** 프록시 뒤 백엔드(설정의 role=backend)가 방장 기록을 프록시로 보낸다 — 플러그인 메시지는 서버 스레드에서 보낸다. */
+        @Override public boolean sendToProxy(String eventJson) {
+            s.execute(() -> ProxyChannel.send(s, eventJson));
+            return true;
+        }
 
         @Override public String modVersion() {
             return FabricLoader.getInstance().getModContainer("instant-p2p")

@@ -21,6 +21,11 @@ public final class ServerConfig {
     static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     public boolean enabled = true;
+    /**
+     * 프록시와의 관계 — "auto"(어댑터가 프록시 뒤인지 알아본다), "standalone"(이 서버가 터널을 연다), "backend"(Velocity 뒤: 터널·하트비트는 프록시가 하고
+     * 이 서버는 방장 기록만 프록시로 보낸다).
+     */
+    public String role = "auto";
     /** 이 서버의 초대 코드(비면 처음 시작할 때 만들어 저장). 접속자는 이 코드만 알면 된다. */
     public String inviteCode = "";
     /** 방 코드를 지키는 비밀 열쇠(처음 한 번 만들어 저장) — 재시작·재로드 때 같은 코드로 곧바로 다시 붙으려면 같은 열쇠여야 한다(시그널링은 다른 열쇠가 잡은 코드를 한동안 거절한다). 남에게 알리지 않는다. */

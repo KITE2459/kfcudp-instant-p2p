@@ -1,7 +1,7 @@
 package kfc.udp.client.mixin.hostlog;
 
-import kfc.udp.client.hostlog.HostEventLog;
-import kfc.udp.client.hostlog.HostEvents;
+import kfc.udp.core.hostlog.HostEventLog;
+import kfc.udp.server.HostEvents;
 import kfc.udp.client.moderation.P2PBanManager;
 //? if >=26.1 {
 /*import net.minecraft.server.level.ServerPlayer;

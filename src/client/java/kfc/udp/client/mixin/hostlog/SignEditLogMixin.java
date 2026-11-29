@@ -1,6 +1,6 @@
 package kfc.udp.client.mixin.hostlog;
 
-import kfc.udp.client.hostlog.HostEventLog;
+import kfc.udp.core.hostlog.HostEventLog;
 import kfc.udp.client.moderation.P2PBanManager;
 import kfc.udp.client.hostlog.SignSnapshot;
 //? if >=26.1 {

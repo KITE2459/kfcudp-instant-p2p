@@ -7,6 +7,7 @@ import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
+import com.velocitypowered.api.event.connection.PluginMessageEvent;
 import com.velocitypowered.api.event.connection.PreLoginEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyReloadEvent;
@@ -14,6 +15,9 @@ import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ConsoleCommandSource;
 import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.ServerConnection;
+import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
+import kfc.udp.core.hostlog.HostEventLog;
 import kfc.udp.core.server.ServerPlatform;
 import kfc.udp.core.server.ServerRoomService;
 import net.kyori.adventure.text.Component;
@@ -34,6 +38,9 @@ import java.util.concurrent.TimeUnit;
  */
 public final class KfcudpVelocity {
 
+    /** 백엔드(Paper·Fabric 서버의 이 플러그인)가 방장 기록을 보내는 채널 — 프록시가 받아 방장 연결로 올린다. */
+    private static final MinecraftChannelIdentifier HOSTLOG = MinecraftChannelIdentifier.from("instant-p2p:hostlog");
+
     private final ProxyServer proxy;
     private final Logger logger;
     private final Path dataDirectory;
@@ -50,6 +57,7 @@ public final class KfcudpVelocity {
     public void onInit(ProxyInitializeEvent e) {
         ServerRoomService svc = new ServerRoomService(new Platform());
         this.service = svc;
+        proxy.getChannelRegistrar().register(HOSTLOG);
         CommandMeta meta = proxy.getCommandManager().metaBuilder("p2p").plugin(this).build();
         proxy.getCommandManager().register(meta, new P2pCommand());
         // 시그널링·계정 확인을 기다리므로 프록시 시작을 막지 않게 따로 돌린다 — 못 열어도 프록시는 정상으로 뜬다
@@ -93,13 +101,24 @@ public final class KfcudpVelocity {
         if (why != null) e.setResult(PreLoginEvent.PreLoginComponentResult.denied(Component.text(why)));
     }
 
+    /** 백엔드가 보낸 방장 기록 — 백엔드 서버(ServerConnection)가 보낸 것만 받는다(접속자가 이 채널로 보낸 것은 버린다). 접속자에게는 전달하지 않는다. */
+    @Subscribe
+    public void onPluginMessage(PluginMessageEvent e) {
+        if (!HOSTLOG.equals(e.getIdentifier())) return;
+        e.setResult(PluginMessageEvent.ForwardResult.handled());
+        if (!(e.getSource() instanceof ServerConnection)) return;
+        HostEventLog.forward(new String(e.getData(), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     @Subscribe
     public void onLogin(PostLoginEvent e) {
+        HostEventLog.join(e.getPlayer().getUniqueId().toString(), e.getPlayer().getUsername()); // 접속·퇴장은 프록시가 만든다(백엔드는 건너뛴다)
         countChanged();
     }
 
     @Subscribe
     public void onDisconnect(DisconnectEvent e) {
+        HostEventLog.leave(e.getPlayer().getUniqueId().toString(), e.getPlayer().getUsername());
         // 나가는 사람은 목록에서 빠진 다음에 센다
         proxy.getScheduler().buildTask(this, this::countChanged).delay(500, TimeUnit.MILLISECONDS).schedule();
     }

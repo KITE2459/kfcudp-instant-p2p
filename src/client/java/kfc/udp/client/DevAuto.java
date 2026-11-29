@@ -25,6 +25,10 @@ public final class DevAuto {
     private static int inviteLogTicks;
     private static int reopenLeft = Integer.getInteger("kfcudp.dev.reopen", 0);
     private static int reopenTick;
+    /** 시험 전용 — 방에 들어간 뒤 채팅·명령어를 한 번 보낸다(-Dkfcudp.dev.say / -Dkfcudp.dev.cmd): 서버 어댑터의 방장 기록 시험용. */
+    private static final String SAY = System.getProperty("kfcudp.dev.say", "").replace('+', ' '); // 공백은 + 로 적는다(JVM 인자가 공백으로 갈린다)
+    private static final String CMD = System.getProperty("kfcudp.dev.cmd", "").replace('+', ' ');
+    private static int actTicks;
 
     private DevAuto() {}
 
@@ -80,14 +84,35 @@ public final class DevAuto {
         } else if (MODE.startsWith("join:")) {
             String code = MODE.substring(5).trim();
             waitTicks = 300; // 타이틀 화면이 자리 잡을 때까지(약 15초)
+            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> actTicks = 160);
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 if (waitTicks > 0 && --waitTicks == 0) {
                     LOG.info("[dev-auto] 동의를 기록하고 방에 들어간다");
                     kfc.udp.client.gui.consent.PublicConsent.agreeForDev(() -> KfcudpClient.devJoinRoom(code));
                 }
+                if (actTicks > 0 && --actTicks == 0 && (!SAY.isEmpty() || !CMD.isEmpty())) {
+                    LOG.info("[dev-auto] 채팅·명령어를 보낸다");
+                    act(client, SAY.isEmpty() ? null : SAY, CMD.isEmpty() ? null : CMD);
+                }
             });
         }
     }
+    //? if >=26.1 {
+    /*private static void act(net.minecraft.client.Minecraft c, String chat, String cmd) {
+        var h = c.getConnection();
+        if (h == null) return;
+        if (chat != null) h.sendChat(chat);
+        if (cmd != null) h.sendCommand(cmd);
+    }
+    *///?} else {
+    private static void act(net.minecraft.client.MinecraftClient c, String chat, String cmd) {
+        var h = c.getNetworkHandler();
+        if (h == null) return;
+        if (chat != null) h.sendChatMessage(chat);
+        if (cmd != null) h.sendChatCommand(cmd);
+    }
+    //?}
+
     /** 마우스 커서 잡기를 푼다 — 시험 창이 뒤에서 돌아도 사용자의 마우스가 마크 영역에 갇히지 않게. */
     //? if >=26.1 {
     /*private static void freeMouse(net.minecraft.client.Minecraft c) {

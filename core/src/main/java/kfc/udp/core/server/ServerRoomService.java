@@ -4,6 +4,7 @@ import kfc.udp.core.Core;
 import com.google.gson.JsonObject;
 import kfc.udp.core.HostBridge;
 import kfc.udp.core.auth.MsLogin;
+import kfc.udp.core.hostlog.HostEventLog;
 import kfc.udp.core.auth.ServerAccount;
 import kfc.udp.core.auth.SessionAuth;
 
@@ -35,6 +36,16 @@ public final class ServerRoomService {
 
     public synchronized boolean isRunning() { return running; }
 
+    private volatile boolean backend;
+
+    /** 프록시 뒤 백엔드로 도는가(터널을 열지 않고 기록만 프록시로 보낸다) — 어댑터가 접속·퇴장 기록을 건너뛰는 데 쓴다(프록시가 만든다). */
+    public boolean isBackend() { return backend; }
+
+    private boolean isBackendRole(ServerConfig c) {
+        String r = c.role == null ? "auto" : c.role.trim().toLowerCase(java.util.Locale.ROOT);
+        return r.equals("backend") || (r.equals("auto") && platform.behindProxy());
+    }
+
     /** 설정을 읽고 방을 연다. 꺼져 있으면(enabled=false) 아무것도 안 한다. 실패하면 예외 — 어댑터가 서버를 멈추지 말고 로그만 남기게 한다. */
     public synchronized void start() throws Exception {
         if (running) return;
@@ -44,6 +55,16 @@ public final class ServerRoomService {
             platform.log("INFO", "instant-p2p 서버 모드가 꺼져 있다(" + configFile + " 의 enabled)");
             return;
         }
+        if (isBackendRole(cfg)) { // 프록시 뒤 — 터널·하트비트는 프록시가 한다. 여기서는 방장 기록만 프록시로 보낸다
+            backend = true;
+            HostEventLog.setSink(platform::sendToProxy);
+            HostEventLog.setActive(() -> true);
+            HostEventLog.setHeartbeat(false);
+            HostEventLog.start();
+            platform.log("INFO", "프록시 뒤에서 돈다 — 터널은 프록시가 열고, 이 서버는 방장 기록만 프록시로 보낸다");
+            return;
+        }
+        backend = false;
         env = new ServerCoreEnv(cfg, platform);
         if (!kfc.udp.core.JreFix.isFixed()) platform.log("WARN", "이 Java 는 보안 수정(CVE-2026-91403/114938)을 갖추지 않았다 — 시그널링이 터널을 거절할 수 있다. Java 를 최신 보안 패치로 올려라");
         Core.install(env);
@@ -59,6 +80,8 @@ public final class ServerRoomService {
             }
         }
         running = true;
+        HostEventLog.setHeartbeat(false); // 하트비트는 아래 tick() 이 보낸다
+        HostEventLog.start();             // 블록 요약을 1분마다 내보낸다
         platform.log("INFO", "초대 코드 " + cfg.inviteCode + " 로 " + target + " 을(를) 연다" + (cfg.publicRoom ? " (공개 방)" : " (비공개)"));
         timer = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "instant-p2p-server-room");
@@ -121,6 +144,12 @@ public final class ServerRoomService {
 
     public synchronized void stop() {
         running = false;
+        if (backend) { // 기록을 보내는 길을 원래대로(다음 start 가 다시 정한다)
+            backend = false;
+            HostEventLog.setSink(HostBridge::hostLog);
+            HostEventLog.setActive(HostBridge::isHosting);
+            HostEventLog.setHeartbeat(true);
+        }
         ScheduledExecutorService t = timer;
         timer = null;
         if (t != null) t.shutdownNow();

@@ -1,8 +1,10 @@
-package kfc.udp.client.hostlog;
+package kfc.udp.core.hostlog;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+
+import kfc.udp.core.HostBridge;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,6 +13,8 @@ import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * 방장(=서버) 쪽에서만 알 수 있는 사건을 서버로 보내는 기록의 입구 — 이 모드로 연 방이면 공개 방이든 초대 코드 방이든 보낸다(약관 5-1 "공방·초방 동일").
@@ -20,13 +24,27 @@ import java.util.concurrent.TimeUnit;
  * 방장 모드는 조작될 수 있으므로 이 기록은 증거가 아니라 <b>참고 자료</b>다. 대신 일어나는 즉시 서버로 보내고(쌓아 두지 않는다), 기록마다 앞 기록의 해시를 이어 붙인 해시 체인으로 보내서
  * 서버에 이미 도착한 기록은 나중에 고칠 수 없고 중간에 빼거나 끼워 넣으면 체인이 끊겨 드러난다({@code QuicHost.sendHostLog}, 서버 hostlog.go).
  * 방장이 처음부터 거짓을 보내는 것은 막지 못한다 — 접속자 쪽 증거(서명 채팅, 신고자의 표지판·책)와 모순되는지로만 드러난다.
- * 이 클래스는 게임 타입을 쓰지 않는다.
+ * 이 클래스는 게임 타입을 쓰지 않는다 — 클라이언트 모드·서버 어댑터(Fabric·Paper)·Velocity 가 같은 코드를 쓴다. 방이 열려 있는지와 기록을 어디로 보낼지는
+ * {@link #setActive}·{@link #setSink} 로 바꾼다(기본: 코어의 방장 연결이 열려 있으면 {@link HostBridge#hostLog} 로). Velocity 뒤의 백엔드는 sink 를 프록시로
+ * 보내는 쪽으로 바꾸고 하트비트를 끈다({@link #setHeartbeat}) — 방 열기·하트비트·기록 전송은 프록시만 한다.
  */
 public final class HostEventLog {
 
     private HostEventLog() {}
 
     private static final Object lock = new Object();
+    private static volatile BooleanSupplier active = HostBridge::isHosting;
+    private static volatile Consumer<String> sink = HostBridge::hostLog;
+    private static volatile boolean heartbeat = true;
+
+    /** 지금 기록을 보내도 되는 방인가 — 클라이언트는 "이 모드로 연 방", 서버 어댑터는 "터널이 열려 있다"(기본). */
+    public static void setActive(BooleanSupplier a) { active = a; }
+
+    /** 기록(JSON 한 줄)을 어디로 보낼지 — 기본은 방장 연결(해시 체인에 올려 서버로). Velocity 뒤의 백엔드는 프록시로 넘기는 함수를 건다. */
+    public static void setSink(Consumer<String> s) { sink = s; }
+
+    /** 하트비트를 보낼지 — Velocity 뒤의 백엔드는 끈다(하트비트는 프록시가 한다). */
+    public static void setHeartbeat(boolean on) { heartbeat = on; }
     private static ScheduledExecutorService timer;
     private static int tickCount = 0;
 
@@ -49,13 +67,13 @@ public final class HostEventLog {
     }
 
     private static void tick() {
-        if (!kfc.udp.client.KfcudpClient.isRoomActive()) {
+        if (!active.getAsBoolean()) {
             synchronized (lock) {
                 blocks.clear();
             }
             return;
         }
-        beatNow();
+        if (heartbeat) beatNow();
         if (++tickCount % 2 == 0) flushBlocks();
     }
 
@@ -63,7 +81,7 @@ public final class HostEventLog {
     public static void beatNow() {
         JsonObject hb = new JsonObject();
         hb.addProperty("k", "hb");
-        kfc.udp.client.quic.QuicBridge.hostLog(hb.toString());
+        sink.accept(hb.toString());
     }
 
     // 분당 한도 — 명령어처럼 사람이 많이 만들 수 있는 사건이 서버의 방당 한도를 다 쓰지 않게(넘치는 건 버린다)
@@ -83,8 +101,35 @@ public final class HostEventLog {
     }
 
     private static void emit(JsonObject ev) {
-        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
-        kfc.udp.client.quic.QuicBridge.hostLog(ev.toString());
+        if (!active.getAsBoolean()) return;
+        sink.accept(ev.toString());
+    }
+
+    private static final java.util.Set<String> FORWARD_KINDS = java.util.Set.of("chat", "cmd", "blocks", "open", "sbreak", "death", "sign", "anvil", "book");
+    private static long fwdWindow = 0;
+    private static int fwdCount = 0;
+    private static final int FORWARD_PER_MIN = 1500;
+
+    /**
+     * Velocity 뒤의 백엔드 서버가 보낸 기록 한 건(JSON)을 받아 이 방(프록시의 방장 연결)의 기록으로 올린다 — 모르는 종류·깨진 JSON·너무 긴 것은 버리고,
+     * 접속·퇴장·하트비트는 프록시가 직접 만들므로 받지 않는다. 백엔드는 믿을 수 있는 서버지만(프록시 뒤) 분당 상한을 두어 한 곳이 방의 한도를 다 쓰지 않게 한다.
+     */
+    public static void forward(String json) {
+        try {
+            if (json == null || json.length() > 4096 || !active.getAsBoolean()) return;
+            JsonObject o = JsonParser.parseString(json).getAsJsonObject();
+            if (!o.has("k") || !FORWARD_KINDS.contains(o.get("k").getAsString()) || !o.has("by")) return;
+            long now = System.currentTimeMillis();
+            synchronized (lock) {
+                if (now - fwdWindow > 60_000) {
+                    fwdWindow = now;
+                    fwdCount = 0;
+                }
+                if (++fwdCount > FORWARD_PER_MIN) return;
+            }
+            sink.accept(o.toString());
+        } catch (RuntimeException ignored) { // 남이 보낸 값 — 이상하면 버린다
+        }
     }
 
     /** 방장 외 접속자가 들어왔다/나갔다. */
@@ -236,7 +281,7 @@ public final class HostEventLog {
 
     public static void block(String uuid, String nick, String dim, int x, int y, int z, boolean placed, String blockId) {
         try {
-            if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
+            if (!active.getAsBoolean()) return;
             String d = dimId(dim);
             int cx = x >> 4, cz = z >> 4;
             String key = uuid + "|" + d + "|" + cx + "," + cz;

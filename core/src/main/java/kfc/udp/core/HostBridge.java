@@ -20,6 +20,11 @@ public final class HostBridge {
 
     private HostBridge() {}
 
+    /** 방장 연결(터널)이 열려 있는가. */
+    public static boolean isHosting() {
+        return host != null;
+    }
+
     /** 방장 기록(HostEventLog) 한 건을 서버로 — 열린 방이 없으면 버린다. */
     public static void hostLog(String eventJson) {
         QuicHost h = host;

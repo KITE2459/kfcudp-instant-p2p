@@ -37,7 +37,7 @@ public abstract class ChatGuardCommandMixin {
             return;
         }
         if (p == null) return;
-        kfc.udp.client.hostlog.HostEventLog.command(kfc.udp.client.moderation.P2PBanManager.profileId(p.getGameProfile()).toString(), kfc.udp.client.moderation.P2PBanManager.profileName(p.getGameProfile()), command);
+        kfc.udp.core.hostlog.HostEventLog.command(kfc.udp.client.moderation.P2PBanManager.profileId(p.getGameProfile()).toString(), kfc.udp.client.moderation.P2PBanManager.profileName(p.getGameProfile()), command);
         if (!ChatGuard.allowCommand(p, command)) { ci.cancel(); return; }
         if (!eff.equals(command) && !ChatGuard.allowCommand(p, eff)) ci.cancel(); // /execute … run say 도 채팅과 같은 규칙
     }
@@ -58,7 +58,7 @@ public abstract class ChatGuardCommandMixin {
             return;
         }
         if (p == null) return;
-        kfc.udp.client.hostlog.HostEventLog.command(kfc.udp.client.moderation.P2PBanManager.profileId(p.getGameProfile()).toString(), kfc.udp.client.moderation.P2PBanManager.profileName(p.getGameProfile()), command);
+        kfc.udp.core.hostlog.HostEventLog.command(kfc.udp.client.moderation.P2PBanManager.profileId(p.getGameProfile()).toString(), kfc.udp.client.moderation.P2PBanManager.profileName(p.getGameProfile()), command);
         if (!ChatGuard.allowCommand(p, command)) { ci.cancel(); return; }
         if (!eff.equals(command) && !ChatGuard.allowCommand(p, eff)) ci.cancel(); // /execute … run say 도 채팅과 같은 규칙
     }

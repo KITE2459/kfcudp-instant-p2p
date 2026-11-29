@@ -33,3 +33,4 @@ rootProject.name = "kfcudp-instant-p2p"
 // 코어 — 마크·Fabric 에 의존하지 않는 순수 Java(core/). 모든 마크 버전이 같은 코어를 쓴다.
 include("core")
 include("velocity")
+include("paper")

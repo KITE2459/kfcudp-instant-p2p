@@ -44,6 +44,7 @@ local, gitignored). Broader context: skill `operations-policy`. Server details: 
 - Public-room daily metrics (꼴드, 2026-11-23/24/25): per-host daily counts for public rooms only (peak-time users, condition 1,
   6-hour-window average/max concurrency, room codes), frozen daily into `roomstats.json` and kept 30 days like the journal; no IP or nickname, not
   in backups (`roomstats.go`, skill `signaling-server`).
+- **Server adapters (Fabric dedicated server, Paper, Velocity; 2026-11-29)** write the same host event log as the client mod: one shared `core.hostlog.HostEventLog`. Paper has every kind; Fabric servers have join/leave, chat, chat-style commands (whisper bodies), block break, open, death - sign text, book, anvil, block place and the full command list are still missing there (they are client mixins that do not load on a dedicated server). Behind Velocity the backend only forwards its events to the proxy (plugin message `instant-p2p:hostlog`); the proxy alone holds the host connection, heartbeats, join/leave and the upload (one hash chain). Verified end to end on the test server for Paper (standalone and behind Velocity), Fabric (standalone and behind Velocity).
 - The forged-data mark is not confirmed in the code - check before claiming it exists.
 
 ## Do not decide (open)

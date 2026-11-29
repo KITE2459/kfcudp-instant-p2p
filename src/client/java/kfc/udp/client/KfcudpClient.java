@@ -826,6 +826,7 @@ public class KfcudpClient implements ClientModInitializer {
     public void onInitializeClient() {
         JreGuard.check(); // 취약한 Java 에서는 여기서 멈춘다
         kfc.udp.core.Core.install(new ClientCoreEnv());
+        kfc.udp.core.hostlog.HostEventLog.setActive(KfcudpClient::isRoomActive); // 방장 기록은 이 모드로 연 방에서만
         kfc.udp.client.streamer.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
         LOG.debug("[instant-p2p] QUIC transport initialized");
         LOG.info("[instant-p2p] signaling={}", kfc.udp.client.util.P2PConfig.SIGNALING_URL);
@@ -833,8 +834,8 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.client.moderation.ExpelManager.register();
         kfc.udp.client.hostlog.SignSnapshot.register(); // 로드된 간판의 변화를 메모리에 기록(신고할 때만 나간다)
         kfc.udp.client.hostlog.BookSnapshot.register(); // 보이는 책의 변화도 같다
-        kfc.udp.client.hostlog.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
-        kfc.udp.client.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
+        kfc.udp.server.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
+        kfc.udp.core.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.room.RoomRoles.register();
         kfc.udp.client.room.SessionRoster.register();
         kfc.udp.client.chatguard.ChatContext.register();
@@ -973,7 +974,7 @@ public class KfcudpClient implements ClientModInitializer {
             kfc.udp.client.chatguard.ChatGuard.noteServer(server);
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             kfc.udp.client.moderation.AdmitGate.onJoin(server, handler.player); // 켜 둔 방이면 새 접속자는 관전으로 시작한다
-            kfc.udp.client.hostlog.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
+            kfc.udp.core.hostlog.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
             activeGuestCount++;
             if (activePublicRoom) {
                 QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
@@ -984,7 +985,7 @@ public class KfcudpClient implements ClientModInitializer {
             kfc.udp.client.moderation.AdmitGate.onLeave(server, P2PBanManager.profileId(handler.player.getGameProfile()));
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             activeGuestCount = Math.max(0, activeGuestCount - 1);
-            kfc.udp.client.hostlog.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
+            kfc.udp.core.hostlog.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
             if (activePublicRoom) {
                 QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
             }
@@ -1095,6 +1096,7 @@ public class KfcudpClient implements ClientModInitializer {
     public void onInitializeClient() {
         JreGuard.check(); // 취약한 Java 에서는 여기서 멈춘다
         kfc.udp.core.Core.install(new ClientCoreEnv());
+        kfc.udp.core.hostlog.HostEventLog.setActive(KfcudpClient::isRoomActive); // 방장 기록은 이 모드로 연 방에서만
         kfc.udp.client.streamer.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
         LOG.debug("[instant-p2p] QUIC transport initialized");
         LOG.info("[instant-p2p] signaling={}", kfc.udp.client.util.P2PConfig.SIGNALING_URL);
@@ -1102,8 +1104,8 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.client.moderation.ExpelManager.register();
         kfc.udp.client.hostlog.SignSnapshot.register(); // 로드된 간판의 변화를 메모리에 기록(신고할 때만 나간다)
         kfc.udp.client.hostlog.BookSnapshot.register(); // 보이는 책의 변화도 같다
-        kfc.udp.client.hostlog.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
-        kfc.udp.client.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
+        kfc.udp.server.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
+        kfc.udp.core.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.room.RoomRoles.register();
         kfc.udp.client.room.SessionRoster.register();
         kfc.udp.client.chatguard.ChatContext.register();
@@ -1228,7 +1230,7 @@ public class KfcudpClient implements ClientModInitializer {
             kfc.udp.client.chatguard.ChatGuard.noteServer(server);
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             kfc.udp.client.moderation.AdmitGate.onJoin(server, handler.player); // 켜 둔 방이면 새 접속자는 관전으로 시작한다
-            kfc.udp.client.hostlog.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
+            kfc.udp.core.hostlog.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
             activeGuestCount++;
             if (activePublicRoom) {
                 QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
@@ -1239,7 +1241,7 @@ public class KfcudpClient implements ClientModInitializer {
             kfc.udp.client.moderation.AdmitGate.onLeave(server, P2PBanManager.profileId(handler.player.getGameProfile()));
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             activeGuestCount = Math.max(0, activeGuestCount - 1);
-            kfc.udp.client.hostlog.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
+            kfc.udp.core.hostlog.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
             if (activePublicRoom) {
                 QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
             }
@@ -1471,7 +1473,7 @@ public class KfcudpClient implements ClientModInitializer {
 
         try {
             QuicBridge.startHost(code, "127.0.0.1:" + finalPort);
-            kfc.udp.client.hostlog.HostEventLog.beatNow(); // 첫 하트비트를 바로 — 타이머를 기다리면 서버의 유예 시간(20초)을 넘길 수 있다
+            kfc.udp.core.hostlog.HostEventLog.beatNow(); // 첫 하트비트를 바로 — 타이머를 기다리면 서버의 유예 시간(20초)을 넘길 수 있다
         } catch (Exception e) {
             LOG.error("[instant-p2p] Failed to start host: {}", e.getMessage(), e);
             // 랑데부 서버가 방장 연결을 거절한 경우 — 401 정품 인증 안 됨, 403 차단된 계정.

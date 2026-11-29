@@ -167,31 +167,12 @@ public final class BookSnapshot {
 
     /** 같은 책인지 비교하는 해시 — 종류·제목·작성자·모든 쪽(글만, 쪽마다 줄 끝 공백 제거). 세대(복사 횟수)는 뺀다. */
     static String hash(Book b) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(b.kind()).append('\n').append(b.title()).append('\n').append(b.author());
-        for (String p : b.pages()) sb.append('\u0001').append(p.replace("\r\n", "\n").stripTrailing());
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(sb.toString().getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder();
-            for (byte x : d) hex.append(String.format("%02x", x));
-            return hex.toString();
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return kfc.udp.core.hostlog.Digests.bookHash(b.kind(), b.title(), b.author(), b.pages());
     }
 
     /** 책 한 권의 요약 JSON(방장 기록용): 종류·제목·작성자·전체 해시·앞쪽 글. 책이 아니면 빈 문자열. */
     static String describe(Book b) {
-        JsonObject o = new JsonObject();
-        o.addProperty("kind", b.kind());
-        o.addProperty("title", clip(b.title(), MAX_TITLE));
-        o.addProperty("author", clip(b.author(), MAX_AUTHOR));
-        o.addProperty("h", hash(b));
-        o.addProperty("n", b.pages().size());
-        JsonArray pages = new JsonArray();
-        for (int p = 0; p < Math.min(PREV_PAGES, b.pages().size()); p++) pages.add(clip(b.pages().get(p), PREV_PAGE_CHARS));
-        o.add("pages", pages);
-        return o.toString();
+        return kfc.udp.core.hostlog.Digests.bookJson(b.kind(), b.title(), b.author(), b.pages());
     }
 
     private static String clip(String s, int n) {

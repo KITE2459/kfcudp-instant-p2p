@@ -1,0 +1,10 @@
+name: instant-p2p
+main: kfc.udp.paper.KfcudpPaper
+version: ${version}
+api-version: '1.21'
+authors: [KITE2459]
+description: Open this server's port as a fixed invite-code P2P tunnel (no port forwarding) and report the real player count.
+commands:
+  p2p:
+    description: Instant P2P tunnel control (console only)
+    usage: /p2p status|reload|regenerate|login|logout|consent [accept]|ipban <player>|ipunban <tag>|iplist

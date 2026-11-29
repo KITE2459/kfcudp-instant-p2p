@@ -1,7 +1,7 @@
 package kfc.udp.client.mixin.chat;
 
 import kfc.udp.client.chatguard.ChatGuard;
-import kfc.udp.client.hostlog.HostEventLog;
+import kfc.udp.core.hostlog.HostEventLog;
 import kfc.udp.client.moderation.P2PBanManager;
 //? if >=26.1 {
 /*import net.minecraft.network.chat.PlayerChatMessage;
