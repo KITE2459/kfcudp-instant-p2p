@@ -1996,9 +1996,9 @@ public class RoomListScreen extends Screen {
     private static final int[][] DISCORD_ONLY_PIXELS = {
             {3, 0, 6, 1}, {2, 1, 3, 3}, {6, 1, 7, 3}, {1, 3, 8, 4}, {1, 4, 4, 6}, {5, 4, 8, 6}, {1, 6, 8, 7}};
     private static final int DISCORD_ONLY_COLOR = 0xFF9DA5F7;
-    // Maker 표시 — 방 제목 바로 뒤의 작은 이름표(디스코드 색 바탕, 흰 글자). 등급 이름이라 번역하지 않는다.
-    private static final String MAKER_LABEL = "Maker";
-    private static final int MAKER_PAD = 2, MAKER_GAP = 4, MAKER_H = 11, MAKER_COLOR = 0xFF5865F2;
+    // Maker 표시 — 곡괭이 아이콘(디스코드 색 글리프, 바탕 없음). 마우스를 올리면 설명(maker_tip)이 뜬다.
+    private static final String MAKER_LABEL = "⛏";
+    private static final int MAKER_PAD = 0, MAKER_GAP = 4, MAKER_H = 11, MAKER_COLOR = 0xFF5865F2;
 
     /** 방송 표시 위인지 — 9×8이라 작아서 2px씩 넓혀 판정한다. */
     private static boolean overBadge(int mouseX, int mouseY, int x, int y) {
@@ -2023,8 +2023,7 @@ public class RoomListScreen extends Screen {
     }
 
     private static void drawMakerTag(GuiGraphicsExtractor context, net.minecraft.client.gui.Font font, int x, int y, int w) {
-        context.fill(x, y, x + w, y + MAKER_H, MAKER_COLOR);
-        context.text(font, MAKER_LABEL, x + MAKER_PAD, y + 2, 0xFFFFFFFF);
+        context.text(font, MAKER_LABEL, x + MAKER_PAD, y + 1, MAKER_COLOR);
     }
 
     private static List<Component> broadcastTooltip(PublicRoomBrowser.RoomEntry r) {
@@ -2060,8 +2059,7 @@ public class RoomListScreen extends Screen {
     }
 
     private static void drawMakerTag(DrawContext context, net.minecraft.client.font.TextRenderer font, int x, int y, int w) {
-        context.fill(x, y, x + w, y + MAKER_H, MAKER_COLOR);
-        context.drawTextWithShadow(font, MAKER_LABEL, x + MAKER_PAD, y + 2, 0xFFFFFFFF);
+        context.drawTextWithShadow(font, MAKER_LABEL, x + MAKER_PAD, y + 1, MAKER_COLOR);
     }
 
     private static List<Text> broadcastTooltip(PublicRoomBrowser.RoomEntry r) {

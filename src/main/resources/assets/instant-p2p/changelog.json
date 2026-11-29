@@ -1,6 +1,26 @@
 {
   "versions": [
     {
+      "version": "1.7.4",
+      "date": "",
+      "ko": [
+        "**방 목록**이 2열로 바뀌었습니다. 닉네임과 지연시간이 한 줄에 보이고, 버전은 다른 버전일 때만 오른쪽 아래에 빨갛게 표시됩니다. 차단 버튼은 항상 보이고, 긴 방 제목은 두 줄까지 나뉘어 보입니다. Maker 방의 표시는 이름표 대신 남색 곡괭이(⛏) 아이콘으로 바뀌었습니다(마우스를 올리면 설명이 뜹니다).",
+        "**게임 메뉴**: 신고/차단이 초대 코드 복사 아래로 돌아왔고, 방 설정 변경 창 제목 아래에 **방 닫기** 버튼이 생겼습니다(확인 창이 뜹니다).",
+        "**공개 방**을 연 직후 방 목록에서 잠깐 내려가던 문제를 고쳤습니다.",
+        "초대 코드를 연달아 새로 만든 뒤 접속이 막히던 문제를 고쳤습니다(방을 닫거나 나갈 때 중계 자리가 반납되지 않던 것).",
+        "접속에 실패하면 그 **이유가 화면에 표시**됩니다.",
+        "새 버전 알림에서 버전 번호가 흰색으로 보입니다."
+      ],
+      "en": [
+        "The **room list** is now two columns. Nicknames sit next to the latency, the version shows in red at the bottom right only when it differs from yours, the block button is always visible, and long room titles wrap to two lines. The Maker mark is now a navy pickaxe (⛏) icon instead of a label (hover it for the description).",
+        "**Game menu**: Report/Block is back under Copy Invite Code, and the room settings screen now has a **Close Room** button under its title (with a confirmation).",
+        "Fixed **public rooms** briefly dropping off the room list right after opening.",
+        "Fixed connections being refused after regenerating invite codes repeatedly (relay slots were not returned when a room closed or a player left).",
+        "When a connection fails, the **reason is now shown** on screen.",
+        "In the new-version notice, the version number now shows in white."
+      ]
+    },
+    {
       "version": "1.7.3",
       "date": "",
       "ko": [
