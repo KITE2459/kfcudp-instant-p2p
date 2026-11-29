@@ -29,6 +29,9 @@ public final class DevAuto {
     private static final String SAY = System.getProperty("kfcudp.dev.say", "").replace('+', ' '); // 공백은 + 로 적는다(JVM 인자가 공백으로 갈린다)
     private static final String CMD = System.getProperty("kfcudp.dev.cmd", "").replace('+', ' ');
     private static int actTicks;
+    /** 시험 전용 — -Dkfcudp.dev.sim=1: 방에 들어간 뒤 블록 놓기·표지판 글·책 서명을 실제 패킷으로 한다(전용 서버의 방장 기록 믹스인 시험용). 서버에서 op 를 먼저 줘야 한다. */
+    private static final boolean SIM = Boolean.getBoolean("kfcudp.dev.sim");
+    private static int simTick;
 
     private DevAuto() {}
 
@@ -37,8 +40,9 @@ public final class DevAuto {
         LOG.info("[dev-auto] 켜짐 — {}", MODE);
         ClientTickEvents.END_CLIENT_TICK.register(DevAuto::freeMouse); // 시험 클라이언트가 사용자의 마우스 커서를 잡지 않게 — 월드에 들어가 커서가 잡히면 매 틱 풀어 준다
         if (MODE.equals("host")) {
-            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> waitTicks = 100);
+            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { waitTicks = 100; if (SIM) simTick = 1; });
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                if (simTick > 0) sim(client, simTick++); // 방장 자신의 행동도 같은 믹스인으로 기록된다(-Dkfcudp.dev.sim=true)
                 if (waitTicks > 0 && --waitTicks == 0) {
                     LOG.info("[dev-auto] 동의를 기록하고 방을 연다");
                     kfc.udp.client.gui.consent.PublicConsent.agreeForDev(() -> {
@@ -84,12 +88,13 @@ public final class DevAuto {
         } else if (MODE.startsWith("join:")) {
             String code = MODE.substring(5).trim();
             waitTicks = 300; // 타이틀 화면이 자리 잡을 때까지(약 15초)
-            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> actTicks = 160);
+            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { actTicks = 160; if (SIM) simTick = 1; });
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 if (waitTicks > 0 && --waitTicks == 0) {
                     LOG.info("[dev-auto] 동의를 기록하고 방에 들어간다");
                     kfc.udp.client.gui.consent.PublicConsent.agreeForDev(() -> KfcudpClient.devJoinRoom(code));
                 }
+                if (simTick > 0) sim(client, simTick++);
                 if (actTicks > 0 && --actTicks == 0 && (!SAY.isEmpty() || !CMD.isEmpty())) {
                     LOG.info("[dev-auto] 채팅·명령어를 보낸다");
                     act(client, SAY.isEmpty() ? null : SAY, CMD.isEmpty() ? null : CMD);
@@ -110,6 +115,88 @@ public final class DevAuto {
         if (h == null) return;
         if (chat != null) h.sendChatMessage(chat);
         if (cmd != null) h.sendChatCommand(cmd);
+    }
+    //?}
+
+    /** 시험용 순서 — 돌 놓기 → 표지판 놓고 글 쓰기 → 책 서명. 틱은 방에 들어간 뒤부터 센다(서버에서 op 를 먼저 줘야 한다). */
+    //? if >=26.1 {
+    /*private static void sim(net.minecraft.client.Minecraft c, int tick) {
+        switch (tick) {
+            case 300 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:stone");
+            case 340 -> simPlace(c, 1);
+            case 380 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:oak_sign");
+            case 420 -> simPlace(c, 2);
+            case 460 -> simSend(c, signPacket(c.player.blockPosition().offset(2, 0, 0)));
+            case 500 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:writable_book");
+            case 540 -> simSend(c, new net.minecraft.network.protocol.game.ServerboundEditBookPacket(0, java.util.List.of("sim-page-1"), java.util.Optional.of("SimTitle")));
+            default -> { }
+        }
+    }
+
+    private static void simPlace(net.minecraft.client.Minecraft c, int dx) {
+        if (c.player == null || c.gameMode == null) return;
+        net.minecraft.core.BlockPos below = c.player.blockPosition().below().offset(dx, 0, 0);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(below).add(0, 0.5, 0), net.minecraft.core.Direction.UP, below, false);
+        LOG.info("[dev-auto] sim place dx={} -> {}", dx, c.gameMode.useItemOn(c.player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+    }
+
+    // 26.3 에서 면(앞/뒤) 인자가 boolean 에서 SignTextSlot 으로 바뀌어 생성자를 인자 모양으로 고른다.
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static net.minecraft.network.protocol.Packet<?> signPacket(net.minecraft.core.BlockPos pos) {
+        String[] lines = {"simtext", "line2", "", ""};
+        try {
+            for (var k : net.minecraft.network.protocol.game.ServerboundSignUpdatePacket.class.getDeclaredConstructors()) {
+                Class<?>[] pt = k.getParameterTypes();
+                Object[] args = new Object[pt.length];
+                int s = 0;
+                boolean ok = true;
+                for (int i = 0; i < pt.length && ok; i++) {
+                    if (pt[i] == net.minecraft.core.BlockPos.class) args[i] = pos;
+                    else if (pt[i] == boolean.class) args[i] = Boolean.TRUE;
+                    else if (pt[i].isEnum()) args[i] = Enum.valueOf((Class) pt[i], "FRONT");
+                    else if (pt[i] == String.class) args[i] = s < 4 ? lines[s++] : "";
+                    else if (pt[i] == String[].class) args[i] = lines;
+                    else if (java.util.List.class.isAssignableFrom(pt[i])) args[i] = java.util.List.of(lines);
+                    else ok = false;
+                }
+                if (!ok) continue;
+                k.setAccessible(true);
+                return (net.minecraft.network.protocol.Packet<?>) k.newInstance(args);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        throw new IllegalStateException("표지판 패킷 생성자를 못 찾았다");
+    }
+
+    private static void simSend(net.minecraft.client.Minecraft c, net.minecraft.network.protocol.Packet<?> packet) {
+        LOG.info("[dev-auto] sim send {}", packet.getClass().getSimpleName());
+        if (c.getConnection() != null) c.getConnection().send(packet);
+    }
+    *///?} else {
+    private static void sim(net.minecraft.client.MinecraftClient c, int tick) {
+        switch (tick) {
+            case 300 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:stone");
+            case 340 -> simPlace(c, 1);
+            case 380 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:oak_sign");
+            case 420 -> simPlace(c, 2);
+            case 460 -> simSend(c, new net.minecraft.network.packet.c2s.play.UpdateSignC2SPacket(c.player.getBlockPos().add(2, 0, 0), true, "simtext", "line2", "", ""));
+            case 500 -> act(c, null, "item replace entity @s weapon.mainhand with minecraft:writable_book");
+            case 540 -> simSend(c, new net.minecraft.network.packet.c2s.play.BookUpdateC2SPacket(0, java.util.List.of("sim-page-1"), java.util.Optional.of("SimTitle")));
+            default -> { }
+        }
+    }
+
+    private static void simPlace(net.minecraft.client.MinecraftClient c, int dx) {
+        if (c.player == null || c.interactionManager == null) return;
+        net.minecraft.util.math.BlockPos below = c.player.getBlockPos().down().add(dx, 0, 0);
+        var hit = new net.minecraft.util.hit.BlockHitResult(net.minecraft.util.math.Vec3d.ofCenter(below).add(0, 0.5, 0), net.minecraft.util.math.Direction.UP, below, false);
+        LOG.info("[dev-auto] sim place dx={} -> {}", dx, c.interactionManager.interactBlock(c.player, net.minecraft.util.Hand.MAIN_HAND, hit));
+    }
+
+    private static void simSend(net.minecraft.client.MinecraftClient c, net.minecraft.network.packet.Packet<?> packet) {
+        LOG.info("[dev-auto] sim send {}", packet.getClass().getSimpleName());
+        if (c.getNetworkHandler() != null) c.getNetworkHandler().sendPacket(packet);
     }
     //?}
 

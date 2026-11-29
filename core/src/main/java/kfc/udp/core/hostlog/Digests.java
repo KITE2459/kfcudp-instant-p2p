@@ -20,7 +20,7 @@ public final class Digests {
     public static final int PREV_PAGES = 4;
     public static final int PREV_PAGE_CHARS = 300;
     /** 표지판 글 상한(SignSnapshot.MAX_TEXT 와 같다). */
-    public static final int MAX_SIGN_TEXT = 200;
+    public static final int MAX_SIGN_TEXT = 256;
 
     /** 같은 책인지 비교하는 해시 — 종류·제목·작성자·모든 쪽(글만, 쪽마다 줄 끝 공백 제거). 세대(복사 횟수)는 뺀다. */
     public static String bookHash(String kind, String title, String author, List<String> pages) {

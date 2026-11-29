@@ -54,4 +54,18 @@ public final class Variants {
         }
         return out;
     }
+
+    /** 공통(main) 믹스인 이름들 — 양쪽 환경에서 로드할 것, 그리고 전용 서버에서만 로드할 것(그 묶음 설정 패키지 기준). */
+    static java.util.List<String> commonMixins(String g, boolean server) {
+        Properties p = new Properties();
+        try (InputStream in = Variants.class.getClassLoader().getResourceAsStream("instant-p2p-variants.properties")) {
+            p.load(in);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String m : p.getProperty(g + ".common", "").split(",")) if (!m.isBlank()) out.add(m.trim());
+        if (server) for (String m : p.getProperty(g + ".server", "").split(",")) if (!m.isBlank()) out.add(m.trim());
+        return out;
+    }
 }

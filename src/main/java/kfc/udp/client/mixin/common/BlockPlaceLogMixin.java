@@ -1,8 +1,7 @@
-package kfc.udp.client.mixin.hostlog;
+package kfc.udp.client.mixin.common;
 
 import kfc.udp.core.hostlog.HostEventLog;
 import kfc.udp.server.HostEvents;
-import kfc.udp.client.moderation.P2PBanManager;
 //? if >=26.1 {
 /*import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -37,7 +36,7 @@ public abstract class BlockPlaceLogMixin {
         net.minecraft.core.BlockPos pos = ctx.getClickedPos();
         BlockState st = level.getBlockState(pos);
         if (st.getBlock() != ((BlockItem) (Object) this).getBlock()) return;
-        HostEventLog.block(sp.getUUID().toString(), P2PBanManager.profileName(sp.getGameProfile()), String.valueOf(level.dimension()),
+        HostEventLog.block(sp.getUUID().toString(), HostEvents.profileName(sp.getGameProfile()), String.valueOf(level.dimension()),
                 pos.getX(), pos.getY(), pos.getZ(), true, HostEvents.blockIdOf(st));
     }
 }
@@ -51,7 +50,7 @@ public abstract class BlockPlaceLogMixin {
         net.minecraft.util.math.BlockPos pos = ctx.getBlockPos();
         BlockState st = world.getBlockState(pos);
         if (st.getBlock() != ((BlockItem) (Object) this).getBlock()) return;
-        HostEventLog.block(sp.getUuid().toString(), P2PBanManager.profileName(sp.getGameProfile()), String.valueOf(world.getRegistryKey().getValue()),
+        HostEventLog.block(sp.getUuid().toString(), HostEvents.profileName(sp.getGameProfile()), String.valueOf(world.getRegistryKey().getValue()),
                 pos.getX(), pos.getY(), pos.getZ(), true, HostEvents.blockIdOf(st));
     }
 }

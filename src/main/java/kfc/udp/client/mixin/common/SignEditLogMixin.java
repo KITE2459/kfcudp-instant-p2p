@@ -1,8 +1,8 @@
-package kfc.udp.client.mixin.hostlog;
+package kfc.udp.client.mixin.common;
 
 import kfc.udp.core.hostlog.HostEventLog;
-import kfc.udp.client.moderation.P2PBanManager;
-import kfc.udp.client.hostlog.SignSnapshot;
+import kfc.udp.server.HostEvents;
+import kfc.udp.server.LogTexts;
 //? if >=26.1 {
 /*import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -35,7 +35,7 @@ public abstract class SignEditLogMixin {
     //? if >=26.3 {
     /*@Inject(method = "updateSignText", at = @At("HEAD"))
     private void kfcudp$pre(Player player, net.minecraft.world.level.block.entity.SignTextSlot slot, List<?> messages, CallbackInfo ci) {
-        kfcudp$before = SignSnapshot.signText(this);
+        kfcudp$before = LogTexts.signText(this);
     }
 
     @Inject(method = "updateSignText", at = @At("RETURN"))
@@ -44,13 +44,13 @@ public abstract class SignEditLogMixin {
         Level level = be.getLevel();
         if (level == null || level.isClientSide()) return;
         net.minecraft.core.BlockPos pos = be.getBlockPos();
-        HostEventLog.sign(player.getUUID().toString(), P2PBanManager.profileName(player.getGameProfile()), String.valueOf(level.dimension()),
-                pos.getX(), pos.getY(), pos.getZ(), kfcudp$before, SignSnapshot.signText(this));
+        HostEventLog.sign(player.getUUID().toString(), HostEvents.profileName(player.getGameProfile()), String.valueOf(level.dimension()),
+                pos.getX(), pos.getY(), pos.getZ(), kfcudp$before, LogTexts.signText(this));
     }
     *///?} else if >=26.1 {
     /*@Inject(method = "updateSignText", at = @At("HEAD"))
     private void kfcudp$pre(Player player, boolean front, List<?> messages, CallbackInfo ci) {
-        kfcudp$before = SignSnapshot.signText(this);
+        kfcudp$before = LogTexts.signText(this);
     }
 
     @Inject(method = "updateSignText", at = @At("RETURN"))
@@ -59,13 +59,13 @@ public abstract class SignEditLogMixin {
         Level level = be.getLevel();
         if (level == null || level.isClientSide()) return;
         net.minecraft.core.BlockPos pos = be.getBlockPos();
-        HostEventLog.sign(player.getUUID().toString(), P2PBanManager.profileName(player.getGameProfile()), String.valueOf(level.dimension()),
-                pos.getX(), pos.getY(), pos.getZ(), kfcudp$before, SignSnapshot.signText(this));
+        HostEventLog.sign(player.getUUID().toString(), HostEvents.profileName(player.getGameProfile()), String.valueOf(level.dimension()),
+                pos.getX(), pos.getY(), pos.getZ(), kfcudp$before, LogTexts.signText(this));
     }
     *///?} else {
     @Inject(method = "tryChangeText", at = @At("HEAD"))
     private void kfcudp$pre(PlayerEntity player, boolean front, List<?> messages, CallbackInfo ci) {
-        kfcudp$before = SignSnapshot.signText(this);
+        kfcudp$before = LogTexts.signText(this);
     }
 
     @Inject(method = "tryChangeText", at = @At("RETURN"))
@@ -74,8 +74,8 @@ public abstract class SignEditLogMixin {
         World world = be.getWorld();
         if (world == null || world.isClient()) return;
         net.minecraft.util.math.BlockPos pos = be.getPos();
-        HostEventLog.sign(player.getUuid().toString(), P2PBanManager.profileName(player.getGameProfile()), String.valueOf(world.getRegistryKey().getValue()),
-                pos.getX(), pos.getY(), pos.getZ(), kfcudp$before, SignSnapshot.signText(this));
+        HostEventLog.sign(player.getUuid().toString(), HostEvents.profileName(player.getGameProfile()), String.valueOf(world.getRegistryKey().getValue()),
+                pos.getX(), pos.getY(), pos.getZ(), kfcudp$before, LogTexts.signText(this));
     }
     //?}
 }

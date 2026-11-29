@@ -33,8 +33,10 @@ import java.util.zip.ZipEntry;
  */
 public class MergeJars {
     static final String MIXIN_JSON = "instant-p2p.client.mixins.json";
+    /** 공통(main) 소스의 믹스인 설정 — 클라이언트 내장 서버와 전용 서버가 같이 쓴다(client 설정과 따로 로드된다). */
+    static final String COMMON_JSON = "instant-p2p.common.mixins.json";
 
-    record Variant(String mc, Map<String, byte[]> entries, String mixinJson, String refmapName) {}
+    record Variant(String mc, Map<String, byte[]> entries, String mixinJson, String refmapName, String commonJson, String commonRefmap) {}
 
     public static void main(String[] args) throws Exception {
         Path out = Path.of(args[0]);
@@ -43,7 +45,8 @@ public class MergeJars {
             String[] kv = args[i].split("=", 2);
             Map<String, byte[]> e = read(Path.of(kv[1]));
             String mj = new String(e.get(MIXIN_JSON), StandardCharsets.UTF_8);
-            variants.add(new Variant(kv[0], e, mj, field(mj, "refmap")));
+            String cj = new String(e.get(COMMON_JSON), StandardCharsets.UTF_8);
+            variants.add(new Variant(kv[0], e, mj, field(mj, "refmap"), cj, field(cj, "refmap")));
         }
 
         // 묶음: 우리 클래스 + 믹스인 목록 + refmap 이 같으면 같은 묶음
@@ -53,12 +56,15 @@ public class MergeJars {
         Map<String, byte[]> merged = new TreeMap<>();
         Properties map = new Properties();
         List<String> configs = new ArrayList<>();
+        List<String> commonConfigs = new ArrayList<>();
         int n = 0;
         for (List<Variant> members : groups.values()) {
             String g = "g" + n++;
             Variant v = members.get(0);
             for (Variant m : members) map.setProperty(m.mc(), g);
             map.setProperty(g + ".mixins", String.join(",", list(v.mixinJson(), "client")));
+            map.setProperty(g + ".common", String.join(",", list(v.commonJson(), "mixins")));   // 양쪽(클라이언트·전용 서버)에서 로드
+            map.setProperty(g + ".server", String.join(",", list(v.commonJson(), "server")));   // 전용 서버에서만 로드
 
             Remapper r = new Remapper() {
                 @Override public String map(String name) { return relocate(name, g); }
@@ -86,6 +92,22 @@ public class MergeJars {
             }
             merged.put(cfg, json.getBytes(StandardCharsets.UTF_8));
             configs.add(cfg);
+
+            // 공통 믹스인 설정 — 같은 방식(목록은 비우고 MixinSelectCommon 이 환경에 맞게 고른다). 클래스는 kfc/udp/mixins/gN/common/ 로 옮겨진다.
+            String ccfg = "instant-p2p." + g + ".common.mixins.json";
+            String cjson = v.commonJson()
+                    .replace("\"kfc.udp.client.mixin.common\"", "\"kfc.udp.mixins." + g + ".common\"")
+                    .replaceFirst("\"mixins\"\\s*:\\s*\\[[^\\]]*\\]", "\"mixins\": []")
+                    .replaceFirst("\"server\"\\s*:\\s*\\[[^\\]]*\\]", "\"server\": [], \"plugin\": \"kfc.udp.merged.MixinSelectCommon\"");
+            if (v.commonRefmap() != null) {
+                String refName = "instant-p2p-" + g + "-common-refmap.json";
+                String ref = new String(v.entries().get(v.commonRefmap()), StandardCharsets.UTF_8)
+                        .replace("kfc/udp/client/mixin/", "kfc/udp/mixins/" + g + "/");
+                merged.put(refName, ref.getBytes(StandardCharsets.UTF_8));
+                cjson = cjson.replace("\"" + v.commonRefmap() + "\"", "\"" + refName + "\"");
+            }
+            merged.put(ccfg, cjson.getBytes(StandardCharsets.UTF_8));
+            commonConfigs.add(ccfg);
             System.out.println("  " + g + ": " + members.stream().map(Variant::mc).toList());
         }
 
@@ -97,7 +119,7 @@ public class MergeJars {
         for (Variant v : variants) {
             for (var e : v.entries().entrySet()) {
                 String name = e.getKey();
-                if (ours(name) || name.equals(MIXIN_JSON) || name.endsWith("-refmap.json") || name.endsWith("module-info.class")
+                if (ours(name) || name.equals(MIXIN_JSON) || name.equals(COMMON_JSON) || name.endsWith("-refmap.json") || name.endsWith("module-info.class")
                         || name.equals("fabric.mod.json") || name.equals("META-INF/MANIFEST.MF") || name.endsWith("/")) continue;
                 if (name.startsWith("LICENSE_")) name = "LICENSE"; // 빌드가 버전 이름을 붙인 같은 파일 17벌 → 하나
                 byte[] had = merged.putIfAbsent(name, e.getValue());
@@ -112,7 +134,7 @@ public class MergeJars {
         ByteArrayOutputStream props = new ByteArrayOutputStream();
         map.store(props, "instant-p2p: minecraft version -> group");
         merged.put("instant-p2p-variants.properties", props.toByteArray());
-        merged.put("fabric.mod.json", fabricModJson(variants, configs).getBytes(StandardCharsets.UTF_8));
+        merged.put("fabric.mod.json", fabricModJson(variants, configs, commonConfigs).getBytes(StandardCharsets.UTF_8));
 
         Manifest mf = new Manifest(new java.io.ByteArrayInputStream(first.entries().get("META-INF/MANIFEST.MF")));
         // 특정 버전·빌드에 묶인 표시는 뺀다(Fabric-Mapping-Namespace 는 개발 환경에서만 쓰인다 — FabricLoaderImpl.setup).
@@ -149,12 +171,15 @@ public class MergeJars {
             md.update(e.getValue());
         }
         md.update(String.join(",", list(v.mixinJson(), "client")).getBytes(StandardCharsets.UTF_8));
+        md.update(String.join(",", list(v.commonJson(), "mixins")).getBytes(StandardCharsets.UTF_8));
+        md.update(String.join(",", list(v.commonJson(), "server")).getBytes(StandardCharsets.UTF_8));
         if (v.refmapName() != null) md.update(v.entries().get(v.refmapName()));
+        if (v.commonRefmap() != null) md.update(v.entries().get(v.commonRefmap()));
         return HexFormat.of().formatHex(md.digest());
     }
 
     /** 첫 jar 의 fabric.mod.json 에서 진입점·믹스인·마크 버전·로더 버전만 바꾼다. */
-    static String fabricModJson(List<Variant> variants, List<String> configs) {
+    static String fabricModJson(List<Variant> variants, List<String> configs, List<String> commonConfigs) {
         String json = new String(variants.get(0).entries().get("fabric.mod.json"), StandardCharsets.UTF_8);
         String loader = variants.stream()
                 .map(v -> field(new String(v.entries().get("fabric.mod.json"), StandardCharsets.UTF_8), "fabricloader"))
@@ -163,6 +188,7 @@ public class MergeJars {
         for (int i = 0; i < configs.size(); i++) {
             mixins.append(i == 0 ? "" : ",").append("\n\t\t{ \"config\": \"").append(configs.get(i)).append("\", \"environment\": \"client\" }");
         }
+        for (String c : commonConfigs) mixins.append(",\n\t\t\"").append(c).append("\""); // 환경 제한 없음 — 서버용은 MixinSelectCommon 이 거른다
         mixins.append("\n\t]");
         String mcs = String.join(", ", variants.stream().map(v -> "\"" + v.mc() + "\"").toList());
         return json

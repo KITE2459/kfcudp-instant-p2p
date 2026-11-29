@@ -1,7 +1,7 @@
-package kfc.udp.client.mixin.hostlog;
+package kfc.udp.client.mixin.common;
 
 import kfc.udp.core.hostlog.HostEventLog;
-import kfc.udp.client.moderation.P2PBanManager;
+import kfc.udp.server.HostEvents;
 //? if >=26.1 {
 /*import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,7 +46,7 @@ public abstract class AnvilRenameLogMixin {
     private void kfcudp$onTake(Player player, ItemStack taken, CallbackInfo ci) {
         if (!(player instanceof ServerPlayer sp) || kfcudp$resultName == null) return;
         ItemStack input = ((AbstractContainerMenu) (Object) this).getSlot(0).getItem();
-        HostEventLog.anvil(sp.getUUID().toString(), P2PBanManager.profileName(sp.getGameProfile()),
+        HostEventLog.anvil(sp.getUUID().toString(), HostEvents.profileName(sp.getGameProfile()),
                 BuiltInRegistries.ITEM.getKey(input.getItem()).toString(), input.getHoverName().getString(), kfcudp$resultName);
     }
 }
@@ -66,7 +66,7 @@ public abstract class AnvilRenameLogMixin {
     private void kfcudp$onTake(PlayerEntity player, ItemStack taken, CallbackInfo ci) {
         if (!(player instanceof ServerPlayerEntity sp) || kfcudp$resultName == null) return;
         ItemStack input = ((ScreenHandler) (Object) this).getSlot(0).getStack();
-        HostEventLog.anvil(sp.getUuid().toString(), P2PBanManager.profileName(sp.getGameProfile()),
+        HostEventLog.anvil(sp.getUuid().toString(), HostEvents.profileName(sp.getGameProfile()),
                 Registries.ITEM.getId(input.getItem()).toString(), input.getName().getString(), kfcudp$resultName);
     }
 }

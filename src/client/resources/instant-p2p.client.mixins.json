@@ -22,10 +22,7 @@
     "chat.SecureChatMixin",
     "routing.TransferBlockMixin",
     "chat.ChatGuardMixin",
-    "chat.ChatGuardCommandMixin",
-    "hostlog.SignEditLogMixin",
-    "hostlog.BookEditLogMixin",
-    "hostlog.AnvilRenameLogMixin"
+    "chat.ChatGuardCommandMixin"
   ],
   "injectors": {
     "defaultRequire": 1

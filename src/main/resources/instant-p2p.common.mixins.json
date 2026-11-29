@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "kfc.udp.client.mixin.common",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "mixins": [
+    "SignEditLogMixin",
+    "BookEditLogMixin",
+    "AnvilRenameLogMixin",
+    "BlockPlaceLogMixin"
+  ],
+  "server": [
+    "ServerCommandLogMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

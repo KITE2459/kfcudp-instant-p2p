@@ -26,7 +26,8 @@
 		{
 			"config": "instant-p2p.client.mixins.json",
 			"environment": "client"
-		}
+		},
+		"instant-p2p.common.mixins.json"
 	],
 	"depends": {
 		"fabricloader": "${loaderDepends}",
