@@ -132,6 +132,7 @@ The merged jar carries core per version group like the rest of the mod.
   `gitfull.sh`. Datasets and reference sources (`ref/`, coturn, villas copies) — all kept under `server/local/` — trained model
   files (`triage-*.json`) and keys never go into any repo (`gitfull.sh` EXCLUDE list).
 - Admin web page: never use `innerHTML`; keep the strict CSP. Do not propose Tailscale/VPN for admin access (it is a public website).
+- **Auto-update compatibility is a hard rule for every release** (old jars decide whether they accept a new one): same signing keys (`UpdateManifest.PUBLIC_KEYS`), manifest `schema: 1` with only additive changes, jar <= 64MB, the `/api/v1/version` + `/dl/…` contract and the baked-in signaling domain, the new jar's sha256 in `client-policy.json` `builds`, never drop a supported Minecraft version silently. Checklist and the real old-jar update test (`tools/update-test/`): `server/ops/README.md` "릴리스 점검표".
 - **Production patches go live Monday 09:00 KST only** (hotfixes excepted): upload with `NO_RESTART=1 server/tools/publish-mod.sh prod …` during the week; the Oracle timer `mc-signaling-weekly-restart.timer` (`server/ops/setup-weekly-restart.sh`) restarts `mc-signaling` then. Hotfix = manual restart. Details in `server/ops/README.md`.
 - Production signaling is `wss://kite-private-cloud.kro.kr`; the test server is a separate endpoint (`-Dkfcudp.signaling=…`, see `server/ops/README.md`). Changes go to the
   test server first; production only when the owner says so — the `server-deploy` workflow installs on test automatically and on
