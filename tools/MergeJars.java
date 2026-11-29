@@ -29,7 +29,8 @@ import java.util.zip.ZipEntry;
  * 번들된 라이브러리(kwik 등)·에셋은 한 벌만 넣는다. 어느 버전이 어느 묶음인지는
  * instant-p2p-variants.properties 에 적고, kfc.udp.merged.Variants 가 그걸 읽는다.
  *
- * 사용: java -cp asm.jar:asm-commons.jar MergeJars.java out.jar 1.21=a.jar 1.21.1=b.jar ...
+ * 사용: java -cp asm.jar:asm-commons.jar MergeJars.java out.jar 1.21=a.jar 1.21.1=b.jar ... +paper.jar +velocity.jar
+ * (+ 로 시작하는 것은 Paper·Velocity 플러그인 jar — 설명 파일과 코드를 그대로 얹어 jar 하나가 Fabric·Paper·Velocity 에서 모두 로드되게 한다)
  */
 public class MergeJars {
     static final String MIXIN_JSON = "instant-p2p.client.mixins.json";
@@ -41,7 +42,9 @@ public class MergeJars {
     public static void main(String[] args) throws Exception {
         Path out = Path.of(args[0]);
         List<Variant> variants = new ArrayList<>();
+        List<Path> extras = new ArrayList<>(); // +경로 — Paper·Velocity 플러그인 jar(코어·설명 파일 포함)
         for (int i = 1; i < args.length; i++) {
+            if (args[i].startsWith("+")) { extras.add(Path.of(args[i].substring(1))); continue; }
             String[] kv = args[i].split("=", 2);
             Map<String, byte[]> e = read(Path.of(kv[1]));
             String mj = new String(e.get(MIXIN_JSON), StandardCharsets.UTF_8);
@@ -128,6 +131,20 @@ public class MergeJars {
                 }
             }
         }
+        // Paper·Velocity 플러그인 — 같은 jar 에 설명 파일(plugin.yml·velocity-plugin.json)과 코드를 그대로 얹는다. 각 플랫폼은 자기 설명 파일과 진입점 클래스만
+        // 읽는다. 코어는 여기서는 옮기지 않은 이름(kfc/udp/core/…)으로 들어가고, Fabric 쪽 코어는 묶음별로 옮겨진 이름(kfc/udp/gN/core/…)이라 겹치지 않는다.
+        // 라이브러리(kwik 등)·에셋은 위에서 이미 한 벌이 들어갔으므로 앞의 것을 쓴다.
+        for (Path ex : extras) {
+            for (var e : read(ex).entrySet()) {
+                String name = e.getKey();
+                if (name.endsWith("/") || name.endsWith("module-info.class") || name.equals("META-INF/MANIFEST.MF")
+                        || name.startsWith("META-INF/") && (name.endsWith(".SF") || name.endsWith(".DSA") || name.endsWith(".RSA"))) continue;
+                if (name.endsWith(".class") && name.startsWith("kfc/udp/") && e.getValue()[7] > 65)
+                    throw new IllegalStateException(name + " 이 Java 21 바이트코드가 아니다 — Paper·Velocity 는 Java 21 이상이면 돌아야 한다");
+                merged.putIfAbsent(name, e.getValue());
+            }
+        }
+
         byte[] entry = merged.get("kfc/udp/merged/Entry.class");
         if (entry == null || entry[7] > 65) throw new IllegalStateException("런타임 선택 코드가 Java 21 바이트코드가 아니다 — 1.21.x jar 를 먼저 넘길 것");
 
@@ -138,6 +155,8 @@ public class MergeJars {
 
         Manifest mf = new Manifest(new java.io.ByteArrayInputStream(first.entries().get("META-INF/MANIFEST.MF")));
         // 특정 버전·빌드에 묶인 표시는 뺀다(Fabric-Mapping-Namespace 는 개발 환경에서만 쓰인다 — FabricLoaderImpl.setup).
+        // Paper 가 이 jar 를 스피곳 매핑으로 보고 다시 변환하지 않게 알린다(NMS 를 안 쓰는 Bukkit API 플러그인이다)
+        mf.getMainAttributes().putValue("paperweight-mappings-namespace", "mojang");
         for (String k : List.of("Fabric-Minecraft-Version", "Fabric-Loom-Client-Only-Entries", "Stonecutter-Node-Project", "Stonecutter-Node-Version")) {
             mf.getMainAttributes().remove(new Attributes.Name(k));
         }

@@ -47,7 +47,7 @@ val collectAllVersionJars by tasks.registering {
 }
 
 /**
- * 통합 jar — 1.21.x·26.x 17개 버전을 jar 하나로 합친다(tools/MergeJars.java 주석).
+ * 통합 jar — 1.21.x·26.x 17개 버전(Fabric)과 Paper·Velocity 플러그인을 jar 하나로 합친다(tools/MergeJars.java 주석).
  * 결과: versions/all/instant-p2p-<모드 버전>.jar
  * 병합기는 ASM 이 필요해서 따로 받은 ASM 으로 JDK 소스 실행(java X.java)을 한다 — 빌드 스크립트
  * 클래스패스에 ASM 을 올리면 Loom 이 쓰는 ASM 과 섞인다.
@@ -58,7 +58,7 @@ dependencies { mergeTool("org.ow2.asm:asm-commons:9.8") }
 
 val mergeJars by tasks.registering {
     group = "build"
-    dependsOn(collectAllVersionJars)
+    dependsOn(collectAllVersionJars, ":paper:jar", ":velocity:jar") // Paper·Velocity 플러그인도 같은 jar 에 담는다
     val toolCp = mergeTool
     val root = rootProject.layout.projectDirectory.asFile
     val perVersion = rootProject.layout.buildDirectory.dir("per-version")
@@ -69,7 +69,8 @@ val mergeJars by tasks.registering {
             .find(root.resolve("stonecutter.properties.toml").readText())!!.groupValues[1]
         val java = File(System.getProperty("java.home"), "bin/java").absolutePath
         val out = root.resolve("versions/all/instant-p2p-$modVersion.jar")
-        val inputs = versions.map { v -> "$v=" + perVersion.get().asFile.resolve("instant-p2p-$v-$modVersion.jar").absolutePath }
+        val inputs = versions.map { v -> "$v=" + perVersion.get().asFile.resolve("instant-p2p-$v-$modVersion.jar").absolutePath } +
+                listOf("paper", "velocity").map { m -> "+" + root.resolve("$m/build/libs/instant-p2p-$m.jar").absolutePath }
         val p = ProcessBuilder(listOf(java, "-cp", toolCp.resolve().joinToString(File.pathSeparator),
                 root.resolve("tools/MergeJars.java").absolutePath, out.absolutePath) + inputs)
             .inheritIO().start()

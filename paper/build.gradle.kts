@@ -47,11 +47,3 @@ tasks.jar {
     })
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/MANIFEST.MF", "module-info.class")
 }
-
-// 배포 폴더(versions/all)에 버전을 붙여 모은다 — 루트 build 가 이 프로젝트의 build 도 돌리므로 릴리스 때 자동으로 생긴다.
-val publishJar = tasks.register<Copy>("publishJar") {
-    from(tasks.jar)
-    into(rootProject.file("versions/all"))
-    rename { "instant-p2p-paper-$pluginVersion.jar" }
-}
-tasks.build { finalizedBy(publishJar) }

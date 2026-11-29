@@ -62,7 +62,7 @@ Keep the CI matrix in `.github/workflows/build.yml` in sync with `settings.gradl
   For the transport alone there is `quic/QuicProbe` — a headless harness that runs the real
   `QuicHost`/`QuicClient` (host/join/closetest modes) so NAT traversal can be checked by one person
   (`java -cp instant-p2p-*.jar kfc.udp.client.quic.QuicProbe host|join <ROOM>`).
-- Always build with plain `./gradlew build` from the root (all versions → `versions/all/`). The same run builds the separate Velocity plugin (`:velocity`, not a Stonecutter version) and copies it to `versions/all/instant-p2p-velocity-<ver>.jar`; `release` (build-mod-release.sh) puts it with a `.sha256` next to the signed mod jar and release.yml attaches it to the draft. It is not part of the auto-update manifest.
+- Always build with plain `./gradlew build` from the root (all versions → `versions/all/`). The same run also builds the Paper and Velocity plugin modules (`:paper`, `:velocity`, not Stonecutter versions) and `tools/MergeJars.java` merges them into the SAME jar (`plugin.yml`, `velocity-plugin.json`, unrelocated `kfc/udp/{core,paper,velocity}`, manifest `paperweight-mappings-namespace`), so a release is ONE jar `instant-p2p-<ver>.jar` that loads on Fabric (client and dedicated server), Paper and Velocity. Verified with that one jar on Paper 1.21.11, Velocity 3.5.1 (+ Paper and Fabric backends).
 - Logs to read when debugging a connection: host `versions/26.3/run/logs/latest.log`, joiner
   `%APPDATA%/PrismLauncher/instances/Fabric 26.3/minecraft/logs/latest.log`.
 

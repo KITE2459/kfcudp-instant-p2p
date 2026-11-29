@@ -52,8 +52,6 @@ jobs:
         working-directory: versions/all
         run: |
           sha256sum "instant-p2p-$VERSION.jar" | tee SHA256SUMS
-          sha256sum "instant-p2p-velocity-$VERSION.jar" | tee "instant-p2p-velocity-$VERSION.jar.sha256"
-          sha256sum "instant-p2p-paper-$VERSION.jar" | tee "instant-p2p-paper-$VERSION.jar.sha256"
       - name: update manifest (unsigned - signed on the operator's PC)
         working-directory: versions/all
         run: |
@@ -68,7 +66,7 @@ jobs:
         run: |
           sha="$(cut -d' ' -f1 versions/all/SHA256SUMS)"
           printf '%s\n' \
-            "통합 jar 하나로 1.21–1.21.11, 26.1–26.3 을 모두 지원한다: instant-p2p-$VERSION.jar" \
+            "통합 jar 하나로 Fabric(클라이언트·전용 서버) 1.21–1.21.11, 26.1–26.3 과 Paper·Velocity 플러그인(Java 21 이상)을 모두 지원한다: instant-p2p-$VERSION.jar" \
             "" \
             "sha256: $sha" \
             "" \
