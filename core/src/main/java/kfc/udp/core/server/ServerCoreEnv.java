@@ -29,6 +29,9 @@ final class ServerCoreEnv implements CoreEnv {
     /** IP 밴 목록 — 키 파일을 못 만들면 null(IP 밴 기능만 꺼진다). */
     final IpBanList bans;
 
+    /** 개발 하니스 전용 — 이미 받아 둔 정품 세션으로 로그인 흐름 뒤쪽(동의·방 열기)을 시험한다. 패키지 전용이라 어댑터는 못 쓴다(ServerProbe 만 채운다). */
+    static volatile McSession devSession;
+
     ServerCoreEnv(ServerConfig cfg, ServerPlatform platform) {
         this.cfg = cfg;
         this.platform = platform;
@@ -40,7 +43,7 @@ final class ServerCoreEnv implements CoreEnv {
         }
         this.bans = b;
         this.account = new ServerAccount(platform.configDir(), cfg.serverId, () -> cfg.msClientId);
-        McSession session = new McSession() {   // 로그인해 둔 정품 계정이 있으면 그걸, 없으면 시험용 오프라인 이름(서버의 예외 목록만 통과)
+        McSession session = devSession != null ? devSession : new McSession() {   // 로그인해 둔 정품 계정이 있으면 그걸, 없으면 시험용 오프라인 이름(서버의 예외 목록만 통과)
             @Override public UUID uuid() { return account.loggedIn() ? account.uuid() : null; }
             @Override public String accessToken() { return account.loggedIn() ? account.accessToken() : null; }
             @Override public String name() { return account.loggedIn() ? account.name() : cfg.offlineName; }

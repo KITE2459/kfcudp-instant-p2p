@@ -222,10 +222,11 @@ public final class ServerRoomService {
     /** 시그널링 서버에 방장 동의를 기록한다. 로그인한 계정이 있어야 한다. */
     public List<String> consentAccept() {
         ServerAccount a = account();
-        if (!a.loggedIn()) return List.of("먼저 p2p login 으로 운영자 계정에 로그인하라");
+        kfc.udp.core.auth.McSession dev = ServerCoreEnv.devSession; // 개발 하니스만 채운다
+        if (!a.loggedIn() && dev == null) return List.of("먼저 p2p login 으로 운영자 계정에 로그인하라");
         ServerConfig c = ServerConfig.load(configFile);
         try {
-            SessionAuth auth = env != null ? env.sessionAuth() : new SessionAuth(c::signalingHttp, () -> null, a);
+            SessionAuth auth = env != null ? env.sessionAuth() : new SessionAuth(c::signalingHttp, () -> null, dev != null ? dev : a);
             if (auth.ensureToken() == null) return List.of("계정 확인(토큰)을 못 받았다: " + auth.lastError());
             java.net.http.HttpResponse<String> res = java.net.http.HttpClient.newHttpClient().send(
                     java.net.http.HttpRequest.newBuilder(java.net.URI.create(auth.withToken(c.signalingHttp() + "/api/v1/consent")))
