@@ -7,6 +7,9 @@ plugins {
 
 stonecutter active "1.21.5"
 
+// NeoForge 노드(<버전>-neoforge)는 통합 jar 재료(Fabric)와 따로 빌드한다 — Fabric 쪽 반복은 이 목록만 본다.
+val fabricVersions = stonecutter.versions.filter { !it.project.endsWith("-neoforge") }
+
 /**
  * 각 버전 서브프로젝트가 만든 최종 jar 산출물을 build/per-version/ 으로 모은다(통합 jar 재료 — mergeJars).
  * <p>
@@ -24,14 +27,14 @@ stonecutter active "1.21.5"
 val collectAllVersionJars by tasks.registering {
     // 버전별 jar 는 이제 통합 jar 의 재료일 뿐이라 배포 폴더(versions/all)가 아니라 루트 build/ 에 둔다.
     val collectDir = rootProject.layout.buildDirectory.dir("per-version")
-    val jarTasks = stonecutter.versions.map { v ->
+    val jarTasks = fabricVersions.map { v ->
         val taskName = if (v.project.startsWith("26.")) "jar" else "remapJar"
         project(":${v.project}").tasks.named(taskName)
     }
     // 모으고 나면 각 버전 build/libs는 같은 jar 사본(+sources jar, 옛 버전 jar)일 뿐이라 지운다.
     // 다음 빌드 때 jar/remapJar가 다시 돌긴 하지만 컴파일 결과는 캐시돼 있어 금방 끝난다.
-    val libsDirs = stonecutter.versions.map { v -> project(":${v.project}").layout.buildDirectory.dir("libs") }
-    stonecutter.versions.forEach { v -> dependsOn("${v.project}:build") }
+    val libsDirs = fabricVersions.map { v -> project(":${v.project}").layout.buildDirectory.dir("libs") }
+    fabricVersions.forEach { v -> dependsOn("${v.project}:build") }
 
     doLast {
         val out = collectDir.get().asFile
@@ -63,7 +66,7 @@ val mergeJars by tasks.registering {
     val root = rootProject.layout.projectDirectory.asFile
     val perVersion = rootProject.layout.buildDirectory.dir("per-version")
     // 1.21.x 를 먼저 — 공유 코드는 앞 jar 것을 쓰는데 Java 21 바이트코드여야 두 시대 모두에서 읽힌다
-    val versions = stonecutter.versions.map { it.project }.sortedBy { it.startsWith("26.") }
+    val versions = fabricVersions.map { it.project }.sortedBy { it.startsWith("26.") }
     doLast {
         val modVersion = Regex("""mod\.version\s*=\s*"([^"]+)"""")
             .find(root.resolve("stonecutter.properties.toml").readText())!!.groupValues[1]
@@ -119,7 +122,7 @@ tasks.register("buildAllVersions") {
  */
 tasks.register("build") {
     group = "build"
-    stonecutter.versions.forEach { v -> dependsOn("${v.project}:build") }
+    fabricVersions.forEach { v -> dependsOn("${v.project}:build") }
     finalizedBy(collectAllVersionJars, mergeJars)
 }
 
@@ -161,7 +164,7 @@ tasks.register("release", Exec::class) {
 
 // 점검이 컴파일을 포함한 어떤 빌드 작업보다도 먼저 돌게 한다 — build 만이 아니라 서브프로젝트의 모든 작업에 건다(mustRunAfter 는 순서만 정하므로 평범한 빌드에는 영향이 없다)
 gradle.projectsEvaluated {
-    stonecutter.versions.forEach { v ->
+    fabricVersions.forEach { v ->
         project(":${v.project}").tasks.configureEach { mustRunAfter(releasePreflight) }
     }
     collectAllVersionJars.configure { mustRunAfter(releasePreflight) }

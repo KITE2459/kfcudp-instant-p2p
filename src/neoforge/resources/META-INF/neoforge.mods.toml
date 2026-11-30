@@ -1,0 +1,36 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/KITE2459/kfcudp-instant-p2p/issues"
+
+[[mods]]
+modId = "instant_p2p"
+version = "${version}"
+displayName = "instant-p2p"
+iconFile = "assets/instant-p2p/icon.png"
+authors = "KITE2459"
+displayURL = "https://modrinth.com/mod/instant-p2p"
+description = '''instant p2p mod with invite code style!'''
+
+[[mixins]]
+config = "instant-p2p.client.mixins.json"
+
+[[mixins]]
+config = "instant-p2p.common.mixins.json"
+
+[[mixins]]
+config = "instant-p2p.neoforge.mixins.json"
+
+[[dependencies.instant_p2p]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${mcVersion},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.instant_p2p]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${mcVersion}]"
+ordering = "NONE"
+side = "BOTH"

@@ -1,6 +1,6 @@
 # 버전 무관 공통 값(mod.*)은 여기, loader/loom 버전은 gradle.properties 참고.
 # 버전별 값은 아래 [<version>] 테이블에.
-mod.version = "1.7.4"
+mod.version = "1.7.5"
 mod.group = "kfc.udp"
 
 ["1.21"]
@@ -68,3 +68,7 @@ deps.fabric_api = "0.159.0+26.2"
 
 ["26.3"]
 deps.fabric_api = "0.160.5+26.3"
+
+# NeoForge 노드(26.3-neoforge) — 마크 버전 26.3 의 설정을 따르되 NeoForge 빌드 번호는 여기서 정한다.
+["26.3-neoforge"]
+deps.neoforge = "26.3.0.118"
