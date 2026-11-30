@@ -23,9 +23,9 @@ repositories {
 // 소스 세트 — main(공통·서버) / neoforge(Fabric API 호환 계층·진입점, main 이 이걸 쓴다) / client(클라이언트, main·neoforge 를 쓴다). Stonecutter 는 소스 세트 이름으로 src/<이름> 을 처리한다.
 val neoforge: SourceSet by sourceSets.creating
 val client: SourceSet by sourceSets.creating
-// 전용 서버 어댑터(Fabric 서버 진입점·프록시 통로)와 통합 jar 의 Fabric 전용 진입점(merged)은 아직 NeoForge 쪽에 없다 — 이 노드에서는 뺀다
+// 통합 jar 의 Fabric 전용 진입점(merged)은 이 노드에서 뺀다(통합 포장은 tools/MergeJars.java 가 따로 한다)
 sourceSets.main {
-    java.exclude("kfc/udp/server/KfcudpServer.java", "kfc/udp/server/ServerHostLog.java", "kfc/udp/server/ProxyChannel.java", "kfc/udp/merged/**")
+    java.exclude("kfc/udp/merged/**")
     compileClasspath += neoforge.output
     runtimeClasspath += neoforge.output
 }

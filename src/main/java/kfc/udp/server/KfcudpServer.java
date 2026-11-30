@@ -43,6 +43,18 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
     /** 개발 환경 전용 — 오프라인(online-mode=false) 시험 서버는 서명 채팅을 못 쓰므로 "서명됨"으로 알린다(-Dkfcudp.dev.signed=true). 배포 서버에서는 켜지지 않는다. */
     private static final boolean DEV_SIGNED = FabricLoader.getInstance().isDevelopmentEnvironment() && Boolean.getBoolean("kfcudp.dev.signed");
 
+    /** NeoForge 에서 도는지(통합 호환 계층의 진입점 클래스가 있으면 그렇다). */
+    private static final boolean NEO = isNeo();
+
+    private static boolean isNeo() {
+        try {
+            Class.forName("kfc.udp.neoforge.KfcudpNeoForge", false, KfcudpServer.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
     private volatile ServerRoomService service;
     private volatile MinecraftServer server;
 
@@ -223,7 +235,7 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
 
         Platform(MinecraftServer s) { this.s = s; }
 
-        @Override public String name() { return "fabric-server"; }
+        @Override public String name() { return NEO ? "neoforge-server" : "fabric-server"; }
 
         /** 프록시 뒤 백엔드(설정의 role=backend)가 방장 기록을 프록시로 보낸다 — 플러그인 메시지는 서버 스레드에서 보낸다. */
         @Override public boolean sendToProxy(String eventJson) {

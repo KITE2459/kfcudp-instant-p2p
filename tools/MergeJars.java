@@ -29,7 +29,8 @@ import java.util.zip.ZipEntry;
  * 번들된 라이브러리(kwik 등)·에셋은 한 벌만 넣는다. 어느 버전이 어느 묶음인지는
  * instant-p2p-variants.properties 에 적고, kfc.udp.merged.Variants 가 그걸 읽는다.
  *
- * 사용: java -cp asm.jar:asm-commons.jar MergeJars.java out.jar 1.21=a.jar 1.21.1=b.jar ... +paper.jar +velocity.jar
+ * 사용: java -cp asm.jar:asm-commons.jar MergeJars.java out.jar 1.21=a.jar 1.21.1=b.jar ... neo:26.3=neoforge-26.3.jar ... +paper.jar +velocity.jar
+ * (neo:<버전>=… 은 NeoForge 노드 jar — Fabric 묶음과 같은 방식으로 n0, n1… 묶음이 되고, 설명 파일 META-INF/neoforge.mods.toml 이 더해진다)
  * (+ 로 시작하는 것은 Paper·Velocity 플러그인 jar — 설명 파일과 코드를 그대로 얹어 jar 하나가 Fabric·Paper·Velocity 에서 모두 로드되게 한다)
  */
 public class MergeJars {
@@ -42,9 +43,15 @@ public class MergeJars {
     public static void main(String[] args) throws Exception {
         Path out = Path.of(args[0]);
         List<Variant> variants = new ArrayList<>();
+        List<Variant> neos = new ArrayList<>(); // NeoForge 노드 jar 들(26.x)
         List<Path> extras = new ArrayList<>(); // +경로 — Paper·Velocity 플러그인 jar(코어·설명 파일 포함)
         for (int i = 1; i < args.length; i++) {
             if (args[i].startsWith("+")) { extras.add(Path.of(args[i].substring(1))); continue; }
+            if (args[i].startsWith("neo:")) { // neo:<마크 버전>=<NeoForge 노드 jar> — NeoForge 쪽 묶음 재료
+                String[] nv = args[i].substring(4).split("=", 2);
+                neos.add(new Variant(nv[0], read(Path.of(nv[1])), null, null, null, null));
+                continue;
+            }
             String[] kv = args[i].split("=", 2);
             Map<String, byte[]> e = read(Path.of(kv[1]));
             String mj = new String(e.get(MIXIN_JSON), StandardCharsets.UTF_8);
@@ -60,6 +67,7 @@ public class MergeJars {
         Properties map = new Properties();
         List<String> configs = new ArrayList<>();
         List<String> commonConfigs = new ArrayList<>();
+        List<String> neoConfigs = new ArrayList<>();
         int n = 0;
         for (List<Variant> members : groups.values()) {
             String g = "g" + n++;
@@ -112,6 +120,56 @@ public class MergeJars {
             merged.put(ccfg, cjson.getBytes(StandardCharsets.UTF_8));
             commonConfigs.add(ccfg);
             System.out.println("  " + g + ": " + members.stream().map(Variant::mc).toList());
+        }
+
+        // NeoForge 묶음(n0, n1, …) — Fabric 묶음과 같은 방식으로 클래스 이름을 옮기고, Fabric API 호환 클래스(net/fabricmc/**)도 묶음 안으로 옮겨(kfc/udp/nN/compat/**)
+        // 진짜 Fabric API 와 이름이 겹치지 않게 한다. 설정 json 은 목록을 비우고 NeoMixinSelect 플러그인이 고른다(목록은 variants.properties 의 pkg.<패키지>.*).
+        List<String> neoMcs = new ArrayList<>();
+        if (!neos.isEmpty()) {
+            Map<String, List<Variant>> neoGroups = new LinkedHashMap<>();
+            for (Variant v : neos) neoGroups.computeIfAbsent(neoGroupKey(v), k -> new ArrayList<>()).add(v);
+            int nn = 0;
+            for (List<Variant> members : neoGroups.values()) {
+                String g = "n" + nn++;
+                Variant v = members.get(0);
+                for (Variant m : members) { map.setProperty("neo." + m.mc(), g); neoMcs.add(m.mc()); }
+                Remapper r = new Remapper() {
+                    @Override public String map(String name) { return relocateNeo(name, g); }
+                };
+                for (var e : v.entries().entrySet()) {
+                    if (!neoOurs(e.getKey())) continue;
+                    ClassReader cr = new ClassReader(e.getValue());
+                    ClassWriter cw = new ClassWriter(0);
+                    cr.accept(new ClassRemapper(cw, r), 0);
+                    merged.put(relocateNeo(e.getKey().substring(0, e.getKey().length() - ".class".length()), g) + ".class", cw.toByteArray());
+                }
+                for (String kind : List.of("client", "common", "neoforge")) {
+                    String src = new String(v.entries().get("instant-p2p." + kind + ".mixins.json"), StandardCharsets.UTF_8);
+                    String pkg = field(src, "package");
+                    String npkg = "kfc.udp." + g + "." + pkg.substring("kfc.udp.".length());
+                    map.setProperty("pkg." + npkg + ".mixins", String.join(",", list(src, "mixins")));
+                    map.setProperty("pkg." + npkg + ".client", String.join(",", list(src, "client")));
+                    map.setProperty("pkg." + npkg + ".server", String.join(",", list(src, "server")));
+                    String out2 = src.replaceFirst("\"package\"\\s*:\\s*\"[^\"]*\"", Matcher.quoteReplacement("\"plugin\": \"kfc.udp.nfmerged.NeoMixinSelect\",\n  \"package\": \"" + npkg + "\""));
+                    for (String key : List.of("mixins", "client", "server")) out2 = out2.replaceFirst("\"" + key + "\"\\s*:\\s*\\[[^\\]]*\\]", "\"" + key + "\": []");
+                    String cfg = "instant-p2p." + g + "." + kind + ".mixins.json";
+                    merged.put(cfg, out2.getBytes(StandardCharsets.UTF_8));
+                    neoConfigs.add(cfg);
+                }
+                System.out.println("  " + g + " (NeoForge): " + members.stream().map(Variant::mc).toList());
+            }
+            // 한 벌짜리 코드(@Mod 진입점·묶음 고르기)와 NeoForge 쪽 공유 리소스
+            for (Variant v : neos) {
+                for (var e : v.entries().entrySet()) {
+                    String name = e.getKey();
+                    if (name.startsWith("kfc/udp/nfmerged/") && name.endsWith(".class")) { merged.putIfAbsent(name, e.getValue()); continue; }
+                    if (neoOurs(name) || name.startsWith("kfc/udp/") || name.startsWith("instant-p2p.") && name.endsWith(".mixins.json")
+                            || name.equals("META-INF/neoforge.mods.toml") || name.endsWith("module-info.class") || name.equals("META-INF/MANIFEST.MF") || name.endsWith("/")) continue;
+                    if (name.startsWith("LICENSE_")) name = "LICENSE";
+                    merged.putIfAbsent(name, e.getValue());
+                }
+            }
+            merged.put("META-INF/neoforge.mods.toml", neoModsToml(new String(neos.get(0).entries().get("META-INF/neoforge.mods.toml"), StandardCharsets.UTF_8), neoConfigs, neoMcs).getBytes(StandardCharsets.UTF_8));
         }
 
         // 공유 항목: 번들 라이브러리·에셋·런타임 선택 코드 — 앞 jar 가 우선이다. 입력은 1.21.x 가 먼저 오므로
@@ -216,6 +274,52 @@ public class MergeJars {
                 .replaceFirst("(?s)\"mixins\"\\s*:\\s*\\[.*?\\]", Matcher.quoteReplacement(mixins.toString()))
                 .replaceFirst("\"minecraft\"\\s*:\\s*\"[^\"]*\"", Matcher.quoteReplacement("\"minecraft\": [" + mcs + "]"))
                 .replaceFirst("\"fabricloader\"\\s*:\\s*\"[^\"]*\"", Matcher.quoteReplacement("\"fabricloader\": \"" + loader + "\""));
+    }
+
+
+    /** NeoForge 노드 jar 에서 옮길 클래스: 우리 코드(kfc/udp, 한 벌짜리 merged·nfmerged 는 빼고)와 Fabric API 호환 클래스(net/fabricmc). */
+    static boolean neoOurs(String name) {
+        if (!name.endsWith(".class")) return false;
+        if (name.startsWith("net/fabricmc/")) return true;
+        return name.startsWith("kfc/udp/") && !name.startsWith("kfc/udp/merged/") && !name.startsWith("kfc/udp/nfmerged/");
+    }
+
+    static String relocateNeo(String internal, String g) {
+        if (internal.startsWith("net/fabricmc/")) return "kfc/udp/" + g + "/compat/" + internal.substring("net/fabricmc/".length());
+        if (internal.startsWith("kfc/udp/") && !internal.startsWith("kfc/udp/merged/") && !internal.startsWith("kfc/udp/nfmerged/"))
+            return "kfc/udp/" + g + "/" + internal.substring("kfc/udp/".length());
+        return internal;
+    }
+
+    static String neoGroupKey(Variant v) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        for (var e : new TreeMap<>(v.entries()).entrySet()) {
+            String k = e.getKey();
+            if (!neoOurs(k) && !(k.startsWith("instant-p2p.") && k.endsWith(".mixins.json"))) continue;
+            md.update(k.getBytes(StandardCharsets.UTF_8));
+            md.update(e.getValue());
+        }
+        return HexFormat.of().formatHex(md.digest());
+    }
+
+    /** NeoForge 설명 파일: 믹스인 설정은 묶음별 것으로 바꾸고, 마크·NeoForge 버전 범위는 지원하는 모든 버전을 덮게 넓힌다. */
+    static String neoModsToml(String toml, List<String> configs, List<String> mcs) {
+        toml = toml.replaceAll("\\[\\[mixins\\]\\]\\s*config\\s*=\\s*\"[^\"]*\"\\s*", "");
+        StringBuilder mx = new StringBuilder();
+        for (String c : configs) mx.append("[[mixins]]\nconfig = \"").append(c).append("\"\n\n");
+        int at = toml.indexOf("[[dependencies");
+        toml = toml.substring(0, at) + mx + toml.substring(at);
+        List<Integer> lo = null, hi = null;
+        for (String mc : mcs) {
+            List<Integer> k = versionKey(mc);
+            if (lo == null || compare(k, lo) < 0) lo = k;
+            if (hi == null || compare(k, hi) > 0) hi = k;
+        }
+        String low = String.join(".", lo.stream().map(String::valueOf).toList());
+        String up = hi.get(0) + "." + (hi.get(1) + 1); // 지원하는 가장 높은 minor 의 다음 minor 앞까지
+        toml = toml.replaceFirst("(modId = \"neoforge\"\\s*type = \"required\"\\s*versionRange = )\"[^\"]*\"", "$1" + Matcher.quoteReplacement("\"[" + low + ",)\""));
+        toml = toml.replaceFirst("(modId = \"minecraft\"\\s*type = \"required\"\\s*versionRange = )\"[^\"]*\"", "$1" + Matcher.quoteReplacement("\"[" + low + "," + up + ")\""));
+        return toml;
     }
 
     static List<Integer> versionKey(String s) {

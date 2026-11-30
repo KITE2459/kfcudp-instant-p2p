@@ -60,6 +60,11 @@ public final class DevAuto {
                     if (code != null) { LOG.info("[dev-auto] invite={}", code); inviteLogTicks = 0; }
                 }
             });
+        } else if (MODE.equals("pause")) { // 세계에 들어가 일시정지 메뉴를 연다 — 메뉴에 단 위젯(방 만들기·신고/차단 등)을 화면 그림으로 확인하는 시험용
+            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> waitTicks = 80);
+            ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                if (waitTicks > 0 && --waitTicks == 0) openPause(client);
+            });
         } else if (MODE.equals("list")) { // 공개 방 목록을 받아 로그로 남긴다(방 목록 화면 없이 PublicRoomBrowser 만 확인) — 8초마다 60번(인원수 변화를 따라 본다)
             waitTicks = 300;
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -245,6 +250,17 @@ public final class DevAuto {
     private static void simSend(net.minecraft.client.MinecraftClient c, net.minecraft.network.packet.Packet<?> packet) {
         LOG.info("[dev-auto] sim send {}", packet.getClass().getSimpleName());
         if (c.getNetworkHandler() != null) c.getNetworkHandler().sendPacket(packet);
+    }
+    //?}
+
+    /** 일시정지 메뉴를 연다(-Dkfcudp.dev.auto=pause). */
+    //? if >=26.1 {
+    /*private static void openPause(net.minecraft.client.Minecraft c) {
+        c.pauseGame(false);
+    }
+    *///?} else {
+    private static void openPause(net.minecraft.client.MinecraftClient c) {
+        c.openGameMenu(false);
     }
     //?}
 

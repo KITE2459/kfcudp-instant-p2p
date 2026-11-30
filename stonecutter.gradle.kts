@@ -9,6 +9,7 @@ stonecutter active "1.21.5"
 
 // NeoForge 노드(<버전>-neoforge)는 통합 jar 재료(Fabric)와 따로 빌드한다 — Fabric 쪽 반복은 이 목록만 본다.
 val fabricVersions = stonecutter.versions.filter { !it.project.endsWith("-neoforge") }
+val neoVersions = stonecutter.versions.filter { it.project.endsWith("-neoforge") } // 통합 jar 의 NeoForge 재료
 
 /**
  * 각 버전 서브프로젝트가 만든 최종 jar 산출물을 build/per-version/ 으로 모은다(통합 jar 재료 — mergeJars).
@@ -35,12 +36,18 @@ val collectAllVersionJars by tasks.registering {
     // 다음 빌드 때 jar/remapJar가 다시 돌긴 하지만 컴파일 결과는 캐시돼 있어 금방 끝난다.
     val libsDirs = fabricVersions.map { v -> project(":${v.project}").layout.buildDirectory.dir("libs") }
     fabricVersions.forEach { v -> dependsOn("${v.project}:build") }
+    val neoJarTasks = neoVersions.map { v -> project(":${v.project}").tasks.named("jar") }
+    neoVersions.forEach { v -> dependsOn("${v.project}:jar") }
 
     doLast {
         val out = collectDir.get().asFile
         out.deleteRecursively() // 옛 모드 버전의 재료가 남지 않게
         out.mkdirs()
         jarTasks.forEach { taskProvider ->
+            val archiveFile = (taskProvider.get() as AbstractArchiveTask).archiveFile.get().asFile
+            if (archiveFile.exists()) archiveFile.copyTo(out.resolve(archiveFile.name), overwrite = true)
+        }
+        neoJarTasks.forEach { taskProvider ->
             val archiveFile = (taskProvider.get() as AbstractArchiveTask).archiveFile.get().asFile
             if (archiveFile.exists()) archiveFile.copyTo(out.resolve(archiveFile.name), overwrite = true)
         }
@@ -61,18 +68,20 @@ dependencies { mergeTool("org.ow2.asm:asm-commons:9.8") }
 
 val mergeJars by tasks.registering {
     group = "build"
-    dependsOn(collectAllVersionJars, ":paper:jar", ":velocity:jar") // Paper·Velocity 플러그인도 같은 jar 에 담는다
+    dependsOn(collectAllVersionJars, ":paper:jar", ":velocity:jar") // Paper·Velocity 플러그인도 같은 jar 에 담는다(NeoForge 노드 jar 는 collectAllVersionJars 가 모은다)
     val toolCp = mergeTool
     val root = rootProject.layout.projectDirectory.asFile
     val perVersion = rootProject.layout.buildDirectory.dir("per-version")
     // 1.21.x 를 먼저 — 공유 코드는 앞 jar 것을 쓰는데 Java 21 바이트코드여야 두 시대 모두에서 읽힌다
     val versions = fabricVersions.map { it.project }.sortedBy { it.startsWith("26.") }
+    val neoMcVersions = neoVersions.map { it.version } // NeoForge 노드의 마크 버전(프로젝트 이름은 <버전>-neoforge)
     doLast {
         val modVersion = Regex("""mod\.version\s*=\s*"([^"]+)"""")
             .find(root.resolve("stonecutter.properties.toml").readText())!!.groupValues[1]
         val java = File(System.getProperty("java.home"), "bin/java").absolutePath
         val out = root.resolve("versions/all/instant-p2p-$modVersion.jar")
         val inputs = versions.map { v -> "$v=" + perVersion.get().asFile.resolve("instant-p2p-$v-$modVersion.jar").absolutePath } +
+                neoMcVersions.map { v -> "neo:$v=" + perVersion.get().asFile.resolve("instant-p2p-neoforge-$v-$modVersion.jar").absolutePath } +
                 listOf("paper", "velocity").map { m -> "+" + root.resolve("$m/build/libs/instant-p2p-$m.jar").absolutePath }
         val p = ProcessBuilder(listOf(java, "-cp", toolCp.resolve().joinToString(File.pathSeparator),
                 root.resolve("tools/MergeJars.java").absolutePath, out.absolutePath) + inputs)

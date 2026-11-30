@@ -4,10 +4,12 @@
       "version": "1.7.5",
       "date": "",
       "ko": [
-        "눈에 띄는 변화는 없는 내부 정리 버전입니다. 서버 운영자를 위한 안내서(GUIDE.md)가 추가되었고, 다른 모드 로더(NeoForge)를 지원하기 위한 준비가 들어갔습니다."
+        "**NeoForge**에서도 쓸 수 있습니다(마인크래프트 26.1~26.3). 같은 jar 파일 하나가 Fabric과 NeoForge 모두에서 동작하고, 방 만들기·초대 코드 접속·차단 등 기능은 Fabric과 같습니다. Fabric 방과 NeoForge 방 사이의 접속도 됩니다.",
+        "**전용 서버**: NeoForge 전용 서버에서도 고정 초대 코드와 방장 기록, IP 밴을 쓸 수 있습니다. 서버 운영자를 위한 안내서(GUIDE.md)도 추가되었습니다."
       ],
       "en": [
-        "An internal housekeeping release with no visible changes. A server operator guide (GUIDE.md) was added, and groundwork for supporting another mod loader (NeoForge) went in."
+        "Now works on **NeoForge** (Minecraft 26.1–26.3). One jar runs on both Fabric and NeoForge with the same features: creating rooms, joining by invite code, blocking and more. Fabric and NeoForge rooms can join each other.",
+        "**Dedicated servers**: NeoForge dedicated servers also get the fixed invite code, host event log and IP bans. A server operator guide (GUIDE.md) was added."
       ]
     },
     {
