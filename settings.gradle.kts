@@ -27,7 +27,7 @@ stonecutter {
 
         // NeoForge — 같은 src/ 를 쓰는 별도 노드(프로젝트 이름 <버전>-neoforge, 마크 버전은 앞부분). 빌드는 build-neoforge.gradle.kts.
         // Fabric API 를 쓰는 코드는 src/neoforge/ 의 같은 이름 호환 클래스가 받아 준다(NeoForge 이벤트로 연결).
-        version("26.3-neoforge", "26.3").buildscript("build-neoforge.gradle.kts")
+        for (v in listOf("26.1", "26.1.1", "26.1.2", "26.2", "26.3")) version("$v-neoforge", v).buildscript("build-neoforge.gradle.kts")
 
         vcsVersion = "1.21.5"
     }

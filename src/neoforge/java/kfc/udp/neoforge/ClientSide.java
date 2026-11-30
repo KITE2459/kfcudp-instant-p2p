@@ -12,7 +12,7 @@ final class ClientSide {
     @SuppressWarnings({"unchecked", "rawtypes"})
     static void dispatch(CustomPacketPayload payload, IPayloadContext ctx) {
         ClientPlayNetworking.PlayPayloadHandler h = (ClientPlayNetworking.PlayPayloadHandler) Net.clientHandlers.get(payload.type().id());
-        Net.LOG.debug("[net] 클라 수신 {} 핸들러={}", payload.type().id(), h != null);
+        Net.log("[net] 클라 수신 {} 핸들러={}", payload.type().id(), h != null);
         if (h != null) h.receive(payload, () -> net.minecraft.client.Minecraft.getInstance());
     }
 }

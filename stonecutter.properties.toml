@@ -69,6 +69,14 @@ deps.fabric_api = "0.159.0+26.2"
 ["26.3"]
 deps.fabric_api = "0.160.5+26.3"
 
-# NeoForge 노드(26.3-neoforge) — 마크 버전 26.3 의 설정을 따르되 NeoForge 빌드 번호는 여기서 정한다.
+# NeoForge 노드(<버전>-neoforge) — NeoForge 빌드 번호는 여기서 정한다(26.1·26.1.1 은 베타만 있다).
 ["26.3-neoforge"]
 deps.neoforge = "26.3.0.118"
+["26.1-neoforge"]
+deps.neoforge = "26.1.0.19-beta"
+["26.1.1-neoforge"]
+deps.neoforge = "26.1.1.15-beta"
+["26.1.2-neoforge"]
+deps.neoforge = "26.1.2.130"
+["26.2-neoforge"]
+deps.neoforge = "26.2.0.95"

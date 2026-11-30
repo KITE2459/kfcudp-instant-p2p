@@ -20,7 +20,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * 모두 <b>선택(optional)</b> 채널이다 — 모드가 없는 상대(바닐라·Fabric 서버)와도 접속은 되어야 한다.
  */
 public final class Net {
-    static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("instant-p2p/net");
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("instant-p2p/net");
+    private static final boolean VERBOSE = Boolean.getBoolean("kfcudp.debug.net"); // 시험 때만 INFO 로 보인다(-Dkfcudp.debug.net=true)
+
+    static void log(String msg, Object... args) {
+        if (VERBOSE) LOG.info(msg, args);
+        else LOG.debug(msg, args);
+    }
     private record Type(CustomPacketPayload.Type<?> type, StreamCodec<? super RegistryFriendlyByteBuf, ?> codec, boolean toClient) {}
 
     private static final List<Type> types = new ArrayList<>();
@@ -36,7 +42,7 @@ public final class Net {
     @SuppressWarnings({"unchecked", "rawtypes"})
     static synchronized void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1").optional();
-        LOG.debug("[net] 페이로드 {}개 등록(서버 핸들러 {}, 클라 핸들러 {})", types.size(), serverHandlers.size(), clientHandlers.size());
+        log("[net] 페이로드 {}개 등록(서버 핸들러 {}, 클라 핸들러 {})", types.size(), serverHandlers.size(), clientHandlers.size());
         for (Type t : types) {
             CustomPacketPayload.Type type = t.type();
             StreamCodec codec = t.codec();
@@ -48,7 +54,7 @@ public final class Net {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void dispatchServer(CustomPacketPayload payload, IPayloadContext ctx) {
         ServerPlayNetworking.PlayPayloadHandler h = serverHandlers.get(payload.type().id());
-        LOG.debug("[net] 서버 수신 {} 핸들러={}", payload.type().id(), h != null);
+        log("[net] 서버 수신 {} 핸들러={}", payload.type().id(), h != null);
         if (h == null || !(ctx.player() instanceof net.minecraft.server.level.ServerPlayer sp)) return;
         h.receive(payload, () -> sp);
     }

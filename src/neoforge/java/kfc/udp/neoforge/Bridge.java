@@ -17,7 +17,11 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+//? if >=26.1.2 {
+/*import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+*///?} else {
+import net.neoforged.neoforge.event.level.BlockEvent;
+//?}
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -68,11 +72,18 @@ final class Bridge {
         for (var l : CommandRegistrationCallback.EVENT.listeners) l.register(e.getDispatcher(), e.getBuildContext(), e.getCommandSelection());
     }
 
-    // 취소되지 않은 블록 부수기만(Fabric 의 AFTER 와 같게 기록용) — NeoForge 는 부수기 직전에 알린다
-    private static void onBlockBreak(BreakBlockEvent e) {
+    // 취소되지 않은 블록 부수기만(Fabric 의 AFTER 와 같게 기록용) — NeoForge 는 부수기 직전에 알린다. 이벤트 이름이 26.1.2 부터 바뀌었다(BlockEvent.BreakEvent → BreakBlockEvent).
+    //? if >=26.1.2 {
+    /*private static void onBlockBreak(BreakBlockEvent e) {
         if (e.isCanceled() || !(e.getLevel() instanceof Level lv)) return;
         for (var l : PlayerBlockBreakEvents.AFTER.listeners) l.afterBlockBreak(lv, e.getPlayer(), e.getPos(), e.getState(), lv.getBlockEntity(e.getPos()));
     }
+    *///?} else {
+    private static void onBlockBreak(BlockEvent.BreakEvent e) {
+        if (e.isCanceled() || !(e.getLevel() instanceof Level lv)) return;
+        for (var l : PlayerBlockBreakEvents.AFTER.listeners) l.afterBlockBreak(lv, e.getPlayer(), e.getPos(), e.getState(), lv.getBlockEntity(e.getPos()));
+    }
+    //?}
 
     private static void onUseBlock(PlayerInteractEvent.RightClickBlock e) {
         for (var l : UseBlockCallback.EVENT.listeners) {

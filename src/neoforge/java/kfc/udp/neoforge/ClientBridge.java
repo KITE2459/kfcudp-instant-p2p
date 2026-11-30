@@ -46,7 +46,7 @@ final class ClientBridge {
 
     private static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn e) {
         Minecraft mc = Minecraft.getInstance();
-        Net.LOG.debug("[net] 클라 접속 이벤트 — JOIN 수신자 {}개", ClientPlayConnectionEvents.JOIN.listeners.size());
+        Net.log("[net] 클라 접속 이벤트 — JOIN 수신자 {}개", ClientPlayConnectionEvents.JOIN.listeners.size());
         for (var l : ClientPlayConnectionEvents.JOIN.listeners) l.onPlayReady(e.getPlayer().connection, null, mc);
     }
 
