@@ -1,4 +1,6 @@
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
@@ -85,7 +87,13 @@ public class MergeJars {
                 if (!ours(name)) continue;
                 ClassReader cr = new ClassReader(e.getValue());
                 ClassWriter cw = new ClassWriter(0);
-                cr.accept(new ClassRemapper(cw, r), 0);
+                // NeoForge 는 jar 안의 모든 클래스를 훑는데 옛 판은 Java 22 이상 클래스 파일에서 멈춘다 — Fabric 26.x 묶음(Java 25)도 버전 표시를 21 로 낮춘다
+                ClassVisitor lower = new ClassVisitor(Opcodes.ASM9, cw) {
+                    @Override public void visit(int version, int access, String name, String sig, String sup, String[] itf) {
+                        super.visit((version & 0xFFFF) > Opcodes.V21 ? Opcodes.V21 : version, access, name, sig, sup, itf);
+                    }
+                };
+                cr.accept(new ClassRemapper(lower, r), 0);
                 merged.put(relocate(name.substring(0, name.length() - ".class".length()), g) + ".class", cw.toByteArray());
             }
 
@@ -140,7 +148,14 @@ public class MergeJars {
                     if (!neoOurs(e.getKey())) continue;
                     ClassReader cr = new ClassReader(e.getValue());
                     ClassWriter cw = new ClassWriter(0);
-                    cr.accept(new ClassRemapper(cw, r), 0);
+                    // 옛 NeoForge(1.21.0~1.21.x 일부)의 클래스 스캐너는 Java 22 이상 클래스 파일을 못 읽어 모드를 못 올린다 — 26.x 묶음(Java 25)의 클래스 버전 표시를 21 로 낮춘다
+                    // (Java 22~25 의 새 바이트코드 명령은 없어 JVM 25 에서 그대로 돈다)
+                    ClassVisitor lower = new ClassVisitor(Opcodes.ASM9, cw) {
+                        @Override public void visit(int version, int access, String name, String sig, String sup, String[] itf) {
+                            super.visit((version & 0xFFFF) > Opcodes.V21 ? Opcodes.V21 : version, access, name, sig, sup, itf);
+                        }
+                    };
+                    cr.accept(new ClassRemapper(lower, r), 0);
                     merged.put(relocateNeo(e.getKey().substring(0, e.getKey().length() - ".class".length()), g) + ".class", cw.toByteArray());
                 }
                 for (String kind : List.of("client", "common", "neoforge")) {
@@ -152,6 +167,14 @@ public class MergeJars {
                     map.setProperty("pkg." + npkg + ".server", String.join(",", list(src, "server")));
                     String out2 = src.replaceFirst("\"package\"\\s*:\\s*\"[^\"]*\"", Matcher.quoteReplacement("\"plugin\": \"kfc.udp.nfmerged.NeoMixinSelect\",\n  \"package\": \"" + npkg + "\""));
                     for (String key : List.of("mixins", "client", "server")) out2 = out2.replaceFirst("\"" + key + "\"\\s*:\\s*\\[[^\\]]*\\]", "\"" + key + "\": []");
+                    // 1.21.x 는 Fabric 쪽 refmap(NeoRemap 이 Mojang 이름으로 바꿔 둔 것)이 딸려 온다 — 묶음별 이름으로 옮기고 키(믹스인 클래스 이름)에 묶음을 넣는다
+                    String refmap = field(src, "refmap");
+                    if (refmap != null && v.entries().get(refmap) != null) {
+                        String refName = "instant-p2p-" + g + "-" + kind + "-refmap.json";
+                        String ref = new String(v.entries().get(refmap), StandardCharsets.UTF_8).replace("\"kfc/udp/", "\"kfc/udp/" + g + "/");
+                        merged.put(refName, ref.getBytes(StandardCharsets.UTF_8));
+                        out2 = out2.replace("\"" + refmap + "\"", "\"" + refName + "\"");
+                    }
                     String cfg = "instant-p2p." + g + "." + kind + ".mixins.json";
                     merged.put(cfg, out2.getBytes(StandardCharsets.UTF_8));
                     neoConfigs.add(cfg);
@@ -163,7 +186,7 @@ public class MergeJars {
                 for (var e : v.entries().entrySet()) {
                     String name = e.getKey();
                     if (name.startsWith("kfc/udp/nfmerged/") && name.endsWith(".class")) { merged.putIfAbsent(name, e.getValue()); continue; }
-                    if (neoOurs(name) || name.startsWith("kfc/udp/") || name.startsWith("instant-p2p.") && name.endsWith(".mixins.json")
+                    if (neoOurs(name) || name.startsWith("kfc/udp/") || name.startsWith("instant-p2p.") && name.endsWith(".mixins.json") || name.endsWith("refmap.json")
                             || name.equals("META-INF/neoforge.mods.toml") || name.endsWith("module-info.class") || name.equals("META-INF/MANIFEST.MF") || name.endsWith("/")) continue;
                     if (name.startsWith("LICENSE_")) name = "LICENSE";
                     merged.putIfAbsent(name, e.getValue());
@@ -236,7 +259,8 @@ public class MergeJars {
 
     static String relocate(String internal, String g) {
         if (internal.startsWith("kfc/udp/client/mixin/")) return "kfc/udp/mixins/" + g + "/" + internal.substring("kfc/udp/client/mixin/".length());
-        if (internal.startsWith("kfc/udp/") && !internal.startsWith("kfc/udp/merged/")) return "kfc/udp/" + g + "/" + internal.substring("kfc/udp/".length());
+        // 코어(kfc/udp/core)는 마크·로더와 무관한 같은 바이트라 묶음마다 옮기지 않고 한 벌만 둔다(jar 가 부푸는 것을 막는다)
+        if (internal.startsWith("kfc/udp/") && !internal.startsWith("kfc/udp/merged/") && !internal.startsWith("kfc/udp/core/")) return "kfc/udp/" + g + "/" + internal.substring("kfc/udp/".length());
         return internal;
     }
 
@@ -286,7 +310,7 @@ public class MergeJars {
 
     static String relocateNeo(String internal, String g) {
         if (internal.startsWith("net/fabricmc/")) return "kfc/udp/" + g + "/compat/" + internal.substring("net/fabricmc/".length());
-        if (internal.startsWith("kfc/udp/") && !internal.startsWith("kfc/udp/merged/") && !internal.startsWith("kfc/udp/nfmerged/"))
+        if (internal.startsWith("kfc/udp/") && !internal.startsWith("kfc/udp/merged/") && !internal.startsWith("kfc/udp/nfmerged/") && !internal.startsWith("kfc/udp/core/"))
             return "kfc/udp/" + g + "/" + internal.substring("kfc/udp/".length());
         return internal;
     }
@@ -295,7 +319,7 @@ public class MergeJars {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         for (var e : new TreeMap<>(v.entries()).entrySet()) {
             String k = e.getKey();
-            if (!neoOurs(k) && !(k.startsWith("instant-p2p.") && k.endsWith(".mixins.json"))) continue;
+            if (!neoOurs(k) && !(k.startsWith("instant-p2p.") && k.endsWith(".mixins.json")) && !k.endsWith("refmap.json")) continue;
             md.update(k.getBytes(StandardCharsets.UTF_8));
             md.update(e.getValue());
         }

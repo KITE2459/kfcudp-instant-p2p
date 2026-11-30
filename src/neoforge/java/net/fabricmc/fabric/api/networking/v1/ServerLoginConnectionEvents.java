@@ -11,5 +11,5 @@ public final class ServerLoginConnectionEvents {
     private ServerLoginConnectionEvents() {}
 
     /** sender·synchronizer 는 쓰지 않는 자리(null) — 로그인 맨 앞에서 접속을 막는 용도만 지원한다. */
-    public interface QueryStart { void onLoginStart(ServerLoginPacketListenerImpl handler, MinecraftServer server, Object sender, Object synchronizer); }
+    public interface QueryStart { void onLoginStart(ServerLoginPacketListenerImpl handler, MinecraftServer server, LoginPacketSender sender, ServerLoginNetworking.LoginSynchronizer synchronizer); }
 }

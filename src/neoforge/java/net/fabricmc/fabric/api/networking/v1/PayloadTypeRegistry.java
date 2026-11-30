@@ -6,17 +6,27 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-/** 페이로드 타입 등록 — NeoForge 는 이벤트 때 한꺼번에 등록하므로 모아 두었다가 {@link Net} 이 넘긴다. */
-public final class PayloadTypeRegistry {
-    private final boolean toClient;
+/** 페이로드 타입 등록 — NeoForge 는 이벤트 때 한꺼번에 등록하므로 모아 두었다가 {@link Net} 이 넘긴다. 이름은 Fabric API 의 두 판(playS2C/playC2S, clientboundPlay/serverboundPlay)을 모두 둔다. 진짜는 인터페이스다. */
+public interface PayloadTypeRegistry {
+    static PayloadTypeRegistry clientboundPlay() { return new Impl(true); }
 
-    private PayloadTypeRegistry(boolean toClient) { this.toClient = toClient; }
+    static PayloadTypeRegistry serverboundPlay() { return new Impl(false); }
 
-    public static PayloadTypeRegistry clientboundPlay() { return new PayloadTypeRegistry(true); }
+    static PayloadTypeRegistry playS2C() { return clientboundPlay(); }
 
-    public static PayloadTypeRegistry serverboundPlay() { return new PayloadTypeRegistry(false); }
+    static PayloadTypeRegistry playC2S() { return serverboundPlay(); }
 
-    public <T extends CustomPacketPayload> void register(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
-        Net.addType(type, codec, toClient);
+    <T extends CustomPacketPayload> CustomPacketPayload.TypeAndCodec<RegistryFriendlyByteBuf, T> register(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec);
+
+    final class Impl implements PayloadTypeRegistry {
+        private final boolean toClient;
+
+        Impl(boolean toClient) { this.toClient = toClient; }
+
+        @Override @SuppressWarnings({"unchecked", "rawtypes"})
+        public <T extends CustomPacketPayload> CustomPacketPayload.TypeAndCodec<RegistryFriendlyByteBuf, T> register(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
+            Net.addType(type, codec, toClient);
+            return new CustomPacketPayload.TypeAndCodec(type, codec);
+        }
     }
 }

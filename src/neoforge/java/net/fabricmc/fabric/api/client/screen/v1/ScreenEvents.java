@@ -3,7 +3,11 @@ package net.fabricmc.fabric.api.client.screen.v1;
 
 import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if >=26.1 {
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+*///?} else {
+import net.minecraft.client.gui.GuiGraphics;
+//?}
 import net.minecraft.client.gui.screens.Screen;
 
 import java.util.Map;
@@ -15,7 +19,7 @@ public final class ScreenEvents {
 
     private ScreenEvents() {}
 
-    /** 화면마다 따로 쌓이는 그리기 뒤 콜백(그 화면이 사라지면 같이 사라진다). */
+    /** 화면마다 따로 쌓이는 그리기 뒤 콜백(그 화면이 사라지면 같이 사라진다). 26.x 는 afterExtract, 1.21.x 는 afterRender 라는 이름이다. */
     public static synchronized Event<AfterExtract> afterExtract(Screen screen) {
         return AFTER_EXTRACT.computeIfAbsent(screen, s -> new Event<>());
     }
@@ -26,5 +30,18 @@ public final class ScreenEvents {
 
     public interface AfterInit { void afterInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight); }
 
-    public interface AfterExtract { void afterExtract(Screen screen, GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta); }
+    //? if >=26.1 {
+    /*public interface AfterExtract { void afterExtract(Screen screen, GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta); }
+    *///?} else {
+    public interface AfterExtract { void afterRender(Screen screen, GuiGraphics context, int mouseX, int mouseY, float tickDelta); }
+
+    /** 1.21.x 의 Fabric API 이름 — 같은 모양이라 AfterExtract 를 그대로 잇는다. */
+    public interface AfterRender extends AfterExtract {}
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Event afterRender(Screen screen) { return afterExtract(screen); }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Event afterRender(Screen screen, Minecraft client) { return afterExtract(screen); }
+    //?}
 }

@@ -32,6 +32,10 @@ public final class DevAuto {
     /** 시험 전용 — -Dkfcudp.dev.sim=1: 방에 들어간 뒤 블록 놓기·표지판 글·책 서명을 실제 패킷으로 한다(전용 서버의 방장 기록 믹스인 시험용). 서버에서 op 를 먼저 줘야 한다. */
     private static final boolean SIM = Boolean.getBoolean("kfcudp.dev.sim");
     private static int simTick;
+    /** 시험 전용 — 접속자가 방에 들어가고 이 틱 뒤에 일시정지 메뉴를 연다(-Dkfcudp.dev.pause=200). */
+    private static final int PAUSE_AFTER_JOIN = Integer.getInteger("kfcudp.dev.pause", 0);
+    private static int pauseTick;
+    private static int joinedTick; // 접속자: 방에 들어간 뒤 지난 틱(0 이면 아직 안 들어갔다)
 
     private DevAuto() {}
 
@@ -55,6 +59,7 @@ public final class DevAuto {
                     LOG.info("[dev-auto] 방 다시 열기 (남은 {})", reopenLeft);
                     KfcudpClient.devOpenRoom();
                 }
+                if (PAUSE_AFTER_JOIN > 0 && KfcudpClient.devInviteCode() != null && ++pauseTick == PAUSE_AFTER_JOIN) openPause(client); // 방이 열린 뒤 방장 화면의 일시정지 메뉴(접속자 것과 같은 자리 비교용)
                 if (inviteLogTicks > 0 && --inviteLogTicks % 20 == 0) { // 초대 코드는 방이 열린 뒤에 생긴다 — 생길 때까지 1초마다 본다(최대 약 20초)
                     String code = KfcudpClient.devInviteCode();
                     if (code != null) { LOG.info("[dev-auto] invite={}", code); inviteLogTicks = 0; }
@@ -93,7 +98,7 @@ public final class DevAuto {
         } else if (MODE.startsWith("join:")) {
             String code = MODE.substring(5).trim();
             waitTicks = 300; // 타이틀 화면이 자리 잡을 때까지(약 15초)
-            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { actTicks = 160; if (SIM) simTick = 1; });
+            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { actTicks = 160; joinedTick = 1; if (SIM) simTick = 1; });
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 if (waitTicks > 0 && --waitTicks == 0) {
                     LOG.info("[dev-auto] 동의를 기록하고 방에 들어간다");
@@ -104,6 +109,7 @@ public final class DevAuto {
                     LOG.info("[dev-auto] 채팅·명령어를 보낸다");
                     act(client, SAY.isEmpty() ? null : SAY, CMD.isEmpty() ? null : CMD);
                 }
+                if (PAUSE_AFTER_JOIN > 0 && joinedTick > 0 && ++joinedTick == PAUSE_AFTER_JOIN) openPause(client); // -Dkfcudp.dev.pause=<틱>: 접속자 화면의 일시정지 메뉴를 그림으로 볼 때
             });
         }
     }

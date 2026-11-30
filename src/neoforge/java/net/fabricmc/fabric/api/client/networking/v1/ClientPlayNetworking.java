@@ -4,7 +4,11 @@ package net.fabricmc.fabric.api.client.networking.v1;
 import kfc.udp.neoforge.Net;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+//? if >=1.21.7 {
+/*import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+*///?} else {
+import net.neoforged.neoforge.network.PacketDistributor;
+//?}
 
 public final class ClientPlayNetworking {
     private ClientPlayNetworking() {}
@@ -18,6 +22,10 @@ public final class ClientPlayNetworking {
     }
 
     public static void send(CustomPacketPayload payload) {
-        ClientPacketDistributor.sendToServer(payload);
+        //? if >=1.21.7 {
+        /*ClientPacketDistributor.sendToServer(payload);
+        *///?} else {
+        PacketDistributor.sendToServer(payload);
+        //?}
     }
 }

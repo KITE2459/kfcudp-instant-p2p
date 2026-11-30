@@ -80,3 +80,27 @@ deps.neoforge = "26.1.1.15-beta"
 deps.neoforge = "26.1.2.130"
 ["26.2-neoforge"]
 deps.neoforge = "26.2.0.95"
+["1.21-neoforge"]
+deps.neoforge = "21.0.167"
+["1.21.1-neoforge"]
+deps.neoforge = "21.1.268"
+["1.21.2-neoforge"]
+deps.neoforge = "21.2.1-beta"
+["1.21.3-neoforge"]
+deps.neoforge = "21.3.100"
+["1.21.4-neoforge"]
+deps.neoforge = "21.4.161"
+["1.21.5-neoforge"]
+deps.neoforge = "21.5.101"
+["1.21.6-neoforge"]
+deps.neoforge = "21.6.20-beta"
+["1.21.7-neoforge"]
+deps.neoforge = "21.7.25-beta"
+["1.21.8-neoforge"]
+deps.neoforge = "21.8.57"
+["1.21.9-neoforge"]
+deps.neoforge = "21.9.16-beta"
+["1.21.10-neoforge"]
+deps.neoforge = "21.10.64"
+["1.21.11-neoforge"]
+deps.neoforge = "21.11.48"

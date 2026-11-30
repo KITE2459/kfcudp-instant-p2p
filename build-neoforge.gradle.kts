@@ -11,6 +11,10 @@ plugins {
 
 evaluationDependsOn(":core")
 
+// 1.21.x 는 소스가 Yarn 이름이라 이 노드에서 컴파일하지 않는다 — NeoForge 쪽(src/neoforge, Mojang 이름)만 컴파일하고, 공유 코드는 Fabric 노드의 배포 jar 를
+// 병합할 때 Mojang 이름으로 옮겨 얹는다(tools/NeoRemap.java). 26.x 는 둘 다 Mojang 이름이라 이 노드가 공유 코드까지 컴파일한다.
+val legacy = !stonecutter.current.version.startsWith("26.")
+
 version = property("mod.version") as String
 group = property("mod.group") as String
 base.archivesName = "instant-p2p-neoforge-${stonecutter.current.version}"
@@ -25,12 +29,12 @@ val neoforge: SourceSet by sourceSets.creating
 val client: SourceSet by sourceSets.creating
 // 통합 jar 의 Fabric 전용 진입점(merged)은 이 노드에서 뺀다(통합 포장은 tools/MergeJars.java 가 따로 한다)
 sourceSets.main {
-    java.exclude("kfc/udp/merged/**")
+    if (legacy) java.exclude("**") else java.exclude("kfc/udp/merged/**")
     compileClasspath += neoforge.output
     runtimeClasspath += neoforge.output
 }
 client.apply {
-    java.exclude("kfc/udp/merged/**")
+    if (legacy) java.exclude("**") else java.exclude("kfc/udp/merged/**")
     compileClasspath += sourceSets.main.get().output + neoforge.output + sourceSets.main.get().compileClasspath
     runtimeClasspath += sourceSets.main.get().output + neoforge.output + sourceSets.main.get().runtimeClasspath
 }
@@ -93,13 +97,13 @@ tasks.named<ProcessResources>("processNeoforgeResources") {
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    options.release = 25
+    options.release = if (legacy) 21 else 25
     options.encoding = "UTF-8"
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
+    sourceCompatibility = if (legacy) JavaVersion.VERSION_21 else JavaVersion.VERSION_25
+    targetCompatibility = if (legacy) JavaVersion.VERSION_21 else JavaVersion.VERSION_25
 }
 
 tasks.jar {

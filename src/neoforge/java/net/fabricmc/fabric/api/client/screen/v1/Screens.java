@@ -13,6 +13,9 @@ import java.util.List;
 public final class Screens {
     private Screens() {}
 
+    /** 1.21.x 의 이름 — getWidgets 와 같은 목록. */
+    public static List<AbstractWidget> getButtons(Screen screen) { return getWidgets(screen); }
+
     /** 화면의 위젯 목록 — 읽기와 함께 추가·삭제가 바로 화면에 반영된다(Fabric 의 목록과 같은 쓰임). */
     public static List<AbstractWidget> getWidgets(Screen screen) {
         return new AbstractList<>() {

@@ -3,14 +3,14 @@
 package kfc.udp.neoforge;
 
 import net.fabricmc.api.ClientModInitializer;
+import kfc.udp.nfmerged.Compat;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.loading.FMLEnvironment;
 
 public final class KfcudpNeoForge {
     /** @param pkg 클래스 이름 접두사 — "kfc.udp."(개발 빌드) 또는 "kfc.udp.nN."(통합 jar 의 묶음) */
     public KfcudpNeoForge(IEventBus modBus, String pkg) {
         Bridge.install(modBus);
-        if (FMLEnvironment.getDist().isClient()) {
+        if (Compat.isClient()) {
             ClientBridge.install();
             try {
                 ((ClientModInitializer) Class.forName(pkg + "client.KfcudpClient").getDeclaredConstructor().newInstance()).onInitializeClient();

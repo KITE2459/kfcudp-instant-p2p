@@ -22,8 +22,9 @@ neoForge {
     }
 }
 dependencies {
-    runtimeOnly(files(property("modJar") as String))
+    // 26.x 는 jar 를 클래스패스에 올리면 모드로 읽힌다. 21.x(1.21.x)는 그렇지 않아 실행 폴더의 mods/ 에 jar 를 직접 넣는다(README).
+    if (!(findProperty("nf") ?: "26.3.0.118").toString().startsWith("21.")) runtimeOnly(files(property("modJar") as String))
 }
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    toolchain.languageVersion = JavaLanguageVersion.of((findProperty("java") ?: "25").toString().toInt())
 }

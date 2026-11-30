@@ -1907,16 +1907,7 @@ public class KfcudpClient implements ClientModInitializer {
             Button hidden = slot;
             hidden.visible = false;
             undos.add(() -> hidden.visible = true);
-            // 방장의 방 버튼은 그리드에 두지 않고 오른쪽 위로 올린다(아래) — 바닐라 칸은 비워 둔다.
-            if (!isHost) {
-                primary.setX(slot.getX());
-                primary.setY(slot.getY());
-                primary.setWidth(slot.getWidth());
-                Screens.getWidgets(screen).add(primary);
-                added.add(primary);
-            }
-        } else if (!isHost) {
-            rows.add(0, java.util.List.of(primary));
+            // 방장의 방 버튼·접속자의 신고/차단 버튼은 그리드에 두지 않고 오른쪽 위로 올린다(아래) — 바닐라 칸은 비워 둔다.
         }
 
         // "나가기"와 그 아래를 줄 수만큼 내리고, 비운 자리에 줄을 넣는다(한 개면 꽉 찬 폭, 두 개면 바닐라처럼 반씩).
@@ -1952,6 +1943,8 @@ public class KfcudpClient implements ClientModInitializer {
         int btnX = screen.width - btnW - 10;
         int nextY = 10;
         int rowGap = btnH + 2;
+        // 신고/차단 버튼 자리 — 방장 쪽(방 설정 한 줄 + 인원 한 줄 + 초대코드 복사 한 줄 아래)과 접속자 쪽이 같은 자리에 오게 한 곳에서 정한다.
+        int blockY = nextY + 2 * rowGap + 12;
 
         if (isGuestSession) {
             // 접속자가 제작자·서포터·방송인이면 역할을 표시한다 — 본인 화면에만 보인다.
@@ -1992,6 +1985,9 @@ public class KfcudpClient implements ClientModInitializer {
             nextY += rowGap;
         }
 
+        // 접속자는 방 버튼이 없지만 인원 표시는 방장과 같은 높이에 둔다(신고/차단 버튼 자리 blockY 와 한 열로 맞는다).
+        if (isGuestSession) nextY = Math.max(nextY, 10 + rowGap);
+
         // 인원 표시(N/M) — 버튼이 아니라 작은 흰색 그림자 텍스트로 표시한다. 방장은 직접 아는 값,
         // 접속자는 JOIN 시점에 몰래 받아 캐시해 둔 값(guestRoomMaxPlayers)을 쓴다.
         Integer current = null, max = null;
@@ -2018,6 +2014,15 @@ public class KfcudpClient implements ClientModInitializer {
             nextY += 12; // 텍스트 한 줄(9px) + 여백 — 버튼 한 줄(22px)보다 훨씬 얇다
         }
 
+        // 접속자의 신고/차단 — 방장과 같은 자리(오른쪽 위, 인원 표시 아래)에 둔다.
+        if (isGuestSession) {
+            primary.setX(btnX);
+            primary.setY(blockY);
+            primary.setWidth(btnW);
+            Screens.getWidgets(screen).add(primary);
+            added.add(primary);
+        }
+
         // 초대 코드 다시 복사 — 방장만(코드 자체는 안 보여준다).
         if (roomOpen) {
             String code = activeInviteCode;
@@ -2028,10 +2033,10 @@ public class KfcudpClient implements ClientModInitializer {
             Screens.getWidgets(screen).add(codeBtn);
             added.add(codeBtn);
             nextY += rowGap;
-            // 신고 / 차단 — 초대코드 복사 바로 아래(방장). 접속자는 예전처럼 그리드 칸에 있다.
+            // 신고 / 차단 — 초대코드 복사 바로 아래(방장). 접속자도 같은 자리(blockY)에 둔다.
             Button blockBtn = blockPlayersBtn.get();
             blockBtn.setX(btnX);
-            blockBtn.setY(nextY);
+            blockBtn.setY(blockY);
             blockBtn.setWidth(btnW);
             Screens.getWidgets(screen).add(blockBtn);
             added.add(blockBtn);
@@ -2095,16 +2100,7 @@ public class KfcudpClient implements ClientModInitializer {
             ButtonWidget hidden = slot;
             hidden.visible = false;
             undos.add(() -> hidden.visible = true);
-            // 방장의 방 버튼은 그리드에 두지 않고 오른쪽 위로 올린다(아래) — 바닐라 칸은 비워 둔다.
-            if (!isHost) {
-                primary.setX(slot.getX());
-                primary.setY(slot.getY());
-                primary.setWidth(slot.getWidth());
-                Screens.getButtons(screen).add(primary);
-                added.add(primary);
-            }
-        } else if (!isHost) {
-            rows.add(0, java.util.List.of(primary));
+            // 방장의 방 버튼·접속자의 신고/차단 버튼은 그리드에 두지 않고 오른쪽 위로 올린다(아래) — 바닐라 칸은 비워 둔다.
         }
 
         // "나가기"와 그 아래를 줄 수만큼 내리고, 비운 자리에 줄을 넣는다(한 개면 꽉 찬 폭, 두 개면 바닐라처럼 반씩).
@@ -2140,6 +2136,8 @@ public class KfcudpClient implements ClientModInitializer {
         int btnX = screen.width - btnW - 10;
         int nextY = 10;
         int rowGap = btnH + 2;
+        // 신고/차단 버튼 자리 — 방장 쪽(방 설정 한 줄 + 인원 한 줄 + 초대코드 복사 한 줄 아래)과 접속자 쪽이 같은 자리에 오게 한 곳에서 정한다.
+        int blockY = nextY + 2 * rowGap + 12;
 
         if (isGuestSession) {
             // 접속자가 제작자·서포터·방송인이면 역할을 표시한다 — 본인 화면에만 보인다.
@@ -2178,6 +2176,9 @@ public class KfcudpClient implements ClientModInitializer {
             nextY += rowGap;
         }
 
+        // 접속자는 방 버튼이 없지만 인원 표시는 방장과 같은 높이에 둔다(신고/차단 버튼 자리 blockY 와 한 열로 맞는다).
+        if (isGuestSession) nextY = Math.max(nextY, 10 + rowGap);
+
         Integer current = null, max = null;
         if (roomOpen) {
             IntegratedServer server = client.getServer();
@@ -2202,6 +2203,15 @@ public class KfcudpClient implements ClientModInitializer {
             nextY += 12;
         }
 
+        // 접속자의 신고/차단 — 방장과 같은 자리(오른쪽 위, 인원 표시 아래)에 둔다.
+        if (isGuestSession) {
+            primary.setX(btnX);
+            primary.setY(blockY);
+            primary.setWidth(btnW);
+            Screens.getButtons(screen).add(primary);
+            added.add(primary);
+        }
+
         // 초대 코드 다시 복사 — 방장만(코드 자체는 안 보여준다).
         if (roomOpen) {
             String code = activeInviteCode;
@@ -2212,10 +2222,10 @@ public class KfcudpClient implements ClientModInitializer {
             Screens.getButtons(screen).add(codeBtn);
             added.add(codeBtn);
             nextY += rowGap;
-            // 신고 / 차단 — 초대코드 복사 바로 아래(방장). 접속자는 예전처럼 그리드 칸에 있다.
+            // 신고 / 차단 — 초대코드 복사 바로 아래(방장). 접속자도 같은 자리(blockY)에 둔다.
             ButtonWidget blockBtn = blockPlayersBtn.get();
             blockBtn.setX(btnX);
-            blockBtn.setY(nextY);
+            blockBtn.setY(blockY);
             blockBtn.setWidth(btnW);
             Screens.getButtons(screen).add(blockBtn);
             added.add(blockBtn);

@@ -92,7 +92,11 @@ final class ClientBridge {
     private static void onScreenRender(ScreenEvent.Render.Post e) {
         var ev = ScreenEvents.existingAfterExtract(e.getScreen());
         if (ev == null) return;
-        for (var l : ev.listeners) l.afterExtract(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY(), e.getPartialTick());
+        //? if >=26.1 {
+        /*for (var l : ev.listeners) l.afterExtract(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY(), e.getPartialTick());
+        *///?} else {
+        for (var l : ev.listeners) l.afterRender(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY(), e.getPartialTick());
+        //?}
     }
 
     // Fabric 쪽 명령 트리에 단 것을 NeoForge 의 클라이언트 명령 트리로 옮긴다 — 소스(FabricClientCommandSource)를 쓰지 않는 명령만 지원한다

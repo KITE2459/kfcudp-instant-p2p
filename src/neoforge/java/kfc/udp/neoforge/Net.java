@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -30,8 +29,8 @@ public final class Net {
     private record Type(CustomPacketPayload.Type<?> type, StreamCodec<? super RegistryFriendlyByteBuf, ?> codec, boolean toClient) {}
 
     private static final List<Type> types = new ArrayList<>();
-    public static final Map<Identifier, ServerPlayNetworking.PlayPayloadHandler<?>> serverHandlers = new ConcurrentHashMap<>();
-    public static final Map<Identifier, Object> clientHandlers = new ConcurrentHashMap<>();
+    public static final Map<Object, ServerPlayNetworking.PlayPayloadHandler<?>> serverHandlers = new ConcurrentHashMap<>();
+    public static final Map<Object, Object> clientHandlers = new ConcurrentHashMap<>();
 
     private Net() {}
 

@@ -1,7 +1,6 @@
 // 통합 jar 의 NeoForge 쪽 "지금 마크 버전에 맞는 묶음" 고르기 — 이 패키지(kfc.udp.nfmerged)는 묶음 옮기기에서 빠지는 한 벌짜리 코드다(tools/MergeJars.java).
 package kfc.udp.nfmerged;
 
-import net.neoforged.fml.loading.FMLLoader;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -32,7 +31,7 @@ public final class NeoVariants {
         if (g != null) return g;
         Properties p = props();
         if (p.isEmpty()) return null;
-        String mc = FMLLoader.getCurrent().getVersionInfo().mcVersion();
+        String mc = Compat.mcVersion();
         g = p.getProperty("neo." + mc);
         if (g == null) throw new IllegalStateException("instant-p2p 가 지원하지 않는 마인크래프트(NeoForge) 버전: " + mc);
         return group = g;
@@ -41,7 +40,7 @@ public final class NeoVariants {
     /** 믹스인 설정 패키지(예: kfc.udp.n0.client.mixin)에 딸린 믹스인 이름들 — 양쪽 환경 것 + 이 환경 전용 것. */
     static List<String> mixins(String pkg) {
         Properties p = props();
-        boolean client = FMLLoader.getCurrent().getDist().isClient();
+        boolean client = Compat.isClient();
         List<String> out = new ArrayList<>();
         add(out, p.getProperty("pkg." + pkg + ".mixins", ""));
         add(out, p.getProperty("pkg." + pkg + (client ? ".client" : ".server"), ""));
