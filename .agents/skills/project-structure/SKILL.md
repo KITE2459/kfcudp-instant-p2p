@@ -14,16 +14,12 @@ Look a feature up in `references/features.md` before changing it: it lists the m
 
    | Package | Holds |
    |---|---|
-   | `signaling/` | game-side signaling helpers: `MojangAuth` (tokens), `MojangLookup`, `ModVersionCheck`, `BuildProof` |
-   | `room/` | rooms and lobbies: public room browse (announce lives in `core`), member probe, roles (`Roles`, `RoomRoles`), host↔joiner packets (`P2PNet`), recent players |
-   | `moderation/` | bans, ops, whitelist, expel, admission gate, report upload (`ReportClient`), reject messages |
-   | `chatguard/` | chat and command filtering, chat context, signed-chat proofs |
-   | `hostlog/` | host event log, sign and book snapshots |
-   | `streamer/` | streamer relay default, streamer search, Chzzk link |
-   | `update/` | auto update: signed manifest check (`UpdateManifest`), jar download and swap (`ModUpdater`), release notes (`ReleaseNotes`) |
-   | `util/` | `P2PConfig`, `JsonFiles`, `L10n` |
-   | `quic/` | `QuicBridge`, the game-side facade for the QUIC transport (the transport itself lives in module `core`, skill `quic-transport`) |
-   | `gui/room/` | room list and its tabs, room wizard and settings, channel/filter screens, blocked-players list (it shares `RoomListScreen`'s layout constants) |
+      | `room/` | the game side of rooms: open/apply/close (`RoomHosting`), per-version client/server API names (`McClient`), transport events shown to players (`HostCallbacks`), join by code (`RoomJoin`), host↔joiner packets (`P2PNet`), in-room roles (`RoomRoles`), recent players (`SessionRosterEvents`). Room state, notices and list filtering are in `core:room/` |
+   | `moderation/` | command registration and the game adapter (`McGame`) for bans, ops, whitelist, expel, admission; the meaning of each command is in `core:moderation/` |
+   | `chatguard/` | mixin entry points for chat and command filtering (`ChatGuard` → `core:chatguard/ChatGate`), chat context events |
+   | `hostlog/` | reading signs and books from the world (history and JSON: `core:hostlog/SignHistory`, `BookHistory`) |
+      | `update/` | new-version notices in game (`UpdateNotifier`); manifest check and jar swap are in `core:update/` |
+         | `gui/room/` | pause-menu room buttons (`PauseMenu`), room list and its tabs, room wizard and settings, channel/filter screens, blocked-players list (it shares `RoomListScreen`'s layout constants) |
    | `gui/safety/` | report screen, safety warning, relay notice |
    | `gui/consent/` | terms and public-room consent |
    | `gui/update/` | update offer and "what's new" screen (`ReleaseNotesScreen`) |
@@ -31,15 +27,15 @@ Look a feature up in `references/features.md` before changing it: it lists the m
    | package root | entry point and top-level wiring: `KfcudpClient`, `DevBadge`, `JreGuard`, `ChatHideSync` |
 
 2. **Mixins live only in `kfc.udp.client.mixin.<area>`** — `routing` (connection routing), `host` (integrated server, player manager),
-   `hostlog` (logging hooks), `chat`, `ui` — and are listed in `src/fabric/resources/instant-p2p.client.mixins.json` as `"<area>.<Name>"`.
+   `chat`, `ui` — and are listed in `src/fabric/resources/instant-p2p.client.mixins.json` as `"<area>.<Name>"`. The logging hooks a dedicated server also needs are in `common`, listed in `instant-p2p.common.mixins.json`.
    Never put a mixin anywhere else: the merged jar (`tools/MergeJars.java`) relocates only the `kfc/udp/client/mixin/` prefix.
-   A mixin missing from the JSON never runs (`mixin/hostlog/BlockPlaceLogMixin` is in that state today).
+   A mixin missing from its JSON never runs.
 3. **Never move** `kfc.udp.merged` (runtime group selector, a single copy in the merged jar) or
-   `tech/kwik/core/cc/NewRenoCongestionController` (patched kwik class in `core/`, it must keep kwik's name to replace it and must not be in `src/client`).
+   `tech/kwik/core/cc/NewRenoCongestionController` (patched kwik class in `core/`, it must keep kwik's name to replace it).
 4. **Crossing a package:** widen only the member the other package uses (`public`, or `protected` for something only a subclass reads),
    and mark overrides `@Override` so a package move cannot silently stop overriding a package-private method. Stitcher `//?` blocks hold
    one copy per version — change every copy, including the commented-out ones.
-5. **After moving or renaming Java files** compile `:1.21`, `:1.21.5`, `:1.21.11` (`compileClientJava`, JDK 21) and `:26.3` (JDK 25),
+5. **After moving or renaming Java files** compile `:1.21`, `:1.21.5`, `:1.21.11` and `:26.3` (`compileFabricJava`),
    then `./gradlew build` for the merged jar (skill `stonecutter-build`).
 6. **Server folder** (`server/`, private repo only):
 

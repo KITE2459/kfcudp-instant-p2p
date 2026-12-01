@@ -27,12 +27,12 @@ public abstract class IntegratedServerStopMixin {
     //? if >=26.1 {
     /*@Inject(method = "halt", at = @At("HEAD"))
     private void kfcudp$closeRoomBeforeStop(boolean save, CallbackInfo ci) {
-        KfcudpClient.kfcudp$onIntegratedServerStopping((IntegratedServer) (Object) this);
+        kfc.udp.client.room.RoomHosting.kfcudp$onIntegratedServerStopping((IntegratedServer) (Object) this);
     }
     *///?} else {
     @Inject(method = "stop", at = @At("HEAD"))
     private void kfcudp$closeRoomBeforeStop(boolean save, CallbackInfo ci) {
-        KfcudpClient.kfcudp$onIntegratedServerStopping((IntegratedServer) (Object) this);
+        kfc.udp.client.room.RoomHosting.kfcudp$onIntegratedServerStopping((IntegratedServer) (Object) this);
     }
     //?}
 }

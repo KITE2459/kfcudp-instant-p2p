@@ -29,7 +29,7 @@ Decided in the meeting of 2026-10-25..11-04. Mod-side code: skill `signaling-cli
   signed roles list. Manually listed streamers have no name, so no in-room powers.
 - Relay default is still applied once per config with a toast at client start (`StreamerRelay`). Since 2026-11-10 the D2
   popup exists too: `gui/safety/RelayNoticeScreen` opens for a streamer account **every time** it joins a `quic.` room
-  (`ConnectScreenMixin`) or opens a room (`KfcudpClient.startCustomRoom`). On: notice + [Continue]/[Cancel]; off: IP
+  (`ConnectScreenMixin`) or opens a room (`room/RoomHosting.startCustomRoom`). On: notice + [Continue]/[Cancel]; off: IP
   warning + [Turn on and continue]/[Continue as is]; a large "don't show again" button below continues as is. Esc
   cancels the join/open. Roles not loaded yet = not a streamer = no popup.
 - "Don't show again" scope (former open item B3), decided by 꼴드 2026-11-10: **per Minecraft account, stored only on

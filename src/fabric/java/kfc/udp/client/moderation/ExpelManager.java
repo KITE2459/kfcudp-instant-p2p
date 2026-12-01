@@ -142,20 +142,20 @@ public final class ExpelManager {
      * 접속자 쪽은 방장이 내려준 채널과 자기 roles 사본으로 화면만 맞춘다 — 실제 판정은 방장({@link #handleRequest})이 자기 값으로 다시 한다.
      */
     public static boolean streamerEntitled(UUID id) {
-        if (!kfc.udp.client.KfcudpClient.isBroadcastAllowedHere()) return false;
-        return P2PConfig.streamerListHas(kfc.udp.client.KfcudpClient.roomStreamerChannelHere(), Roles.streamerName(id));
+        if (!kfc.udp.core.room.GuestRoom.isBroadcastAllowedHere()) return false;
+        return P2PConfig.streamerListHas(kfc.udp.core.room.GuestRoom.roomStreamerChannelHere(), Roles.streamerName(id));
     }
 
     /** 방 설정(스트리머 채널 등)이 바뀌었을 때 방장이 접속자 전원에게 방 상태를 다시 내려보낸다 — 방이 안 열려 있으면 아무 일도 안 한다. */
     public static void pushRoomState() {
         MinecraftServer server = activeServer;
-        if (server != null && kfc.udp.client.KfcudpClient.isRoomActive()) server.execute(() -> RoomRoles.broadcast(server));
+        if (server != null && kfc.udp.core.room.HostRoom.isRoomActive()) server.execute(() -> RoomRoles.broadcast(server));
     }
 
     /** 방장이 새 모드 버전을 알게 됐을 때 접속자들에게 힌트를 보낸다(RoomRoles.broadcastUpdateHint) — 방이 안 열려 있으면 아무 일도 안 한다. */
     public static void pushUpdateHint() {
         MinecraftServer server = activeServer;
-        if (server != null && kfc.udp.client.KfcudpClient.isRoomActive()) server.execute(() -> RoomRoles.broadcastUpdateHint(server));
+        if (server != null && kfc.udp.core.room.HostRoom.isRoomActive()) server.execute(() -> RoomRoles.broadcastUpdateHint(server));
     }
 
     // ── 클라이언트 쪽: BlockedPlayersScreen의 차단/해제 버튼에서 호출 ──────────────────────────
@@ -186,7 +186,7 @@ public final class ExpelManager {
      * 최상위 권한으로 쓸 수 있어야 하므로 그대로 실행한다.
      */
     private static void request(int action, UUID target) {
-        if (kfc.udp.client.KfcudpClient.isRoomActive()) {
+        if (kfc.udp.core.room.HostRoom.isRoomActive()) {
             MinecraftServer server = activeServer;
             UUID me = myUuid();
             if (server == null || me == null || action == P2PNet.ACTION_EXPEL) return;
@@ -255,7 +255,7 @@ public final class ExpelManager {
         activeServer = server;
         McGame game = AdmitGate.game(server);
         if (flowInstance == null) flowInstance = new ExpelFlow(game, new ExpelFlow.Room() {
-            @Override public boolean roomActive() { return kfc.udp.client.KfcudpClient.isRoomActive(); }
+            @Override public boolean roomActive() { return kfc.udp.core.room.HostRoom.isRoomActive(); }
             @Override public int priority(UUID id) { return ExpelManager.priority(id); }
             @Override public boolean streamerEntitled(UUID id) { return ExpelManager.streamerEntitled(id); }
             @Override public void broadcastRoomState() { RoomRoles.broadcast(activeServer); }

@@ -44,7 +44,7 @@ import java.util.function.Consumer;
  * <p>
  * 설정은 "방 열기"를 누를 때 한꺼번에 반영한다(중간에 나가면 아무것도 안 바뀐다). 태그는 공개 방일 때만 바꾼다 — 방 목록 필터와 같은 값이라서
  * (P2PConfig.channels) 초대 코드 방을 만들다가 내 방 목록 필터가 바뀌면 안 된다. 초대 코드는 지금처럼 채팅의 "눌러서 복사"로만 알린다
- * (KfcudpClient.openRoomNow — 화면 공유·방송으로 코드가 새지 않게) — 시안의 "코드를 크게 보여 주는 완료 화면"은 그래서 두지 않는다.
+ * (kfc.udp.client.room.RoomHosting.openRoomNow — 화면 공유·방송으로 코드가 새지 않게) — 시안의 "코드를 크게 보여 주는 완료 화면"은 그래서 두지 않는다.
  */
 public class RoomWizardScreen extends Screen {
 
@@ -167,7 +167,7 @@ public class RoomWizardScreen extends Screen {
     // 단계가 바뀌거나 다른 화면(경고·동의서)에서 돌아올 때, 창 크기가 바뀔 때마다 불린다 — 지금 단계의 입력란만 만든다. 값은 전부 필드에 있다.
     @Override
     protected void init() {
-        this.defaultTitle = "Room - " + this.playerName(); // KfcudpClient.openRoomNow 가 빈 제목 대신 쓰는 이름과 같다
+        this.defaultTitle = "Room - " + this.playerName(); // kfc.udp.client.room.RoomHosting.openRoomNow 가 빈 제목 대신 쓰는 이름과 같다
         this.consentOk = PublicConsent.hasAll();
         this.titleField = null;
         this.tagField = null;
@@ -1044,7 +1044,7 @@ public class RoomWizardScreen extends Screen {
     }
 
     private void start(String roomTitle) {
-        KfcudpClient.startCustomRoom(Objects.requireNonNull(this.minecraft), MODES[this.mode], this.maxPlayers,
+        kfc.udp.client.room.RoomHosting.startCustomRoom(Objects.requireNonNull(this.minecraft), MODES[this.mode], this.maxPlayers,
                 this.allowCheats, this.publicRoom, roomTitle);
     }
 
@@ -1188,7 +1188,7 @@ public class RoomWizardScreen extends Screen {
     }
 
     private void start(String roomTitle) {
-        KfcudpClient.startCustomRoom(Objects.requireNonNull(this.client), MODES[this.mode], this.maxPlayers,
+        kfc.udp.client.room.RoomHosting.startCustomRoom(Objects.requireNonNull(this.client), MODES[this.mode], this.maxPlayers,
                 this.allowCheats, this.publicRoom, roomTitle);
     }
 

@@ -200,7 +200,7 @@ public class P2PBanManager {
     // 방장(내 PC)에게만 채팅 한 줄 — 보호 규칙이 무엇을 막았는지 조용히 알릴 때 쓴다.
     public static void tellHostFb(MinecraftServer server, String key, String fallback, Object... args) {
         if (server == null) return;
-        ServerPlayer host = server.getPlayerList().getPlayer(kfc.udp.client.KfcudpClient.currentHostUuid());
+        ServerPlayer host = server.getPlayerList().getPlayer(kfc.udp.client.room.RoomHosting.currentHostUuid());
         if (host != null) host.sendSystemMessage(msgFb(key, fallback, args));
     }
     *///?} else {
@@ -281,7 +281,7 @@ public class P2PBanManager {
     /** 방장(내 PC)에게만 채팅 한 줄 — 보호 규칙이 무엇을 막았는지 조용히 알릴 때 쓴다. */
     public static void tellHostFb(MinecraftServer server, String key, String fallback, Object... args) {
         if (server == null) return;
-        ServerPlayerEntity host = server.getPlayerManager().getPlayer(kfc.udp.client.KfcudpClient.currentHostUuid());
+        ServerPlayerEntity host = server.getPlayerManager().getPlayer(kfc.udp.client.room.RoomHosting.currentHostUuid());
         if (host != null) host.sendMessage(msgFb(key, fallback, args));
     }
     //?}
@@ -487,47 +487,20 @@ public class P2PBanManager {
     // 목록을 뽑는 부분은 에라 공용(아래 3개) — 밴 맵 순회는 P2PBanManager.class 락 아래서만
     // 해야 하는데(load/save와 같은 락), 그 synchronized 블록이 에라별로 복붙돼 있으면 한쪽만
     // 고치는 사고가 난다. 자동완성 제공자 자체는 소스 타입이 달라 선언만 분기한다.
-    /** 현재 접속 중인 플레이어 이름 */
-    private static List<String> onlinePlayerNames(MinecraftServer server) {
-        List<String> names = new ArrayList<>();
-        for (var sp : onlinePlayers(server)) {
-            names.add(profileName(sp.getGameProfile()));
-        }
-        return names;
-    }
 
-    /** /op 후보 — 이미 OP 인 사람과 방장은 뺀다(바닐라 /op 와 같다: 이미 준 사람은 자동완성에 안 뜬다). */
-    private static List<String> nonOpOnlineNames(MinecraftServer server) {
-        List<String> names = new ArrayList<>();
-        for (var sp : onlinePlayers(server)) {
-            if (isHost(server, sp.getGameProfile()) || isOp(server, sp.getGameProfile())
-                    || OpList.contains(profileId(sp.getGameProfile()).toString())) continue;
-            names.add(profileName(sp.getGameProfile()));
-        }
-        return names;
-    }
 
-    /** /ban 후보 — 이미 밴된 사람과 방장은 뺀다(바닐라 /ban 과 같다). */
-    private static List<String> unbannedOnlineNames(MinecraftServer server) {
-        List<String> names = new ArrayList<>();
-        for (var sp : onlinePlayers(server)) {
-            if (isHost(server, sp.getGameProfile()) || isPlayerBanned(profileId(sp.getGameProfile()).toString())) continue;
-            names.add(profileName(sp.getGameProfile()));
-        }
-        return names;
-    }
 
     //? if >=26.1 {
     /*private static final SuggestionProvider<CommandSourceStack> ONLINE_PLAYERS =
-            (ctx, b) -> SharedSuggestionProvider.suggest(onlinePlayerNames(ctx.getSource().getServer()), b);
+            (ctx, b) -> SharedSuggestionProvider.suggest(commands(ctx.getSource().getServer()).onlineNames(), b);
     private static final SuggestionProvider<CommandSourceStack> BANNED_PLAYER_NAMES =
             (ctx, b) -> SharedSuggestionProvider.suggest(bannedNames(), b);
     private static final SuggestionProvider<CommandSourceStack> BANNED_IPS_LIST =
             (ctx, b) -> SharedSuggestionProvider.suggest(bannedIpList(), b);
     private static final SuggestionProvider<CommandSourceStack> OP_CANDIDATES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(nonOpOnlineNames(ctx.getSource().getServer()), b);
+            (ctx, b) -> SharedSuggestionProvider.suggest(commands(ctx.getSource().getServer()).opCandidates(), b);
     private static final SuggestionProvider<CommandSourceStack> BAN_CANDIDATES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(unbannedOnlineNames(ctx.getSource().getServer()), b);
+            (ctx, b) -> SharedSuggestionProvider.suggest(commands(ctx.getSource().getServer()).banCandidates(), b);
     // 현재 OP인 플레이어 이름 자동완성 (deop 용)
     private static final SuggestionProvider<CommandSourceStack> PENDING_NAMES =
             (ctx, b) -> SharedSuggestionProvider.suggest(AdmitList.pendingNames(), b);
@@ -541,15 +514,15 @@ public class P2PBanManager {
             };
     *///?} else {
     private static final SuggestionProvider<ServerCommandSource> ONLINE_PLAYERS =
-            (ctx, b) -> CommandSource.suggestMatching(onlinePlayerNames(ctx.getSource().getServer()), b);
+            (ctx, b) -> CommandSource.suggestMatching(commands(ctx.getSource().getServer()).onlineNames(), b);
     private static final SuggestionProvider<ServerCommandSource> BANNED_PLAYER_NAMES =
             (ctx, b) -> CommandSource.suggestMatching(bannedNames(), b);
     private static final SuggestionProvider<ServerCommandSource> BANNED_IPS_LIST =
             (ctx, b) -> CommandSource.suggestMatching(bannedIpList(), b);
     private static final SuggestionProvider<ServerCommandSource> OP_CANDIDATES =
-            (ctx, b) -> CommandSource.suggestMatching(nonOpOnlineNames(ctx.getSource().getServer()), b);
+            (ctx, b) -> CommandSource.suggestMatching(commands(ctx.getSource().getServer()).opCandidates(), b);
     private static final SuggestionProvider<ServerCommandSource> BAN_CANDIDATES =
-            (ctx, b) -> CommandSource.suggestMatching(unbannedOnlineNames(ctx.getSource().getServer()), b);
+            (ctx, b) -> CommandSource.suggestMatching(commands(ctx.getSource().getServer()).banCandidates(), b);
     // 현재 OP인 플레이어 이름 자동완성 (deop 용)
     private static final SuggestionProvider<ServerCommandSource> PENDING_NAMES =
             (ctx, b) -> CommandSource.suggestMatching(AdmitList.pendingNames(), b);
@@ -615,6 +588,9 @@ public class P2PBanManager {
     *///?} else {
     private static void registerBanCommands(CommandDispatcher<ServerCommandSource> dispatcher) {
     //?}
+        // 통합 서버에도 바닐라 /kick 이 있다 — 같은 이름으로 등록하면 병합돼 바닐라의 <targets> 가 먼저 먹으므로 바닐라 노드를 빼고 등록한다.
+        CommandNodes.remove(dispatcher.getRoot(), "kick");
+
         // ban <player> [<reason>]
         dispatcher.register(literal("ban")
                 .requires(requireAdminOrHost())
@@ -702,7 +678,7 @@ public class P2PBanManager {
         // "ban"/"ban-ip"/"pardon"/"pardon-ip"/"kick"/"op"/"deop"은 바닐라도 등록하는
         // 이름이라, 위 .requires()가 addChild() 병합 과정에서 조용히 버려지고 바닐라 쪽
         // requirement가 그대로 남아있을 수 있다 — 실제로 트리에 남은 노드를 찾아
-        // 강제로 덮어쓴다. CommandNodeAccessor 클래스 주석 참고.
+        // 강제로 덮어쓴다. CommandNodes 클래스 주석 참고.
         forceRequirement(dispatcher, "ban", requireAdminOrHost());
         forceRequirement(dispatcher, "ban-ip", requireAdminOrHost());
         forceRequirement(dispatcher, "pardon", requireAdminOrHost());
@@ -716,18 +692,12 @@ public class P2PBanManager {
     //? if >=26.1 {
     /*private static void forceRequirement(CommandDispatcher<CommandSourceStack> dispatcher, String name,
                                          Predicate<CommandSourceStack> requirement) {
-        var node = dispatcher.getRoot().getChild(name);
-        if (node instanceof kfc.udp.client.mixin.chat.CommandNodeAccessor accessor) {
-            accessor.kfcudp$setRequirement(requirement);
-        }
+        CommandNodes.setRequirement(dispatcher.getRoot().getChild(name), requirement);
     }
     *///?} else {
     private static void forceRequirement(CommandDispatcher<ServerCommandSource> dispatcher, String name,
                                          Predicate<ServerCommandSource> requirement) {
-        var node = dispatcher.getRoot().getChild(name);
-        if (node instanceof kfc.udp.client.mixin.chat.CommandNodeAccessor accessor) {
-            accessor.kfcudp$setRequirement(requirement);
-        }
+        CommandNodes.setRequirement(dispatcher.getRoot().getChild(name), requirement);
     }
     //?}
 
@@ -748,14 +718,14 @@ public class P2PBanManager {
     // Yarn/Mojang에서 이름만 다른 서버 API는 위쪽 "버전 호환 헬퍼"의 feedback/isHosting/
     // playerByUuid/playerByName/onlinePlayers/disconnect로 감싸 뒀다.
     /** 명령의 뜻은 core(ModerationCommands) 한 벌 — 이 서버에 묶어 부른다. */
-    private static ModerationCommands commands(MinecraftServer server) {
+    static ModerationCommands commands(MinecraftServer server) {
         return new ModerationCommands(AdmitGate.game(server), AdmitGate.flow());
     }
 
     //? if >=26.1 {
-    /*private static Reply reply(CommandSourceStack src) {
+    /*static Reply reply(CommandSourceStack src) {
     *///?} else {
-    private static Reply reply(ServerCommandSource src) {
+    static Reply reply(ServerCommandSource src) {
     //?}
         return (key, fallback, args) -> feedbackFb(src, key, fallback, args);
     }

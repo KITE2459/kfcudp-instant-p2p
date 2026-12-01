@@ -136,7 +136,7 @@ public class CustomRoomScreen extends Screen {
      * ({@link kfc.udp.client.KfcudpClient#applyRoomSettings}) — 체크박스 하나 누를
      * 때마다 곧장 방이 공개되거나 하는 일이 없도록. 새 초대 코드가 필요할 때만
      * 재생성 버튼. */
-    private final boolean editingActiveRoom = KfcudpClient.isRoomActive();
+    private final boolean editingActiveRoom = kfc.udp.core.room.HostRoom.isRoomActive();
 
     private final Screen parent;
     //? if >=26.1 {
@@ -188,7 +188,7 @@ public class CustomRoomScreen extends Screen {
     //?}
 
     public CustomRoomScreen(Screen parent) {
-        super(KfcudpClient.isRoomActive() ? EDIT_TITLE_TEXT : TITLE_TEXT);
+        super(kfc.udp.core.room.HostRoom.isRoomActive() ? EDIT_TITLE_TEXT : TITLE_TEXT);
         this.parent = parent;
         this.forceRelay = kfc.udp.core.config.P2PConfig.isRelayOnly();
         // 방을 여는 순간 기다리지 않게 중계 계정을 미리 받아 둔다(이미 있으면 즉시 끝난다).
@@ -198,10 +198,10 @@ public class CustomRoomScreen extends Screen {
         this.discordOnly = kfc.udp.core.config.P2PConfig.isDiscordOnly();
         if (this.editingActiveRoom) {
             // 이미 켜진 방 — 지금 실제로 적용돼 있는 값을 그대로 보여준다.
-            this.gameMode = KfcudpClient.getActiveGameMode();
-            this.maxPlayers = KfcudpClient.getActiveMaxPlayers();
-            this.allowCheats = KfcudpClient.isActiveAllowCheats();
-            this.publicRoom = KfcudpClient.isActivePublicRoom();
+            this.gameMode = kfc.udp.client.room.RoomHosting.getActiveGameMode();
+            this.maxPlayers = kfc.udp.core.room.HostRoom.getActiveMaxPlayers();
+            this.allowCheats = kfc.udp.core.room.HostRoom.isActiveAllowCheats();
+            this.publicRoom = kfc.udp.core.room.HostRoom.isActivePublicRoom();
         } else {
             //? if >=26.1 {
             /*this.gameMode = GameType.ADVENTURE;
@@ -262,7 +262,7 @@ public class CustomRoomScreen extends Screen {
             this.addRenderableWidget(Button.builder(
                     Component.translatable("instant-p2p.pause.close_room").append(" ")
                             .append(Component.literal("🚫").withStyle(net.minecraft.ChatFormatting.RED)),
-                    btn -> KfcudpClient.confirmCloseRoom(this))
+                    btn -> kfc.udp.client.room.RoomHosting.confirmCloseRoom(this))
                     .bounds(cx - CLOSE_BTN_W / 2, TITLE_Y + 12, CLOSE_BTN_W, 20).build());
         }
 
@@ -303,7 +303,7 @@ public class CustomRoomScreen extends Screen {
         this.titleField.setMaxLength(RoomListScreen.MAX_TITLE_LENGTH);
         this.titleField.setHint(TITLE_PLACEHOLDER_TEXT);
         if (this.editingActiveRoom) {
-            String activeTitle = KfcudpClient.getActiveTitle();
+            String activeTitle = kfc.udp.core.room.HostRoom.getActiveTitle();
             this.titleField.setValue(activeTitle != null ? activeTitle : "");
         }
         this.titleField.visible = this.publicRoom;
@@ -423,7 +423,7 @@ public class CustomRoomScreen extends Screen {
             this.addDrawableChild(ButtonWidget.builder(
                     Text.translatable("instant-p2p.pause.close_room").append(" ")
                             .append(Text.literal("🚫").formatted(Formatting.RED)),
-                    btn -> KfcudpClient.confirmCloseRoom(this))
+                    btn -> kfc.udp.client.room.RoomHosting.confirmCloseRoom(this))
                     .dimensions(cx - CLOSE_BTN_W / 2, TITLE_Y + 12, CLOSE_BTN_W, 20).build());
         }
 
@@ -464,7 +464,7 @@ public class CustomRoomScreen extends Screen {
         this.titleField.setMaxLength(RoomListScreen.MAX_TITLE_LENGTH);
         this.titleField.setPlaceholder(TITLE_PLACEHOLDER_TEXT);
         if (this.editingActiveRoom) {
-            String activeTitle = KfcudpClient.getActiveTitle();
+            String activeTitle = kfc.udp.core.room.HostRoom.getActiveTitle();
             this.titleField.setText(activeTitle != null ? activeTitle : "");
         }
         this.titleField.visible = this.publicRoom;
@@ -587,7 +587,7 @@ public class CustomRoomScreen extends Screen {
             this.addDrawableChild(ButtonWidget.builder(
                     Text.translatable("instant-p2p.pause.close_room").append(" ")
                             .append(Text.literal("🚫").formatted(Formatting.RED)),
-                    btn -> KfcudpClient.confirmCloseRoom(this))
+                    btn -> kfc.udp.client.room.RoomHosting.confirmCloseRoom(this))
                     .dimensions(cx - CLOSE_BTN_W / 2, TITLE_Y + 12, CLOSE_BTN_W, 20).build());
         }
 
@@ -628,7 +628,7 @@ public class CustomRoomScreen extends Screen {
         this.titleField.setMaxLength(RoomListScreen.MAX_TITLE_LENGTH);
         this.titleField.setPlaceholder(TITLE_PLACEHOLDER_TEXT);
         if (this.editingActiveRoom) {
-            String activeTitle = KfcudpClient.getActiveTitle();
+            String activeTitle = kfc.udp.core.room.HostRoom.getActiveTitle();
             this.titleField.setText(activeTitle != null ? activeTitle : "");
         }
         this.titleField.visible = this.publicRoom;
@@ -1048,12 +1048,12 @@ public class CustomRoomScreen extends Screen {
         //? if >=26.1 {
         /*assert this.minecraft != null;
         String title = this.publicRoom ? this.titleField.getValue().trim() : null;
-        KfcudpClient.startCustomRoom(this.minecraft, this.gameMode, this.maxPlayers,
+        kfc.udp.client.room.RoomHosting.startCustomRoom(this.minecraft, this.gameMode, this.maxPlayers,
                 this.allowCheats, this.publicRoom, title);
         *///?} else {
         assert this.client != null;
         String title = this.publicRoom ? this.titleField.getText().trim() : null;
-        KfcudpClient.startCustomRoom(this.client, this.gameMode, this.maxPlayers,
+        kfc.udp.client.room.RoomHosting.startCustomRoom(this.client, this.gameMode, this.maxPlayers,
                 this.allowCheats, this.publicRoom, title);
         //?}
     }
@@ -1068,13 +1068,13 @@ public class CustomRoomScreen extends Screen {
         //? if >=26.1 {
         /*assert this.minecraft != null;
         String title = this.publicRoom ? this.titleField.getValue().trim() : null;
-        boolean announced = KfcudpClient.applyRoomSettings(this.minecraft, this.gameMode, this.maxPlayers,
+        boolean announced = kfc.udp.client.room.RoomHosting.applyRoomSettings(this.minecraft, this.gameMode, this.maxPlayers,
                 this.allowCheats, this.publicRoom, title, this.allowBroadcast);
         // 제목을 비워둔 채 공개하면 applyRoomSettings가 "Room - 코드"를 대신 지어
         // 붙인다 — 화면 입력란은 여전히 빈 채로 남으므로, 그대로 두면 입력란(빈 값)과
         // 실제 활성 제목(자동 생성값)이 영원히 안 맞아 적용 버튼이 계속 활성 상태로
         // 고정돼 버린다. 실제로 적용된 값으로 입력란을 맞춰준다.
-        if (this.publicRoom) this.titleField.setValue(KfcudpClient.getActiveTitle());
+        if (this.publicRoom) this.titleField.setValue(kfc.udp.core.room.HostRoom.getActiveTitle());
         // 중계 강제도 다른 옵션과 마찬가지로 여기서만 실제로 반영한다. 이미 직결로
         // 붙어있는 접속자를 강제로 끊어 재접속시키는 건 하지 않는다 — 그 접속자는
         // 다음에 새로 접속할 때부터 이 값을 적용받는다.
@@ -1089,13 +1089,13 @@ public class CustomRoomScreen extends Screen {
         *///?} else {
         assert this.client != null;
         String title = this.publicRoom ? this.titleField.getText().trim() : null;
-        boolean announced = KfcudpClient.applyRoomSettings(this.client, this.gameMode, this.maxPlayers,
+        boolean announced = kfc.udp.client.room.RoomHosting.applyRoomSettings(this.client, this.gameMode, this.maxPlayers,
                 this.allowCheats, this.publicRoom, title, this.allowBroadcast);
         // 제목을 비워둔 채 공개하면 applyRoomSettings가 "Room - 코드"를 대신 지어
         // 붙인다 — 화면 입력란은 여전히 빈 채로 남으므로, 그대로 두면 입력란(빈 값)과
         // 실제 활성 제목(자동 생성값)이 영원히 안 맞아 적용 버튼이 계속 활성 상태로
         // 고정돼 버린다. 실제로 적용된 값으로 입력란을 맞춰준다.
-        if (this.publicRoom) this.titleField.setText(KfcudpClient.getActiveTitle());
+        if (this.publicRoom) this.titleField.setText(kfc.udp.core.room.HostRoom.getActiveTitle());
         // 중계 강제도 다른 옵션과 마찬가지로 여기서만 실제로 반영한다. 이미 직결로
         // 붙어있는 접속자를 강제로 끊어 재접속시키는 건 하지 않는다 — 그 접속자는
         // 다음에 새로 접속할 때부터 이 값을 적용받는다.
@@ -1128,10 +1128,10 @@ public class CustomRoomScreen extends Screen {
     /** 방 옵션 중 하나라도 지금 활성값과 다르면 통합 적용 버튼을 활성화한다. */
     private void refreshSettingsApplyButton() {
         if (this.settingsApplyButton == null) return;
-        boolean changed = this.gameMode != KfcudpClient.getActiveGameMode()
-                || this.maxPlayers != KfcudpClient.getActiveMaxPlayers()
-                || this.allowCheats != KfcudpClient.isActiveAllowCheats()
-                || this.publicRoom != KfcudpClient.isActivePublicRoom()
+        boolean changed = this.gameMode != kfc.udp.client.room.RoomHosting.getActiveGameMode()
+                || this.maxPlayers != kfc.udp.core.room.HostRoom.getActiveMaxPlayers()
+                || this.allowCheats != kfc.udp.core.room.HostRoom.isActiveAllowCheats()
+                || this.publicRoom != kfc.udp.core.room.HostRoom.isActivePublicRoom()
                 || this.forceRelay != kfc.udp.core.config.P2PConfig.isRelayOnly()
                 || this.allowBroadcast != kfc.udp.core.config.P2PConfig.isAllowBroadcast()
                 || this.approvalGate != kfc.udp.core.config.P2PConfig.isApprovalGate()
@@ -1141,11 +1141,11 @@ public class CustomRoomScreen extends Screen {
         // 어차피 입력란이 활성 제목 그대로라 비교할 게 없다.
         //? if >=26.1 {
         /*if (!changed && this.publicRoom && this.titleField != null) {
-            changed = !this.titleField.getValue().trim().equals(KfcudpClient.getActiveTitle());
+            changed = !this.titleField.getValue().trim().equals(kfc.udp.core.room.HostRoom.getActiveTitle());
         }
         *///?} else {
         if (!changed && this.publicRoom && this.titleField != null) {
-            changed = !this.titleField.getText().trim().equals(KfcudpClient.getActiveTitle());
+            changed = !this.titleField.getText().trim().equals(kfc.udp.core.room.HostRoom.getActiveTitle());
         }
         //?}
         this.settingsApplyButton.active = changed;

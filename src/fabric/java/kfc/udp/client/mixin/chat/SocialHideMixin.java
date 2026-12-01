@@ -33,7 +33,7 @@ public abstract class SocialHideMixin {
         String uuid = id.toString();
         if (BanList.isPlayerBanned(uuid)) return;
         BanList.banPlayer(uuid, ChatHideSync.nameOf(id), "Hidden in chat.");
-        KfcudpClient.kickBlockedPlayer(uuid);
+        kfc.udp.client.room.RoomHosting.kickBlockedPlayer(uuid);
     }
 
     @Inject(method = "showPlayer", at = @At("TAIL"))

@@ -37,11 +37,11 @@ public final class ClientCoreEnv implements CoreEnv {
         @Override public String authToken() { return MojangAuth.ensureToken(); }
         @Override public void authRejected() { MojangAuth.invalidate(); }
         @Override public String clientInfo() { return ClientCoreEnv.info(); }
-        @Override public String roomInfo() { return KfcudpClient.roomInfoJson(); }
+        @Override public String roomInfo() { return kfc.udp.client.room.RoomHosting.roomInfoJson(); }
         @Override public String roomAcl() { return BanList.aclJson(); }
-        @Override public void onSignaling(boolean up, String reason) { KfcudpClient.onSignalingState(up, reason); }
-        @Override public void onFloodDefense(boolean on) { KfcudpClient.onFloodDefense(on); }
-        @Override public void onServerNotice(String notice) { KfcudpClient.onServerNotice(notice); }
+        @Override public void onSignaling(boolean up, String reason) { kfc.udp.client.room.HostCallbacks.onSignalingState(up, reason); }
+        @Override public void onFloodDefense(boolean on) { kfc.udp.client.room.HostCallbacks.onFloodDefense(on); }
+        @Override public void onServerNotice(String notice) { kfc.udp.client.room.HostCallbacks.onServerNotice(notice); }
         @Override public String chatWindow(long fromMs, long toMs, String room) { return QuicBridge.chatWindowJson(fromMs, toMs, room); }
         @Override public com.google.gson.JsonArray signTexts(com.google.gson.JsonArray items) { return kfc.udp.client.hostlog.SignSnapshot.hostAnswer(items); }
         @Override public com.google.gson.JsonArray bookHashes(com.google.gson.JsonArray items) { return kfc.udp.client.hostlog.BookSnapshot.hostAnswer(items); }
@@ -119,7 +119,7 @@ public final class ClientCoreEnv implements CoreEnv {
 
     @Override public kfc.udp.core.auth.McSession session() { return SESSION; }
     @Override public void hideChat(String uuid, boolean hide) { ChatHideSync.apply(uuid, hide); }
-    @Override public String activeRoomCode() { return KfcudpClient.activeRoomCode(); }
+    @Override public String activeRoomCode() { return kfc.udp.core.room.HostRoom.activeRoomCode(); }
     @Override public kfc.udp.core.chat.Proof captureChatProof(Object message, Object profile) { return kfc.udp.client.chatguard.ChatProof.capture(message, profile); }
     @Override public com.google.gson.JsonArray captureSigns() { return kfc.udp.client.hostlog.SignSnapshot.capture(); }
     @Override public com.google.gson.JsonArray captureBooks() { return kfc.udp.client.hostlog.BookSnapshot.capture(); }
@@ -201,7 +201,7 @@ public final class ClientCoreEnv implements CoreEnv {
     @Override public PublicRoomEnv publicRoom() { return PUBLIC; }
 
     @Override public void onSessionStart() { kfc.udp.core.room.Roles.refreshAsync(); }
-    @Override public void onRoomBusyWait(int waitSec, int maxSec) { KfcudpClient.onRoomBusyWait(waitSec, maxSec); }
+    @Override public void onRoomBusyWait(int waitSec, int maxSec) { kfc.udp.client.room.HostCallbacks.onRoomBusyWait(waitSec, maxSec); }
     @Override public void onReject(String code) {
         if (code.startsWith("need-consent-")) { // 이 PC 의 기록을 지워, 두 화면에 들어갈 때 동의서가 다시 뜬다
             kfc.udp.client.gui.consent.PublicConsent.forget("host");

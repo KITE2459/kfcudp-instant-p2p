@@ -53,23 +53,24 @@ public final class DevAuto {
                 if (waitTicks > 0 && --waitTicks == 0) {
                     LOG.info("[dev-auto] 동의를 기록하고 방을 연다");
                     kfc.udp.client.gui.consent.PublicConsent.agreeForDev(() -> {
-                        KfcudpClient.devOpenRoom();
+                        kfc.udp.client.room.HostCallbacks.devOpenRoom();
                         inviteLogTicks = 400;
                     });
                 }
                 if (reopenLeft > 0 && ++reopenTick % 100 == 0) { // -Dkfcudp.dev.reopen=N — 방을 N 번 더 열었다 닫는다(초대 코드 재생성 연타 시험: 중계 자리가 쌓이지 않는지)
                     reopenLeft--;
                     LOG.info("[dev-auto] 방 다시 열기 (남은 {})", reopenLeft);
-                    KfcudpClient.devOpenRoom();
+                    kfc.udp.client.room.HostCallbacks.devOpenRoom();
                 }
-                if (PAUSE_AFTER_JOIN > 0 && KfcudpClient.devInviteCode() != null && ++pauseTick == PAUSE_AFTER_JOIN) openPause(client); // 방이 열린 뒤 방장 화면의 일시정지 메뉴(접속자 것과 같은 자리 비교용)
-                if (!HOST_CMD.isEmpty() && KfcudpClient.devInviteCode() != null && (hostCmdTick > 0 || hasGuest(client)) && ++hostCmdTick % 200 == 0 && hostCmdTick <= 1600) {
+                if (PAUSE_AFTER_JOIN > 0 && kfc.udp.client.room.RoomHosting.devInviteCode() != null && ++pauseTick == PAUSE_AFTER_JOIN) openPause(client); // 방이 열린 뒤 방장 화면의 일시정지 메뉴(접속자 것과 같은 자리 비교용)
+                if (!HOST_CMD.isEmpty() && kfc.udp.client.room.RoomHosting.devInviteCode() != null && (hostCmdTick > 0 || hasGuest(client)) && ++hostCmdTick % 200 == 0 && hostCmdTick <= 1600) {
                     LOG.info("[dev-auto] 방장 명령어: {}", HOST_CMD.split(";")[Math.min(hostCmdTick / 200, HOST_CMD.split(";").length) - 1]);
                     String[] seq = HOST_CMD.split(";");
-                    act(client, null, seq[Math.min(hostCmdTick / 200, seq.length) - 1]); // ";" 로 이어 쓰면 차례로, 마지막 것은 반복
+                    String step = seq[Math.min(hostCmdTick / 200, seq.length) - 1]; // ";" 로 이어 쓰면 차례로, 마지막 것은 반복
+                    if (step.startsWith("@")) devAction(client, step); else act(client, null, step);
                 }
                 if (inviteLogTicks > 0 && --inviteLogTicks % 20 == 0) { // 초대 코드는 방이 열린 뒤에 생긴다 — 생길 때까지 1초마다 본다(최대 약 20초)
-                    String code = KfcudpClient.devInviteCode();
+                    String code = kfc.udp.client.room.RoomHosting.devInviteCode();
                     if (code != null) { LOG.info("[dev-auto] invite={}", code); inviteLogTicks = 0; }
                 }
             });
@@ -100,7 +101,7 @@ public final class DevAuto {
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 if (waitTicks > 0 && --waitTicks == 0) {
                     LOG.info("[dev-auto] 방 목록 화면을 연다");
-                    kfc.udp.client.gui.consent.PublicConsent.agreeForDev(KfcudpClient::devOpenRoomList);
+                    kfc.udp.client.gui.consent.PublicConsent.agreeForDev(kfc.udp.client.room.HostCallbacks::devOpenRoomList);
                 }
             });
         } else if (MODE.startsWith("join:")) {
@@ -110,7 +111,7 @@ public final class DevAuto {
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 if (waitTicks > 0 && --waitTicks == 0) {
                     LOG.info("[dev-auto] 동의를 기록하고 방에 들어간다");
-                    kfc.udp.client.gui.consent.PublicConsent.agreeForDev(() -> KfcudpClient.devJoinRoom(code));
+                    kfc.udp.client.gui.consent.PublicConsent.agreeForDev(() -> kfc.udp.client.room.HostCallbacks.devJoinRoom(code));
                 }
                 if (simTick > 0) sim(client, simTick++);
                 if (actTicks > 0 && --actTicks == 0 && (!SAY.isEmpty() || !CMD.isEmpty())) {
@@ -121,6 +122,29 @@ public final class DevAuto {
             });
         }
     }
+    /** 명령이 아닌 방장 동작: {@code @apply}(방 설정 변경) {@code @sim}(간판·책 놓기) {@code @wait} {@code @snapshot}(신고용 간판·책 읽기) {@code @close}(방 닫기). */
+    //? if >=26.1 {
+    /*private static void devAction(net.minecraft.client.Minecraft c, String step) {
+        var mode = net.minecraft.world.level.GameType.SURVIVAL;
+    *///?} else {
+    private static void devAction(net.minecraft.client.MinecraftClient c, String step) {
+        var mode = net.minecraft.world.GameMode.SURVIVAL;
+    //?}
+        switch (step) {
+            case "@apply" -> LOG.info("[dev-auto] apply -> {} max={}", kfc.udp.client.room.RoomHosting.applyRoomSettings(c, mode, 6, true, false, "", true),
+                    kfc.udp.core.room.HostRoom.getActiveMaxPlayers());
+            case "@snapshot" -> LOG.info("[dev-auto] snapshot signs={} books={} info={}", kfc.udp.client.hostlog.SignSnapshot.capture(),
+                    kfc.udp.client.hostlog.BookSnapshot.capture(), kfc.udp.client.room.RoomHosting.roomInfoJson());
+            case "@close" -> {
+                kfc.udp.client.room.RoomHosting.closeRoomFromMenu();
+                LOG.info("[dev-auto] close -> active={}", kfc.udp.core.room.HostRoom.isRoomActive());
+            }
+            case "@sim" -> simTick = 1; // 시험용 간판·책 놓기를 다시(방장에게 명령 권한이 생긴 뒤)
+            case "@wait" -> { }
+            default -> LOG.warn("[dev-auto] 모르는 동작: {}", step);
+        }
+    }
+
     /** 접속자가 월드에 들어왔는가 — 방장 명령 시험은 그때부터 센다. */
     //? if >=26.1 {
     /*private static boolean hasGuest(net.minecraft.client.Minecraft c) {

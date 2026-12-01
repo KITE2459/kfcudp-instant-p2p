@@ -173,7 +173,7 @@ public class BlockedPlayersScreen extends Screen {
         //?}
         return me != null
                 && !kfc.udp.client.DevBadge.isHostPlayer(me)
-                && kfc.udp.client.KfcudpClient.isBroadcastAllowedHere()
+                && kfc.udp.core.room.GuestRoom.isBroadcastAllowedHere()
                 && kfc.udp.client.moderation.ExpelManager.effectivePriority(me) > 0;
     }
 
@@ -539,7 +539,7 @@ public class BlockedPlayersScreen extends Screen {
         if (BanList.isPlayerBanned(uuid)) return;
         java.util.UUID targetUuid = java.util.UUID.fromString(uuid);
         BanList.banPlayer(uuid, name, "Blocked in game.");
-        kfc.udp.client.KfcudpClient.kickBlockedPlayer(uuid); // 방장이면 지금 방에서도 내보낸다
+        kfc.udp.client.room.RoomHosting.kickBlockedPlayer(uuid); // 방장이면 지금 방에서도 내보낸다
         kfc.udp.client.moderation.ExpelManager.requestExpel(targetUuid, name); // 개발자·서포터·방송인이면 즉시 추방 요청
     }
 

@@ -140,23 +140,23 @@ public final class UpdateNotifier {
             announced = v;
             lastAnnounceMs = now;
             StreamerRelay.toast("instant-p2p.update.toast_title", "instant-p2p.update.toast_body", v);
-            KfcudpClient.notifyUpdateChat();
+            kfc.udp.client.room.HostCallbacks.notifyUpdateChat();
             LOG.info("[update] 새 버전 {} 을 알렸다 (서명 확인됨={})", v, pending);
         }
         refreshScreens();
-        if (KfcudpClient.isRoomActive()) kfc.udp.client.moderation.ExpelManager.pushUpdateHint(); // 방장이면 접속자에게도 힌트를 보낸다
+        if (kfc.udp.core.room.HostRoom.isRoomActive()) kfc.udp.client.moderation.ExpelManager.pushUpdateHint(); // 방장이면 접속자에게도 힌트를 보낸다
     }
 
     /** 지금 열려 있는 타이틀 화면에는 좌측 하단 버튼을, 방 목록 화면에는 배너를 바로 반영한다. */
     private static void refreshScreens() {
         //? if >=26.1 {
         /*Minecraft mc = Minecraft.getInstance();
-        Screen s = KfcudpClient.kfcudp$currentScreen(mc);
+        Screen s = kfc.udp.client.room.McClient.kfcudp$currentScreen(mc);
         if (s instanceof TitleScreen) UpdateTitleButton.addTo(s);
         else if (s instanceof RoomListScreen) s.resize(s.width, s.height);
         *///?} else {
         MinecraftClient mc = MinecraftClient.getInstance();
-        Screen s = KfcudpClient.kfcudp$currentScreen(mc);
+        Screen s = kfc.udp.client.room.McClient.kfcudp$currentScreen(mc);
         if (s instanceof TitleScreen) UpdateTitleButton.addTo(s);
         else if (s instanceof RoomListScreen) {
             // 화면을 다시 만들어 배너를 반영한다(창 크기가 바뀔 때와 같은 경로) — resize 의 인자가 1.21.11 부터 바뀌었다
@@ -171,17 +171,17 @@ public final class UpdateNotifier {
 
     /** 10분 주기 확인이 필요한 사람 — 타이틀·메뉴에 있거나 싱글플레이 중일 때만(방장·접속자·방 목록은 위의 즉시 통로가 있다). */
     private static boolean shouldPoll() {
-        if (KfcudpClient.isRoomActive()) return false;
+        if (kfc.udp.core.room.HostRoom.isRoomActive()) return false;
         //? if >=26.1 {
         /*Minecraft mc = Minecraft.getInstance();
         boolean inGame = mc.level != null;
         boolean single = mc.getSingleplayerServer() != null;
-        Screen s = KfcudpClient.kfcudp$currentScreen(mc);
+        Screen s = kfc.udp.client.room.McClient.kfcudp$currentScreen(mc);
         *///?} else {
         MinecraftClient mc = MinecraftClient.getInstance();
         boolean inGame = mc.world != null;
         boolean single = mc.getServer() != null;
-        Screen s = KfcudpClient.kfcudp$currentScreen(mc);
+        Screen s = kfc.udp.client.room.McClient.kfcudp$currentScreen(mc);
         //?}
         if (s instanceof RoomListScreen) return false;
         return !inGame || single; // 메뉴이거나 싱글플레이(남의 방·서버에 접속 중이면 건너뛴다)

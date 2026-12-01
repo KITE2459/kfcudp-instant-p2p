@@ -2,7 +2,10 @@ package kfc.udp.core.moderation;
 
 import static kfc.udp.core.moderation.BanList.*;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import kfc.udp.core.game.GamePlayer;
 import kfc.udp.core.game.ModerationServer;
 
@@ -22,6 +25,61 @@ public final class ModerationCommands {
     public ModerationCommands(ModerationServer server, AdmitFlow admit) {
         this.server = server;
         this.admit = admit;
+    }
+
+    // ── 자동완성 후보 — 이미 그 상태인 사람은 뺀다(바닐라처럼) ──
+
+    public List<String> onlineNames() {
+        return names(p -> true);
+    }
+
+    public List<String> opCandidates() {
+        return names(p -> !server.isHost(p.id(), p.name()) && !server.isOperator(p.id(), p.name()) && !OpList.contains(p.id().toString()));
+    }
+
+    public List<String> banCandidates() {
+        return names(p -> !server.isHost(p.id(), p.name()) && !isPlayerBanned(p.id().toString()));
+    }
+
+    public List<String> whitelistCandidates() {
+        return names(p -> !WhiteList.whitelist.containsKey(p.id().toString()));
+    }
+
+    private List<String> names(Predicate<GamePlayer> keep) {
+        return server.players().stream().filter(keep).map(GamePlayer::name).toList();
+    }
+
+    // ── 화이트리스트 ──
+
+    public int whitelistEnabled(Reply out, boolean on) {
+        WhiteList.setEnabled(on);
+        if (on) out.reply("cmd.wl_on", "§aWhitelist is now enabled.");
+        else out.reply("cmd.wl_off", "§aWhitelist is now disabled.");
+        return 1;
+    }
+
+    /** @return 등록 인원 */
+    public int whitelistList(Reply out) {
+        if (WhiteList.whitelist.isEmpty()) return no(out, "cmd.wl_none", "§7There are no whitelisted players.");
+        String names = WhiteList.whitelist.values().stream().map(o -> o.get("name").getAsString()).collect(Collectors.joining(", "));
+        int n = WhiteList.whitelist.size();
+        out.reply("cmd.wl_list", "§7There are %s whitelisted player(s): %s", String.valueOf(n), names);
+        return n;
+    }
+
+    public int whitelistAdd(Reply out, String name) {
+        ModerationServer.Profile p = server.lookupProfile(name).orElse(null);
+        if (p == null) return notFound(out, name);
+        if (WhiteList.whitelist.containsKey(p.id().toString())) return no(out, "cmd.wl_already", "§cPlayer is already whitelisted");
+        WhiteList.addPlayer(p.id().toString(), p.name());
+        out.reply("cmd.wl_added", "§aAdded %s to the whitelist", p.name());
+        return 1;
+    }
+
+    public int whitelistRemove(Reply out, String name) {
+        if (!WhiteList.removePlayer(name)) return no(out, "cmd.wl_not", "§cPlayer is not whitelisted: %s", name);
+        out.reply("cmd.wl_removed", "§aRemoved %s from the whitelist", name);
+        return 1;
     }
 
     public int ban(Reply out, String name, String reason) {

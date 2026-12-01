@@ -36,7 +36,7 @@ public abstract class IntegratedServerMaxPlayersMixin {
     private void kfcudp$roomGameMode(CallbackInfoReturnable<net.minecraft.world.level.GameType> cir) {
         IntegratedServer self = (IntegratedServer) (Object) this;
         if (BanList.getRoomMaxPlayers() > 0 && self.isPublished() && !self.isHardcore()) {
-            cir.setReturnValue(kfc.udp.client.KfcudpClient.getActiveGameMode());
+            cir.setReturnValue(kfc.udp.client.room.RoomHosting.getActiveGameMode());
         }
     }
     *///?}
@@ -60,7 +60,7 @@ public abstract class IntegratedServerMaxPlayersMixin {
         IntegratedServer self = (IntegratedServer) (Object) this;
         if (BanList.getRoomMaxPlayers() <= 0) return;
         if (self.isSingleplayerOwner(id)) {
-            if (kfc.udp.client.KfcudpClient.isActiveAllowCheats()) {
+            if (kfc.udp.core.room.HostRoom.isActiveAllowCheats()) {
                 cir.setReturnValue(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
             }
             return;
@@ -73,7 +73,7 @@ public abstract class IntegratedServerMaxPlayersMixin {
                     : net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
             return;
         }
-        cir.setReturnValue(kfc.udp.client.KfcudpClient.isActiveAllowCheats()
+        cir.setReturnValue(kfc.udp.core.room.HostRoom.isActiveAllowCheats()
                 ? net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER
                 : net.minecraft.server.permissions.LevelBasedPermissionSet.ALL);
     }
@@ -83,23 +83,23 @@ public abstract class IntegratedServerMaxPlayersMixin {
     //? if >=26.3 {
     /*@Inject(method = "setGuestCommandAccess", at = @At("TAIL"))
     private void kfcudp$syncGuestCheats(boolean allowCheats, CallbackInfo ci) {
-        kfc.udp.client.KfcudpClient.syncGuestCheatsFromVanilla(allowCheats);
+        kfc.udp.client.room.RoomHosting.syncGuestCheatsFromVanilla(allowCheats);
     }
 
     @Inject(method = "setWorldGameType", at = @At("TAIL"))
     private void kfcudp$syncGuestGameMode(net.minecraft.world.level.GameType gameMode, CallbackInfo ci) {
-        kfc.udp.client.KfcudpClient.syncGuestGameModeFromVanilla(gameMode);
+        kfc.udp.client.room.RoomHosting.syncGuestGameModeFromVanilla(gameMode);
     }
     *///?}
     //? if >=26.2 <26.3 {
     /*@Inject(method = "setCommandsAllowedForOtherPlayers", at = @At("TAIL"))
     private void kfcudp$syncGuestCheats(boolean allowCheats, CallbackInfo ci) {
-        kfc.udp.client.KfcudpClient.syncGuestCheatsFromVanilla(allowCheats);
+        kfc.udp.client.room.RoomHosting.syncGuestCheatsFromVanilla(allowCheats);
     }
 
     @Inject(method = "setGameTypeForOtherPlayers", at = @At("TAIL"))
     private void kfcudp$syncGuestGameMode(net.minecraft.world.level.GameType gameMode, CallbackInfo ci) {
-        kfc.udp.client.KfcudpClient.syncGuestGameModeFromVanilla(gameMode);
+        kfc.udp.client.room.RoomHosting.syncGuestGameModeFromVanilla(gameMode);
     }
     *///?}
     //? if >=1.21.9 <26.1 {

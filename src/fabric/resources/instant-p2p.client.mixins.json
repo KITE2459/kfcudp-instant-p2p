@@ -7,7 +7,6 @@
     "routing.ConnectScreenMixin",
     "routing.ConnectScreenAccessor",
     "routing.ServerAddressMixin",
-    "chat.CommandNodeAccessor",
     "host.IntegratedServerAccessor",
     "host.IntegratedServerStopMixin",
     "host.ServerDisconnectStopMixin",

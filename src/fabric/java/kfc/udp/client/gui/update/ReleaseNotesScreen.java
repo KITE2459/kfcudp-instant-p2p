@@ -136,7 +136,7 @@ public final class ReleaseNotesScreen extends DocScreen {
     }
 
     private static Screen currentScreen() {
-        return kfc.udp.client.KfcudpClient.kfcudp$currentScreen(Minecraft.getInstance()); // 26.2 부터 필드가 바뀌었다 — 거기서 가른다
+        return kfc.udp.client.room.McClient.kfcudp$currentScreen(Minecraft.getInstance()); // 26.2 부터 필드가 바뀌었다 — 거기서 가른다
     }
     *///?} else {
     private static void runOnClient(Runnable r) {
@@ -144,7 +144,7 @@ public final class ReleaseNotesScreen extends DocScreen {
     }
 
     private static Screen currentScreen() {
-        return kfc.udp.client.KfcudpClient.kfcudp$currentScreen(MinecraftClient.getInstance());
+        return kfc.udp.client.room.McClient.kfcudp$currentScreen(MinecraftClient.getInstance());
     }
     //?}
 }

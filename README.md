@@ -121,7 +121,7 @@ _local/        저장소에 올리지 않는 잡동사니 / untracked scratch
 
 의존 방향 / Dependency direction: `src/core` ← (`src/fabric`, `src/paper`, `src/velocity`) , `src/neoforge` 는 `src/fabric` 이 부르는 Fabric API 를 NeoForge 로 이어 주기만 합니다. 폴더 이름이 곧 역할입니다.
 - **Minecraft 를 쓰지 않는 로직은 먼저 `core` 에 둡니다.** 플랫폼이 core 에 알려 줘야 하는 것(세션·jar 경로·채팅창·토스트 …)은 `CoreEnv` 의 default 메서드로만 전달합니다.
-- `src/fabric`·`src/neoforge` 는 Stonecutter 소스 세트 이름이 곧 폴더 이름이라 이름을 바꾸려면 소스 세트도 같이 바꿔야 합니다. 예전의 `src/client`·`src/main`(Loom 분리 소스 세트)은 `src/fabric` 하나로 합쳤고, 클라이언트 클래스가 서버 쪽에 섞이는 걸 막던 컴파일 단계 보호는 `verifyEnvSplit` 검사가 대신합니다.
+- `src/fabric`·`src/neoforge` 는 Stonecutter 소스 세트 이름이 곧 폴더 이름이라 이름을 바꾸려면 소스 세트도 같이 바꿔야 합니다. 예전의 Loom 분리 소스 세트(client·main)는 `src/fabric` 하나로 합쳤고, 클라이언트 클래스가 서버 쪽에 섞이는 걸 막던 컴파일 단계 보호는 `verifyEnvSplit` 검사가 대신합니다.
   `src/fabric`/`src/neoforge` are Stonecutter source sets (folder = source-set name); the old Loom client/main split is replaced by one set plus the `verifyEnvSplit` check.
 - 자세한 파일별 지도: `.agents/skills/project-structure/references/features.md` / Per-feature file map: same path.
 

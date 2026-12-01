@@ -7,7 +7,7 @@ and `signaling-client` skills.
 
 ## Logging and retention
 - The host event log is sent from every mod room, public and invite alike, while a room is open
-  (`M/hostlog/HostEventLog.java:53,82`, gate `KfcudpClient.isRoomActive()`). The server keeps it 30 days
+  (`M/hostlog/HostEventLog.java:53,82`, gate `core.room.HostRoom.isRoomActive()`). The server keeps it 30 days
   (`S/hostlog.go:34`), at most 600k rows and 30k per room (`S/hostlog.go:32-33`, raised from 150k/8k for chat by
   꼴드 on 2026-11-21).
 - The server journal (who hosted and joined, when) is kept 30 days (`S/journal.go:36`). It stores room codes and IP
@@ -48,20 +48,20 @@ and `signaling-client` skills.
   implemented. Details: skill `signaling-client`, streamer channel tag.
 
 ## Rooms
-- Invite codes are generated on the host with `java.util.Random` over `CODE_CHARS` (`M/KfcudpClient.java:62-63,2064`).
+- Invite codes are generated on the host with `java.util.Random` (`core.room.HostRoom.generateCode`).
   The server checks the format and that the host owns the code, not how random it is.
 - While a mod room is open the host forces signed chat and blocks the server `transfer` packet
   (`M/mixin/chat/SecureChatMixin.java`, `M/mixin/routing/TransferBlockMixin.java`); host-side `ChatShield` and `ChatGuard` filter
-  and rate-limit chat (`M/chatguard/ChatShield.java`, `M/chatguard/ChatGuard.java`).
+  and rate-limit chat (`core.chatguard.ChatShield`, `core.chatguard.ChatGate`).
 - The automatic strict checks run in every mod room, invite rooms included (verified 2026-11-11; the D11 exception).
-  `ChatGuard.applies` = `KfcudpClient.isRoomActive()` and not the host. A chat line that hits `ChatShield` (child /
+  `ChatGate.applies` = a mod room is active and not the host. A chat line that hits `ChatShield` (child /
   illegal) is not delivered, the host is told, and the signed message goes to the server as an automatic `illegal`
-  report (`ChatGuard.shieldDrop`, `ReportClient.submitShield`); a command that hits (/msg etc.) is dropped but not
+  report (`ChatGate.shieldDrop`, `ReportClient.submitShield`); a command that hits (/msg etc.) is dropped but not
   reported, since it has no signature. The server runs `triageStrict` on every non-title report and calls
   `autoRestrict` on a hit, with no room-type check (`S/report.go:588-592,662-664`). Signs and books in the host event
   log of either room type go through `hostEventCriminal`: the host's own text quarantines the room, a visitor's text
   only raises an admin signal (`S/hostlog.go:331,367-379`). The one-message-per-second chat limit applies only in
-  public rooms (`ChatGuard.allowDelivery`, `isActivePublicRoom()`).
+  public rooms (`ChatGate.allowDelivery`, `isActivePublicRoom()`).
 
 ## Admin access
 - Requests from loopback without proxy headers are allowed with no login (`S/auth.go:36-39,64-74`). Remote requests

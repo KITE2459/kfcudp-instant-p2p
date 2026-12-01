@@ -1,6 +1,6 @@
 ---
 name: quic-transport
-description: Use when reading or changing core/.../core/quic/ or src/fabric/.../quic/ (QuicBridge, QuicHost, QuicClient, QuicIce, TURN/STUN, kwik, patched NewReno, ticket auth, path recovery, TURN over TCP). Contains the invariants and past relay bugs.
+description: Use when reading or changing src/core/.../core/quic/ or src/fabric/.../quic/ (QuicBridge, QuicHost, QuicClient, QuicIce, TURN/STUN, kwik, patched NewReno, ticket auth, path recovery, TURN over TCP). Contains the invariants and past relay bugs.
 ---
 
 # QUIC transport (module `core`, `src/core/java/kfc/udp/core/quic/`; `QuicBridge` stays in `src/fabric/.../quic/`)
@@ -55,7 +55,7 @@ description: Use when reading or changing core/.../core/quic/ or src/fabric/.../
   (pion, Go — easier to read). Every relay bug so far was behavior these already had: TURN/STUN requests must be
   **retransmitted** (RFC 5389 §7.2.1; RTO 200ms doubling), **438 Stale Nonce → take the new NONCE and resend**
   (coturn expires nonces after 600s by default), and never touch the shared socket's `SO_TIMEOUT` while kwik reads it.
-- **Patched kwik congestion control** (`src/core/java/tech/kwik/core/cc/NewRenoCongestionController.java` — it must live in `core/` (or `src/main`), **never `src/client`**: Loom marks client-source classes client-only and a dedicated Fabric server then fails every QUIC connection with "Cannot load class … in environment type SERVER" (found 2026-11-28), LGPL, a modified copy of kwik 0.11's class): loss cuts cwnd to 4/5 (not 1/2), congestion-avoidance growth ×2, min window 4 packets. Same name/package, so it shadows the bundled original (our classes come first, `duplicatesStrategy = EXCLUDE`). Reason: relay paths with ~1% loss made stock NewReno crouch for too long (stutter). Benchmarked with a lossy UDP proxy harness (1% loss, 60ms RTT: echo median 87→70ms, chunk throughput ~1.7×); a harder bottleneck makes it a bit more tail-latency-prone — don't make it more aggressive without re-measuring. Re-diff against kwik when upgrading it.
+- **Patched kwik congestion control** (`src/core/java/tech/kwik/core/cc/NewRenoCongestionController.java` — it must live in `src/core/`, never in a client-only class set: when it did, a dedicated Fabric server failed every QUIC connection with "Cannot load class … in environment type SERVER" (found 2026-11-28), LGPL, a modified copy of kwik 0.11's class): loss cuts cwnd to 4/5 (not 1/2), congestion-avoidance growth ×2, min window 4 packets. Same name/package, so it shadows the bundled original (our classes come first, `duplicatesStrategy = EXCLUDE`). Reason: relay paths with ~1% loss made stock NewReno crouch for too long (stutter). Benchmarked with a lossy UDP proxy harness (1% loss, 60ms RTT: echo median 87→70ms, chunk throughput ~1.7×); a harder bottleneck makes it a bit more tail-latency-prone — don't make it more aggressive without re-measuring. Re-diff against kwik when upgrading it.
 - **`KwikLog`** — kwik → slf4j adapter (kwik has no default logger). Warnings only; `-Dkfcudp.quic.verbose=true`
   turns on flow/congestion/recovery logs. kwik's "sender is looping in busy wait; got 3 iterations" is benign
   (sub-ms ACK timers round to 0) and is demoted to DEBUG.

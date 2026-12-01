@@ -743,7 +743,7 @@ public class RoomListScreen extends Screen {
 
         // 버스트가 아니면 즉시 올린다 — 평소 UX 는 예전과 완전히 같다.
         // 버스트면 갓 들어온 코드만 잠시 붙잡는다. 단 내가 연 방과 이미 화면에 있는 방은 건드리지 않는다.
-        String myCode = kfc.udp.client.KfcudpClient.activeRoomCode();
+        String myCode = kfc.udp.core.room.HostRoom.activeRoomCode();
         this.held.retainAll(byCode.keySet()); // 붙잡아 둔 사이 닫힌 방은 잊는다
         for (var e : byCode.entrySet()) {
             boolean hold = burst
@@ -792,10 +792,7 @@ public class RoomListScreen extends Screen {
     }
 
     private void rebuildDisplayList() {
-        this.displayList = this.shown.values().stream()
-                .sorted(java.util.Comparator.comparingLong(PublicRoomBrowser.RoomEntry::openedAtMs)
-                        .thenComparing(PublicRoomBrowser.RoomEntry::code))
-                .toList();
+        this.displayList = kfc.udp.core.room.RoomListFilter.sorted(this.shown.values());
     }
 
     /** 잠깐 끊긴 게 아니라 정말 사라진 방인지 — FLICKER_GRACE_MS가 지난 뒤부터 "삭제됨"이다. */
@@ -858,29 +855,7 @@ public class RoomListScreen extends Screen {
         int banVersion = kfc.udp.core.moderation.BanList.banListVersion();
         if (all != this.filterSource || !channel.equals(this.filterChannel)
                 || !this.searchQuery.equals(this.filterQuery) || banVersion != this.filterBanVersion) {
-            String myUuid = this.myUuid();
-            String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
-            List<String> mine = kfc.udp.core.config.P2PConfig.getChannels();
-            boolean mineAnd = kfc.udp.core.config.P2PConfig.isChannelAnd();
-            boolean seesAll = kfc.udp.core.config.P2PConfig.seesAllRooms(); // 기본 채널뿐 = 태그 없음 → 모든 태그의 방
-            List<String> myStreamer = kfc.udp.core.config.P2PConfig.getStreamerChannels();
-            boolean hideOtherVersions = kfc.udp.core.config.P2PConfig.isHideOtherVersions();
-            kfc.udp.core.config.P2PConfig.BroadcastFilter broadcastFilter = kfc.udp.core.config.P2PConfig.getBroadcastFilter();
-            this.filteredRooms = all.stream()
-                    .filter(r -> seesAll || kfc.udp.core.config.P2PConfig.roomVisible(
-                            r.channel(), r.channelAnd(), mine, mineAnd, myStreamer))
-                    .filter(r -> !hideOtherVersions || r.sameVersion())
-                    .filter(r -> switch (broadcastFilter) {
-                        case ALL -> true;
-                        case ALLOWED_ONLY -> kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel());
-                        case DISALLOWED_ONLY -> !kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel());
-                    })
-                    .filter(r -> !kfc.udp.core.moderation.BanList.isPlayerBanned(r.hostUuid()))
-                    .filter(r -> !kfc.udp.core.moderation.BanList.isBannedIn(r.bannedHashes(), r.code(), myUuid))
-                    .filter(r -> q.isEmpty()
-                            || r.title().toLowerCase(Locale.ROOT).contains(q)
-                            || r.hostNickname().toLowerCase(Locale.ROOT).contains(q))
-                    .toList();
+            this.filteredRooms = kfc.udp.core.room.RoomListFilter.filter(all, this.searchQuery, this.myUuid());
             this.filterSource = all;
             this.filterChannel = channel;
             this.filterQuery = this.searchQuery;
@@ -1063,10 +1038,10 @@ public class RoomListScreen extends Screen {
     private void joinRoom(String code) {
         //? if >=26.1 {
         /*assert this.minecraft != null;
-        KfcudpClient.joinRoomByCode(this.minecraft, this, code);
+        kfc.udp.client.room.RoomJoin.joinRoomByCode(this.minecraft, this, code);
         *///?} else {
         assert this.client != null;
-        KfcudpClient.joinRoomByCode(this.client, this, code);
+        kfc.udp.client.room.RoomJoin.joinRoomByCode(this.client, this, code);
         //?}
     }
 
@@ -1435,7 +1410,7 @@ public class RoomListScreen extends Screen {
         RoomActionScreen.open(this, r.hostUuid(), r.hostNickname(), r.code(), r.title());
     }
 
-    /** 들어가려는 방에 내가 차단한 유저가 있을 때(KfcudpClient.joinRoomByCode) — 화면을 바꾸지 않고 이 화면 위에
+    /** 들어가려는 방에 내가 차단한 유저가 있을 때(kfc.udp.client.room.RoomJoin.joinRoomByCode) — 화면을 바꾸지 않고 이 화면 위에
      * 팝업으로 묻는다. "네"면 join을 실행하고, "아니오"·Esc·10초 경과면 그냥 닫혀 방 목록에 남는다. */
     public void confirmBlockedJoin(List<String> names, Runnable join) {
         this.setFocused(null);

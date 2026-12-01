@@ -62,7 +62,7 @@ public final class RoomRoles {
      */
     public static Integer rankOrNull(UUID id) {
         // 방장은 판정 주체라 항상 자기 사본을 쓴다(클래스 주석 참고).
-        if (id == null || !received || kfc.udp.client.KfcudpClient.isRoomActive()) return null;
+        if (id == null || !received || kfc.udp.core.room.HostRoom.isRoomActive()) return null;
         Integer r = ranks.get(id);
         return r == null ? 0 : r;
     }
@@ -99,7 +99,7 @@ public final class RoomRoles {
         // 방장 쪽: 접속자 구성이 바뀌었으니 기존 접속자들에게도 새로 뿌린다(목록이 "접속 중인
         // 등급자"라서 새로 들어온 사람을 기존 접속자도 알아야 한다). 한 틱 미뤄 보낸다.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            if (kfc.udp.client.KfcudpClient.isRoomActive()) server.execute(() -> broadcast(server));
+            if (kfc.udp.core.room.HostRoom.isRoomActive()) server.execute(() -> broadcast(server));
         });
     }
 
@@ -117,7 +117,7 @@ public final class RoomRoles {
      * 그대로 개발자로 보이고, 두 번째 접속부터야 맞게 보이던 원인이다.
      */
     public static void ensureFreshForLogin(MinecraftServer server) {
-        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
+        if (!kfc.udp.core.room.HostRoom.isRoomActive()) return;
         long now = System.currentTimeMillis();
         if (now - lastLoginRefresh < 5_000) { // 접속이 연달아 와도 서버 스레드를 매번 붙들지 않는다(5초 안의 값은 충분히 새롭다) — 등급 목록은 그래도 바로 뿌린다
             broadcast(server);
@@ -128,7 +128,7 @@ public final class RoomRoles {
             broadcast(server);
             // 탭 목록 이름은 접속 시점에 한 번만 계산돼 전송되므로(DevBadgeMixin 주석) 등급이
             // 바뀌면 다시 보내야 옛 배지가 안 남는다.
-            kfc.udp.client.KfcudpClient.kfcudp$refreshTabList(server);
+            kfc.udp.client.room.RoomHosting.kfcudp$refreshTabList(server);
         }));
     }
 
@@ -137,7 +137,7 @@ public final class RoomRoles {
         received = true;
         // 정원·방장 UUID·방송 허용도 같은 패킷에 실려 온다 — 예전엔 kfcudp:capacity: 마커가 따로
         // 날아와서 도착 순서를 신경 써야 했다.
-        kfc.udp.client.KfcudpClient.applyGuestRoomState(state.maxPlayers(), state.hostUuid(), state.allowBroadcast(), state.streamerChannel());
+        kfc.udp.core.room.GuestRoom.applyGuestRoomState(state.maxPlayers(), state.hostUuid(), state.allowBroadcast(), state.streamerChannel());
         // 접속마다 여러 번 오는 값이라 INFO로 찍으면 로그만 지저분해진다 — roles.json이 실제로
         // 바뀌었는지는 Roles의 "[roles] updated"가 알려주므로 여기선 DEBUG로 남긴다.
         LOG.debug("[roles] room state from host: max={} ranks={}", state.maxPlayers(), ranks);
@@ -158,8 +158,8 @@ public final class RoomRoles {
 
     private static P2PNet.RoomState state(java.util.List<UUID> online) {
         return new P2PNet.RoomState(
-                kfc.udp.client.KfcudpClient.getActiveMaxPlayers(),
-                java.util.Objects.requireNonNullElse(kfc.udp.client.KfcudpClient.currentHostUuid(), new UUID(0L, 0L)), // 방이 없을 땐 null — 인코딩이 NPE 로 접속자를 끊었다
+                kfc.udp.core.room.HostRoom.getActiveMaxPlayers(),
+                java.util.Objects.requireNonNullElse(kfc.udp.client.room.RoomHosting.currentHostUuid(), new UUID(0L, 0L)), // 방이 없을 땐 null — 인코딩이 NPE 로 접속자를 끊었다
                 P2PConfig.isAllowBroadcast(),
                 P2PConfig.getStreamerChannel(),
                 rankMap(online));
@@ -168,7 +168,7 @@ public final class RoomRoles {
     // 방장이 아는 최신 모드 버전을 접속자에게 알린다(새 버전 알림의 계기). 이 패킷 종류를 모르는 옛 모드에는 보내지 않는다.
     //? if >=26.1 {
     /*public static void broadcastUpdateHint(MinecraftServer server) {
-        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
+        if (!kfc.udp.core.room.HostRoom.isRoomActive()) return;
         String latest = kfc.udp.core.signaling.ModVersionCheck.latestVersion();
         if (latest.isEmpty()) return;
         P2PNet.UpdateHint hint = new P2PNet.UpdateHint(latest);
@@ -181,7 +181,7 @@ public final class RoomRoles {
     }
 
     public static void broadcast(MinecraftServer server) {
-        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return; // 이 모드의 방이 아니면(바닐라 LAN) 아무것도 보내지 않는다
+        if (!kfc.udp.core.room.HostRoom.isRoomActive()) return; // 이 모드의 방이 아니면(바닐라 LAN) 아무것도 보내지 않는다
         java.util.List<UUID> online = new java.util.ArrayList<>();
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
             online.add(P2PBanManager.profileId(sp.getGameProfile()));
@@ -195,7 +195,7 @@ public final class RoomRoles {
     }
     *///?} else {
     public static void broadcastUpdateHint(MinecraftServer server) {
-        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
+        if (!kfc.udp.core.room.HostRoom.isRoomActive()) return;
         String latest = kfc.udp.core.signaling.ModVersionCheck.latestVersion();
         if (latest.isEmpty()) return;
         P2PNet.UpdateHint hint = new P2PNet.UpdateHint(latest);
@@ -208,7 +208,7 @@ public final class RoomRoles {
     }
 
     public static void broadcast(MinecraftServer server) {
-        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return; // 이 모드의 방이 아니면(바닐라 LAN) 아무것도 보내지 않는다
+        if (!kfc.udp.core.room.HostRoom.isRoomActive()) return; // 이 모드의 방이 아니면(바닐라 LAN) 아무것도 보내지 않는다
         java.util.List<UUID> online = new java.util.ArrayList<>();
         for (ServerPlayerEntity sp : server.getPlayerManager().getPlayerList()) {
             online.add(P2PBanManager.profileId(sp.getGameProfile()));

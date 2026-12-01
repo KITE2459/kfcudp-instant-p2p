@@ -44,10 +44,10 @@ public final class McGame implements ModerationServer, RoomContext {
     }
 
     // ── 방 상태(RoomContext) ─────────────────────────────────────────────────────
-    @Override public boolean roomActive() { return KfcudpClient.isRoomActive(); }
+    @Override public boolean roomActive() { return kfc.udp.core.room.HostRoom.isRoomActive(); }
     @Override public boolean approvalGate() { return P2PConfig.isApprovalGate(); }
-    @Override public UUID hostUuid() { return KfcudpClient.currentHostUuid(); }
-    @Override public String activeGameMode() { return KfcudpClient.getActiveGameMode().name().toLowerCase(Locale.ROOT); }
+    @Override public UUID hostUuid() { return kfc.udp.client.room.RoomHosting.currentHostUuid(); }
+    @Override public String activeGameMode() { return kfc.udp.client.room.RoomHosting.getActiveGameMode().name().toLowerCase(Locale.ROOT); }
 
     // ── 버전과 무관한 서버 일 ────────────────────────────────────────────────────
     @Override public void execute(Runnable r) { server.execute(r); }

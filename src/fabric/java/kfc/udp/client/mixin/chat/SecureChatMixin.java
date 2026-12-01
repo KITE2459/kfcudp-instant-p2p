@@ -26,6 +26,6 @@ public abstract class SecureChatMixin {
     @Inject(method = "shouldEnforceSecureProfile", at = @At("HEAD"), cancellable = true)
     //?}
     private void kfcudp$enforceSigned(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof IntegratedServer && KfcudpClient.isRoomActive()) cir.setReturnValue(true);
+        if ((Object) this instanceof IntegratedServer && kfc.udp.core.room.HostRoom.isRoomActive()) cir.setReturnValue(true);
     }
 }

@@ -37,6 +37,6 @@ public abstract class TransferBlockMixin {
     //?}
         if (QuicBridge.getActiveConnectionUsesRelay() == null) return; // 이 모드의 방에 접속한 동안만
         ci.cancel();
-        KfcudpClient.onTransferBlocked();
+        kfc.udp.client.room.HostCallbacks.onTransferBlocked();
     }
 }

@@ -29,7 +29,7 @@ import java.util.UUID;
 public final class DevBadge {
 
     /** 특혜(방 정원 무시) 스위치 — false면 표시만 남고 특혜는 꺼진다. 인원 수에서 빼주는 특혜는
-     * 없다(등급과 무관하게 전부 센다 — KfcudpClient.activeGuestCount 주석 참고). */
+     * 없다(등급과 무관하게 전부 센다 — kfc.udp.core.room.HostRoom.activeGuestCount 주석 참고). */
     public static final boolean PERKS_ENABLED = true;
 
     private DevBadge() {}
@@ -40,9 +40,9 @@ public final class DevBadge {
         return isP2pSessionActive() && viaTunnelOrHost(id) && (roleSuffix(id) != null || isHostPlayer(id));
     }
 
-    /** 지금 이 클라이언트 기준으로 이 UUID가 방장인지 — KfcudpClient.currentHostUuid 클래스 주석 참고. */
+    /** 지금 이 클라이언트 기준으로 이 UUID가 방장인지 — kfc.udp.client.room.RoomHosting.currentHostUuid 클래스 주석 참고. */
     public static boolean isHostPlayer(UUID id) {
-        return id != null && id.equals(kfc.udp.client.KfcudpClient.currentHostUuid());
+        return id != null && id.equals(kfc.udp.client.room.RoomHosting.currentHostUuid());
     }
 
     /** 방 정원을 무시하고 들어온다(개발자·서포터) — 들어간 뒤엔 등급과 무관하게 한 자리를
@@ -105,7 +105,7 @@ public final class DevBadge {
     }
 
     /**
-     * 지금 실제로 instant-p2p로 통신 중인지 — 내가 Custom Room으로 방을 열었거나(KfcudpClient.isRoomActive),
+     * 지금 실제로 instant-p2p로 통신 중인지 — 내가 Custom Room으로 방을 열었거나(kfc.udp.core.room.HostRoom.isRoomActive),
      * 커스텀 방에 접속자로 들어간 상태(QuicBridge.getActiveConnectionUsesRelay)일 때만 true다.
      * <p>
      * DevNameMixin/DevBadgeMixin이 이걸로 표시 여부를 가른다 — 이게 없으면 그냥 연 싱글플레이·LAN이나 이 모드와
@@ -118,12 +118,12 @@ public final class DevBadge {
      * (BanList.connectionTypeOf != null). 접속자 쪽(방장이 아님)은 방장이 보낸 등급 목록이 이미 걸러 놓았으니 그대로 둔다.
      */
     public static boolean viaTunnelOrHost(UUID id) {
-        if (!kfc.udp.client.KfcudpClient.isRoomActive()) return true;
+        if (!kfc.udp.core.room.HostRoom.isRoomActive()) return true;
         return isHostPlayer(id) || kfc.udp.core.moderation.BanList.connectionTypeOf(id) != null;
     }
 
     public static boolean isP2pSessionActive() {
-        return kfc.udp.client.KfcudpClient.isRoomActive()
+        return kfc.udp.core.room.HostRoom.isRoomActive()
                 || kfc.udp.core.quic.QuicBridge.getActiveConnectionUsesRelay() != null;
     }
 

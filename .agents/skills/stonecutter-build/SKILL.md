@@ -1,6 +1,6 @@
 ---
 name: stonecutter-build
-description: Use when building, switching Minecraft versions, adding a new version, or touching Stitcher //? splits, build.gradle.kts, build-26x.gradle.kts, CI matrix, or the jar dependency bundling.
+description: Use when building, switching Minecraft versions, adding a new version, or touching Stitcher //? splits, the gradle/ build scripts, CI matrix, or the jar dependency bundling.
 ---
 
 # Multi-version build (Stonecutter)
@@ -42,7 +42,7 @@ Two eras are wired up: 1.21–1.21.11 (obfuscated, Yarn, `gradle/build-fabric-1.
 (unobfuscated, Mojang mappings, `gradle/build-fabric-26x.gradle.kts`, Java 25). Stitcher splits in `src/` are written
 relative to the 1.21.5 active source, so a new 1.21.x patch mostly compiles as-is and only needs a split
 where an API really changed (e.g. `ClickEvent`/`HoverEvent` became records in 1.21.5 — see
-`KfcudpClient.kfcudp$copyOnClick`). Each jar's `minecraft` dependency is pinned to its exact version.
+`room/McClient.kfcudp$copyOnClick`). Each jar's `minecraft` dependency is pinned to its exact version.
 Keep the CI matrix in `.github/workflows/build.yml` in sync with `settings.gradle.kts`.
 
 ## Build & run (single version / day-to-day dev)

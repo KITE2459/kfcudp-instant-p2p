@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  * "다시 보지 않기"를 체크한 채로 계속하기를 눌러야만 {@code setDismissed}가 불린다 — 체크만
  * 하고 취소를 누르면(즉 실제로 그 액션을 하지 않았으면) 저장하지 않는다. 계속하기를 누르면
  * {@code onAccept} 실행 *전에* 먼저 부모 화면으로 돌아간다 — 예를 들어 방 접속은 그 시점의
- * "현재 화면"이 RoomListScreen이어야만 차단 유저 확인 팝업이 뜨는데(KfcudpClient.joinRoomByCode
+ * "현재 화면"이 RoomListScreen이어야만 차단 유저 확인 팝업이 뜨는데(kfc.udp.client.room.RoomJoin.joinRoomByCode
  * 참고), 이 화면이 떠 있는 채로 접속을 시작하면 그 확인이 깨진다.
  */
 public class SafetyWarningScreen extends Screen {

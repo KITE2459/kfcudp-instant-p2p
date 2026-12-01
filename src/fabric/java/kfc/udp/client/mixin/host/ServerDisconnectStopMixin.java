@@ -45,7 +45,7 @@ public abstract class ServerDisconnectStopMixin {
     @Inject(method = "onDisconnect", at = @At("HEAD"))
     private void kfcudp$closeRoomBeforeHostDisconnect(DisconnectionDetails details, CallbackInfo ci) {
         if (isSingleplayerOwner()) {
-            KfcudpClient.kfcudp$onWorldStopping((net.minecraft.client.server.IntegratedServer) server);
+            kfc.udp.client.room.RoomHosting.kfcudp$onWorldStopping((net.minecraft.client.server.IntegratedServer) server);
         }
     }
     *///?} else {
@@ -58,7 +58,7 @@ public abstract class ServerDisconnectStopMixin {
     @Inject(method = "onDisconnected", at = @At("HEAD"))
     private void kfcudp$closeRoomBeforeHostDisconnect(DisconnectionInfo info, CallbackInfo ci) {
         if (isHost()) {
-            KfcudpClient.kfcudp$onWorldStopping((net.minecraft.server.integrated.IntegratedServer) server);
+            kfc.udp.client.room.RoomHosting.kfcudp$onWorldStopping((net.minecraft.server.integrated.IntegratedServer) server);
         }
     }
     //?}

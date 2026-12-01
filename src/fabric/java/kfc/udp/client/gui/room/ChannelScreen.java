@@ -40,7 +40,7 @@ import java.util.List;
  * 적는 칸이라 지금 적고 있는 마지막 이름(마지막 쉼표 뒤)으로 찾고, 고르면(↑↓·Enter 또는 클릭) 그 이름을 바꿔 넣고 쉼표를 붙여 다음 이름을 바로
  * 적게 한다. 목록은 마법사와 같은 부품(StreamerDropdown)이다.
  * <p>
- * 적용을 누르면 저장하고, 공개 중인 방이 있으면 새 채널로 다시 공지한다(KfcudpClient.republishForChannelChange).
+ * 적용을 누르면 저장하고, 공개 중인 방이 있으면 새 채널로 다시 공지한다(kfc.udp.client.room.RoomHosting.republishForChannelChange).
  * <p>
  * 세로 위치는 설명이 몇 줄로 접히는지, 두 칸에 칩이 몇 줄 들어가는지에 맞춰 {@link #computeLayout}이 위에서부터 빈틈 없이 계산한다. 칩 줄 수가 바뀌면
  * tick 이 아래 위젯만 옮긴다(화면을 다시 짜지 않아 입력 중인 칸의 포커스가 안 풀린다).
@@ -213,10 +213,10 @@ public class ChannelScreen extends Screen {
         P2PConfig.setStreamerChannel(this.streamerText);
         //? if >=26.1 {
         /*assert this.minecraft != null;
-        KfcudpClient.republishForChannelChange(this.minecraft);
+        kfc.udp.client.room.RoomHosting.republishForChannelChange(this.minecraft);
         *///?} else {
         assert this.client != null;
-        KfcudpClient.republishForChannelChange(this.client);
+        kfc.udp.client.room.RoomHosting.republishForChannelChange(this.client);
         //?}
         if (this.parent instanceof RoomListScreen list) list.onChannelsChanged();
         this.closeScreen();

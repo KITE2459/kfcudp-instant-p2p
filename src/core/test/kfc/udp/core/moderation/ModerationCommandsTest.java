@@ -149,4 +149,33 @@ class ModerationCommandsTest {
         assertEquals(0, cmd.admit(out, "Alice", 2));
         assertEquals("cmd.unadmit_none", last());
     }
+
+    @Test
+    void 화이트리스트_추가_중복_삭제와_후보() {
+        WhiteList.load();
+        for (String n : List.copyOf(WhiteList.whitelist.values()).stream().map(o -> o.get("name").getAsString()).toList()) WhiteList.removePlayer(n);
+        FakeGame.P a = g.add("Alice", 0, 0, 0);
+        assertEquals(0, cmd.whitelistList(out));
+        assertEquals(1, cmd.whitelistAdd(out, "alice"));
+        assertEquals("cmd.wl_added", last());
+        assertFalse(cmd.whitelistCandidates().contains(a.name));
+        assertEquals(0, cmd.whitelistAdd(out, "Alice"));
+        assertEquals("cmd.wl_already", last());
+        assertEquals(1, cmd.whitelistList(out));
+        assertEquals(1, cmd.whitelistRemove(out, "ALICE"));
+        assertEquals(0, cmd.whitelistRemove(out, "Alice"));
+        assertEquals("cmd.wl_not", last());
+        assertEquals(0, cmd.whitelistAdd(out, "Nobody"));
+        assertEquals("cmd.player_not_found", last());
+    }
+
+    @Test
+    void 자동완성_후보는_방장과_이미_그_상태인_사람을_뺀다() {
+        FakeGame.P a = g.add("Alice", 0, 0, 0);
+        g.add("Bob", 0, 0, 0);
+        g.ops.add(a.id);
+        assertEquals(List.of("Bob"), cmd.opCandidates());
+        assertEquals(List.of("Alice", "Bob"), cmd.banCandidates());
+        assertEquals(3, cmd.onlineNames().size());
+    }
 }
