@@ -48,15 +48,10 @@ import java.util.concurrent.TimeUnit;
 public final class UpdateNotifier {
 
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-update");
-    private static final long HINT_MIN_GAP_MS = 60_000;
     /** 타이틀·싱글플레이 주기 확인 — 시험할 때는 -Dkfcudp.update.poll.sec=<초> 로 줄인다. */
     private static final long POLL_SEC = Long.getLong("kfcudp.update.poll.sec", 600);
 
-    /** 마지막으로 토스트를 띄운 버전(클라이언트 스레드 전용). */
-    private static String announced = "";
-    private static volatile long lastHintMs;
-    /** 마지막으로 알린 시각 — 힌트와 관문(방 열기·접속)이 거의 동시에 와도 채팅·토스트를 두 번 띄우지 않게(클라이언트 스레드 전용). */
-    private static long lastAnnounceMs;
+    private static final kfc.udp.core.update.UpdateAlerts ALERTS = new kfc.udp.core.update.UpdateAlerts();
     /** 채팅의 [업데이트]를 눌렀다 — 다음 틱에 업데이트 로그 화면을 연다(명령이 끝나며 채팅 화면이 닫히는 것과 겹치지 않게). */
     private static volatile boolean openRequested;
 
@@ -93,11 +88,7 @@ public final class UpdateNotifier {
 
     /** 서버·방장이 "새 버전이 있을 수 있다"고 알렸다 — 분당 한 번까지만 서버에 확인하고, 새 버전이면 알린다. 어느 스레드에서든 부른다. */
     public static void hint(String why) {
-        long now = System.currentTimeMillis();
-        synchronized (UpdateNotifier.class) {
-            if (now - lastHintMs < HINT_MIN_GAP_MS) return;
-            lastHintMs = now;
-        }
+        if (!ALERTS.takeHint(System.currentTimeMillis())) return;
         LOG.info("[update] 새 버전 신호({}) — 서버에 확인한다", why);
         ModVersionCheck.checkAsync(() -> onClient(UpdateNotifier::announce));
     }
@@ -134,11 +125,7 @@ public final class UpdateNotifier {
         boolean pending = ModVersionCheck.updatePending();
         kfc.udp.core.update.UpdateManifest m = ModVersionCheck.update();
         String v = m != null ? m.version() : ModVersionCheck.latestVersion();
-        boolean fresh = !v.equals(announced);
-        long now = System.currentTimeMillis();
-        if (fresh || (always && now - lastAnnounceMs > 5_000)) {
-            announced = v;
-            lastAnnounceMs = now;
+        if (ALERTS.takeAnnounce(v, always, System.currentTimeMillis())) {
             StreamerRelay.toast("instant-p2p.update.toast_title", "instant-p2p.update.toast_body", v);
             kfc.udp.client.room.HostCallbacks.notifyUpdateChat();
             LOG.info("[update] 새 버전 {} 을 알렸다 (서명 확인됨={})", v, pending);

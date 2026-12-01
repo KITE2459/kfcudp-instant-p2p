@@ -260,20 +260,15 @@ public class KfcudpClient implements ClientModInitializer {
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             kfc.udp.client.moderation.AdmitGate.onJoin(server, handler.player); // 켜 둔 방이면 새 접속자는 관전으로 시작한다
             kfc.udp.core.hostlog.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
-            activeGuestCount++;
-            if (activePublicRoom) {
-                QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
-            }
+            guestCount(1);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             kfc.udp.client.chatguard.ChatGuard.forget(P2PBanManager.profileId(handler.player.getGameProfile())); // 채팅 도배 기록은 나가면 지운다
             kfc.udp.client.moderation.AdmitGate.onLeave(server, P2PBanManager.profileId(handler.player.getGameProfile()));
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
-            activeGuestCount = Math.max(0, activeGuestCount - 1);
+            guestCount(-1);
             kfc.udp.core.hostlog.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
-            if (activePublicRoom) {
-                QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
-            }
+
         });
 
         // 커스텀 방(quic)으로 접속한 경우 월드 진입 시점에 직결인지 중계인지 알려준다.
@@ -294,14 +289,14 @@ public class KfcudpClient implements ClientModInitializer {
             // 과거 버전이면 알린다 — 서버에 지금 물어보고(UpdateNotifier.gate) 답이 오면 채팅·토스트로.
             kfc.udp.client.update.UpdateNotifier.gate(); // 서버에 지금 물어보고 새 버전이면 채팅·토스트
             // 제작자·서포터·방송인이면 바로 아래에 본인 안내를 한 줄 더 — 나한테만 보인다.
-            String roleKey = DevBadge.roleMessageKey(client.player.getUUID());
+            String roleKey = kfc.udp.core.room.Ranks.messageKey(client.player.getUUID());
             if (roleKey != null) {
                 net.minecraft.network.chat.MutableComponent line = Component.translatable(roleKey);
-                // 특혜가 꺼져 있으면(DevBadge.PERKS_ENABLED) 괄호도 안 붙인다 — 안내와 실제가 달라지면 안 된다.
-                if (DevBadge.hasPerk(client.player.getUUID())) line.append(Component.translatable("instant-p2p.msg.perk_note"));
+                // 특혜가 꺼져 있으면(Ranks.PERKS_ENABLED) 괄호도 안 붙인다 — 안내와 실제가 달라지면 안 된다.
+                if (kfc.udp.core.room.Ranks.hasPerk(client.player.getUUID())) line.append(Component.translatable("instant-p2p.msg.perk_note"));
                 // 등급자(개발자·서포터·방송인 전부, ExpelManager.priority>0) 전원에게 공통 안내 —
                 // 플레이어 차단 화면에서 강퇴·임시밴 권한이 있다는 걸 접속 즉시 알려준다.
-                if (kfc.udp.client.moderation.ExpelManager.priority(client.player.getUUID()) > 0) {
+                if (kfc.udp.core.room.Ranks.priority(client.player.getUUID()) > 0) {
                     line.append(Component.translatable("instant-p2p.msg.expel_note"));
                 }
                 client.player.sendSystemMessage(line);
@@ -514,20 +509,15 @@ public class KfcudpClient implements ClientModInitializer {
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             kfc.udp.client.moderation.AdmitGate.onJoin(server, handler.player); // 켜 둔 방이면 새 접속자는 관전으로 시작한다
             kfc.udp.core.hostlog.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
-            activeGuestCount++;
-            if (activePublicRoom) {
-                QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
-            }
+            guestCount(1);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             kfc.udp.client.chatguard.ChatGuard.forget(P2PBanManager.profileId(handler.player.getGameProfile())); // 채팅 도배 기록은 나가면 지운다
             kfc.udp.client.moderation.AdmitGate.onLeave(server, P2PBanManager.profileId(handler.player.getGameProfile()));
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
-            activeGuestCount = Math.max(0, activeGuestCount - 1);
+            guestCount(-1);
             kfc.udp.core.hostlog.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
-            if (activePublicRoom) {
-                QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
-            }
+
         });
 
         // 커스텀 방(quic)으로 접속한 경우 월드 진입 시점에 직결인지 중계인지 알려준다.
@@ -548,14 +538,14 @@ public class KfcudpClient implements ClientModInitializer {
             // 과거 버전이면 알린다 — 서버에 지금 물어보고(UpdateNotifier.gate) 답이 오면 채팅·토스트로.
             kfc.udp.client.update.UpdateNotifier.gate(); // 서버에 지금 물어보고 새 버전이면 채팅·토스트
             // 제작자·서포터·방송인이면 바로 아래에 본인 안내를 한 줄 더 — 나한테만 보인다.
-            String roleKey = DevBadge.roleMessageKey(client.player.getUuid());
+            String roleKey = kfc.udp.core.room.Ranks.messageKey(client.player.getUuid());
             if (roleKey != null) {
                 net.minecraft.text.MutableText line = Text.translatable(roleKey);
-                // 특혜가 꺼져 있으면(DevBadge.PERKS_ENABLED) 괄호도 안 붙인다 — 안내와 실제가 달라지면 안 된다.
-                if (DevBadge.hasPerk(client.player.getUuid())) line.append(Text.translatable("instant-p2p.msg.perk_note"));
+                // 특혜가 꺼져 있으면(Ranks.PERKS_ENABLED) 괄호도 안 붙인다 — 안내와 실제가 달라지면 안 된다.
+                if (kfc.udp.core.room.Ranks.hasPerk(client.player.getUuid())) line.append(Text.translatable("instant-p2p.msg.perk_note"));
                 // 등급자(개발자·서포터·방송인 전부, ExpelManager.priority>0) 전원에게 공통 안내 —
                 // 플레이어 차단 화면에서 강퇴·임시밴 권한이 있다는 걸 접속 즉시 알려준다.
-                if (kfc.udp.client.moderation.ExpelManager.priority(client.player.getUuid()) > 0) {
+                if (kfc.udp.core.room.Ranks.priority(client.player.getUuid()) > 0) {
                     line.append(Text.translatable("instant-p2p.msg.expel_note"));
                 }
                 client.player.sendMessage(line, false);

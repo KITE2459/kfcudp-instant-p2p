@@ -659,177 +659,28 @@ public class RoomListScreen extends Screen {
      * 클래스 주석 참고) — 애초에 접속이 안 되는 상대는 안 보여준다. 차단은 양방향
      * (내가 차단한 방장의 방 / 나를 차단한 방장의 방)이라 두 줄로 나눠서 건다
      * (P2PBanManager 클래스 주석 참고). */
-    // 방 목록 갱신 — 항상 서버 목록을 그대로 따라간다(새 방은 바로 들어온다). 사라진 방은 바로 빼지 않는다 — 인원이
-    // 바뀔 때 방장이 재공지하느라 잠깐(보통 1초 안) 끊겼다 다시 붙으므로 FLICKER_GRACE_MS 동안은 원래대로 두고, 그 뒤로도
-    // 없으면 "삭제됨"으로 표시만 하고 자리에 남긴다. 마우스가 목록 밖에 있거나 목록을 스크롤할 때 뺀다(cleanupRemoved) —
-    // 고르려던 방이 멋대로 자리를 옮기지 않게. 정렬은 연 시각 순(오래된 방이 앞)이라 새 방은 뒤에 붙는다.
-    // 단 질문이 바뀐 뒤의 첫 답(새 기준 — 검색어·필터·새로고침·화면 복귀)은 통째로 갈아 끼운다. 그 답에 없는 방은 닫힌 게 아니라
-    // 범위(처음 30개) 밖으로 밀렸을 수 있어서 "삭제됨"을 붙이면 안 된다(PublicRoomBrowser 클래스 주석).
-    private static final long FLICKER_GRACE_MS = 1_500;
+    /** 지금 보여 줄 방(새 방 붙잡기·삭제됨 표시)은 {@link kfc.udp.core.room.RoomListState} 가 정한다. */
+    private final kfc.udp.core.room.RoomListState listState = new kfc.udp.core.room.RoomListState();
 
-    /**
-     * 새 방을 붙잡아 두는 시간 — <b>무더기로 쏟아질 때만</b> 적용한다.
-     * <p>
-     * 처음에는 새 방을 전부 이 시간만큼 지연시켰는데, 정상 사용자 전원이 대가를 치렀다(방을 열어도
-     * 자기 방이 몇 초 안 보이고, 바로 부른 친구도 못 찾는다는 피드백). 트롤의 특징은 "한꺼번에
-     * 많이"이지 "새로 생긴 것" 자체가 아니므로, 버스트일 때만 보류한다.
-     * 되돌리려면 {@code -Dkfcudp.roomlist.holdms=0}.
-     */
-    private static final long NEW_ROOM_HOLD_MS =
-            Long.getLong("kfcudp.roomlist.holdms", 4_000);
-    /** 이 시간 안에 새 코드가 {@link #BURST_THRESHOLD}개 넘게 들어오면 버스트로 본다. */
-    private static final long BURST_WINDOW_MS = 10_000;
-    /** 정상적으로 방이 이만큼 동시에 새로 열리는 일은 거의 없다. 넘으면 보류를 켠다. */
-    private static final int BURST_THRESHOLD = 5;
-    /** 마지막으로 목록에 반영한 서버 답과 그 방들(코드 → 정보). */
-    private PublicRoomBrowser.Snapshot liveSnap;
-    private java.util.Map<String, PublicRoomBrowser.RoomEntry> liveByCode = java.util.Map.of();
-    /** 지금 보여주는 방(살아 있는 방 + 삭제됨 표시 방) — 코드 → 마지막으로 받은 정보. */
-    private final java.util.Map<String, PublicRoomBrowser.RoomEntry> shown = new java.util.HashMap<>();
-    /** 버스트라 잠시 붙잡아 둔 방 — shown에는 없다. 목록이 그대로여도 NEW_ROOM_HOLD_MS가 지나면 올린다(holdUntil). */
-    private final java.util.Set<String> held = new java.util.HashSet<>();
-    /** held 중 가장 먼저 풀리는 시각, 없으면 0. */
-    private long holdUntil;
-    private final java.util.Map<String, Long> missingSince = new java.util.HashMap<>();
-    /** 코드별 첫 관측 시각 — 버스트일 때 NEW_ROOM_HOLD_MS 를 넘긴 방만 목록에 올린다. */
-    private final java.util.Map<String, Long> firstSeen = new java.util.HashMap<>();
-    /** 최근 새 코드가 들어온 시각들 — 버스트 판정용(BURST_WINDOW_MS 안의 개수만 센다). */
-    private final java.util.ArrayDeque<Long> newCodeTimes = new java.util.ArrayDeque<>();
-    private List<PublicRoomBrowser.RoomEntry> displayList = List.of();
-
-    /** 보여줄 목록 — 구성이 바뀔 때만 새 리스트를 만들어서, 참조가 같으면 내용도 같다(필터 캐시가 이걸 믿는다). */
     private List<PublicRoomBrowser.RoomEntry> displayRooms() {
-        PublicRoomBrowser.Snapshot snap = this.browser.snapshot();
-        // 질문이 바뀌어 새 답을 기다리는 중이면 옛 질문의 답으로 고치지 않고 지금 목록을 그대로 둔다.
-        if (snap.baseline() != this.browser.baseline()) return this.displayList;
-        long now = System.currentTimeMillis();
-        if (snap == this.liveSnap) {
-            // 같은 답이어도 붙잡아 둔 방은 시간이 되면 올린다 — 예전엔 목록이 바뀔 때만 다시 계산해서, 조용한 서버에서는 끝내 안 떴다.
-            if (this.holdUntil == 0 || now < this.holdUntil) return this.displayList;
-            this.releaseHeld(now);
-            this.rebuildDisplayList();
-            return this.displayList;
-        }
-        PublicRoomBrowser.Snapshot prev = this.liveSnap;
-        this.liveSnap = snap;
-        java.util.Map<String, PublicRoomBrowser.RoomEntry> byCode = new java.util.HashMap<>();
-        for (PublicRoomBrowser.RoomEntry r : snap.rooms()) byCode.put(r.code(), r);
-        this.liveByCode = byCode;
-
-        if (prev == null || prev.baseline() != snap.baseline()) {
-            // 새 기준의 첫 답 — 그대로 갈아 끼운다. 빠진 방은 범위 밖일 수 있어 "삭제됨"을 붙이지 않고, 새로 보이는 방도 새로 열린 게
-            // 아니라 원래 있던 방이라 붙잡지 않는다(화면을 열 때 30개가 한꺼번에 들어와도 버스트가 아니다).
-            this.shown.clear();
-            this.shown.putAll(byCode);
-            this.missingSince.clear();
-            this.held.clear();
-            this.holdUntil = 0;
-            this.firstSeen.keySet().retainAll(byCode.keySet());
-            for (String code : byCode.keySet()) this.firstSeen.putIfAbsent(code, now);
-            this.rebuildDisplayList();
-            return this.displayList;
-        }
-
-        // 같은 질문의 새 답. 끝까지 스크롤해 범위가 늘었으면 새로 보이는 방은 원래 있던 방이라 버스트로 세지 않는다.
-        boolean extended = snap.limit() > prev.limit();
-        // 새로 본 코드를 기록하고, 최근 창 안에 몰려 들어왔는지 본다.
-        for (String code : byCode.keySet()) {
-            if (this.firstSeen.putIfAbsent(code, now) == null && !extended) this.newCodeTimes.addLast(now);
-        }
-        while (!this.newCodeTimes.isEmpty() && now - this.newCodeTimes.peekFirst() > BURST_WINDOW_MS) {
-            this.newCodeTimes.removeFirst();
-        }
-        boolean burst = !extended && NEW_ROOM_HOLD_MS > 0 && this.newCodeTimes.size() > BURST_THRESHOLD;
-
-        // 버스트가 아니면 즉시 올린다 — 평소 UX 는 예전과 완전히 같다.
-        // 버스트면 갓 들어온 코드만 잠시 붙잡는다. 단 내가 연 방과 이미 화면에 있는 방은 건드리지 않는다.
-        String myCode = kfc.udp.core.room.HostRoom.activeRoomCode();
-        this.held.retainAll(byCode.keySet()); // 붙잡아 둔 사이 닫힌 방은 잊는다
-        for (var e : byCode.entrySet()) {
-            boolean hold = burst
-                    && !e.getKey().equals(myCode)
-                    && !this.shown.containsKey(e.getKey())
-                    && now - this.firstSeen.get(e.getKey()) < NEW_ROOM_HOLD_MS;
-            if (hold) {
-                this.held.add(e.getKey());
-            } else {
-                this.held.remove(e.getKey());
-                this.shown.put(e.getKey(), e.getValue());
-            }
-        }
-        this.holdUntil = this.nextRelease();
-        for (var e : this.shown.entrySet()) {
-            PublicRoomBrowser.RoomEntry latest = byCode.get(e.getKey());
-            if (latest != null) {
-                e.setValue(latest);
-                this.missingSince.remove(e.getKey());
-            } else {
-                this.missingSince.putIfAbsent(e.getKey(), now);
-            }
-        }
-        this.rebuildDisplayList();
-        return this.displayList;
+        return this.listState.update(this.browser.snapshot(), this.browser.baseline(), System.currentTimeMillis(), kfc.udp.core.room.HostRoom.activeRoomCode());
     }
 
-    /** 보류 시간이 지난 방을 올린다(같은 답 안에서). */
-    private void releaseHeld(long now) {
-        for (var it = this.held.iterator(); it.hasNext(); ) {
-            String code = it.next();
-            if (now - this.firstSeen.get(code) < NEW_ROOM_HOLD_MS) continue;
-            it.remove();
-            this.shown.put(code, this.liveByCode.get(code));
-        }
-        this.holdUntil = this.nextRelease();
-    }
-
-    private long nextRelease() {
-        long next = 0;
-        for (String code : this.held) {
-            long at = this.firstSeen.get(code) + NEW_ROOM_HOLD_MS;
-            if (next == 0 || at < next) next = at;
-        }
-        return next;
-    }
-
-    private void rebuildDisplayList() {
-        this.displayList = kfc.udp.core.room.RoomListFilter.sorted(this.shown.values());
-    }
-
-    /** 잠깐 끊긴 게 아니라 정말 사라진 방인지 — FLICKER_GRACE_MS가 지난 뒤부터 "삭제됨"이다. */
     private boolean isRemoved(String code) {
-        Long since = this.missingSince.get(code);
-        return since != null && System.currentTimeMillis() - since >= FLICKER_GRACE_MS;
+        return this.listState.isRemoved(code, System.currentTimeMillis());
     }
 
     /** 채널 설정 화면에서 적용을 눌렀을 때 — 새 채널들로 처음부터 다시 받고 보이던 목록은 비운다. */
     void onChannelsChanged() {
         this.browser.restart();
-        this.shown.clear();
-        this.missingSince.clear();
-        this.firstSeen.clear();
-        this.newCodeTimes.clear();
-        this.held.clear();
-        this.holdUntil = 0;
-        this.liveSnap = null;
-        this.liveByCode = java.util.Map.of();
-        this.displayList = List.of();
+        this.listState.clear();
         this.scrollRow = 0;
         this.selectedCode = null;
     }
 
     /** "삭제됨" 방을 목록에서 뺀다 — 마우스가 목록 밖에 있을 때(trackListHover)와 스크롤할 때. */
     private void cleanupRemoved() {
-        boolean changed = false;
-        var it = this.missingSince.entrySet().iterator();
-        while (it.hasNext()) {
-            var e = it.next();
-            if (!this.isRemoved(e.getKey())) continue;
-            this.shown.remove(e.getKey());
-            this.firstSeen.remove(e.getKey()); // 다시 뜨면 보류를 처음부터 다시 받는다
-            it.remove();
-            changed = true;
-        }
-        if (changed) this.rebuildDisplayList();
+        this.listState.cleanupRemoved(System.currentTimeMillis());
     }
 
     /** 서버 질문에 실리는 설정(방송 필터·버전 숨기기)의 마지막 값 — 바뀌면 서버에 곧바로 다시 묻는다. */
@@ -964,7 +815,7 @@ public class RoomListScreen extends Screen {
         java.util.UUID me = net.minecraft.client.MinecraftClient.getInstance().getSession().getUuidOrNull();
         //?}
         boolean full = r.maxPlayers() > 0 && r.currentPlayers() >= r.maxPlayers();
-        if (!full || me == null || !kfc.udp.client.DevBadge.hasPerk(me)
+        if (!full || me == null || !kfc.udp.core.room.Ranks.hasPerk(me)
                 || kfc.udp.core.config.P2PConfig.isCapacityBypassWarningDismissed()) {
             this.confirmBroadcastThenJoin(r);
             return;
@@ -1021,7 +872,7 @@ public class RoomListScreen extends Screen {
         this.checking = null;
         this.checkingCode = null;
         if (Boolean.FALSE.equals(listed)) {
-            this.missingSince.put(code, 0L);
+            this.listState.markRemoved(code);
             this.browser.pollNow();
             return;
         }
@@ -1094,7 +945,7 @@ public class RoomListScreen extends Screen {
     /** 매 프레임 — 마우스가 방 목록 밖에 있으면 "삭제됨" 방을 정리한다. 목록 위에 있는 동안은 그대로 둬서 누르려던
      * 순간 칸이 밀리지 않는다(예전엔 이 정리를 '삭제된 방 정리' 버튼으로 손수 했다). */
     private void trackListHover(int mouseX, int mouseY) {
-        if (!this.missingSince.isEmpty() && !this.inListArea(mouseX, mouseY)) this.cleanupRemoved();
+        if (this.listState.hasMissing() && !this.inListArea(mouseX, mouseY)) this.cleanupRemoved();
     }
 
     /** [필터] 버튼에 붙는 켜 둔 조건 수 — 태그·채널(기본 채널이 아니면), 방송 필터(전체가 아니면), 다른 버전 숨기기. */
@@ -1128,12 +979,7 @@ public class RoomListScreen extends Screen {
     private void onRefresh() {
         this.refreshReadyAt = System.currentTimeMillis() + REFRESH_COOLDOWN_MS;
         if (this.refreshButton != null) this.refreshButton.active = false;
-        this.shown.clear();
-        this.missingSince.clear();
-        this.held.clear();
-        this.holdUntil = 0;
-        this.liveSnap = null;
-        this.displayList = List.of();
+        this.listState.refresh();
         this.scrollRow = 0;
         this.browser.refresh();
         this.refreshRooms();

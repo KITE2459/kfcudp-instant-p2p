@@ -220,7 +220,7 @@ public final class PauseMenu {
             // 역할 판정·순서·색은 전부 DevBadge에 맡긴다 — 여기서 직접 3분기를 늘어놓았다가
             // 개발자 → 방송인 → 서포터 순이 되어, 서포터 겸 방송인에게 "스트리머"라고 떴다
             // (DevBadge.roleSuffix 주석 참고).
-            String roleKey = me == null ? null : DevBadge.rolePauseKey(me);
+            String roleKey = me == null ? null : kfc.udp.core.room.Ranks.pauseKey(me);
             if (roleKey != null) {
                 ChatFormatting roleColor = DevBadge.roleColor(me);
                 net.minecraft.client.gui.components.StringWidget roleText =
@@ -232,7 +232,7 @@ public final class PauseMenu {
                 // 개발자·서포터는 인원수 무시 특혜 설명까지 같이(특혜가 꺼져 있으면 그 줄은 안 붙인다 —
                 // 안내와 실제가 달라지면 안 된다), 셋 다 공통으로 추방(ExpelManager) 안내를 붙인다.
                 Component tooltipText = Component.translatable("instant-p2p.pause.expel_tooltip");
-                if (DevBadge.hasPerk(me)) {
+                if (kfc.udp.core.room.Ranks.hasPerk(me)) {
                     tooltipText = Component.translatable("instant-p2p.pause.role_tooltip")
                             .copy().append(Component.literal("\n")).append(tooltipText);
                 }
@@ -411,7 +411,7 @@ public final class PauseMenu {
             // 접속자가 제작자·서포터·방송인이면 역할을 표시한다 — 본인 화면에만 보인다.
             java.util.UUID me = client.player == null ? null : client.player.getUuid();
             // 역할 판정·순서·색은 전부 DevBadge에 맡긴다(DevBadge.roleSuffix 주석 참고).
-            String roleKey = me == null ? null : DevBadge.rolePauseKey(me);
+            String roleKey = me == null ? null : kfc.udp.core.room.Ranks.pauseKey(me);
             if (roleKey != null) {
                 Formatting roleColor = DevBadge.roleColor(me);
                 net.minecraft.client.gui.widget.TextWidget roleText =
@@ -423,7 +423,7 @@ public final class PauseMenu {
                 // 개발자·서포터는 인원수 무시 특혜 설명까지 같이(특혜가 꺼져 있으면 그 줄은 안 붙인다 —
                 // 안내와 실제가 달라지면 안 된다), 셋 다 공통으로 추방(ExpelManager) 안내를 붙인다.
                 Text tooltipText = Text.translatable("instant-p2p.pause.expel_tooltip");
-                if (DevBadge.hasPerk(me)) {
+                if (kfc.udp.core.room.Ranks.hasPerk(me)) {
                     tooltipText = Text.translatable("instant-p2p.pause.role_tooltip")
                             .copy().append(Text.literal("\n")).append(tooltipText);
                 }

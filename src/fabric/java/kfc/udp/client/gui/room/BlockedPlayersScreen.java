@@ -163,7 +163,7 @@ public class BlockedPlayersScreen extends Screen {
      * </ul>
      */
     private boolean showProtectionLine() {
-        if (!this.online || !kfc.udp.client.DevBadge.isP2pSessionActive()) return false;
+        if (!this.online || !kfc.udp.core.room.Ranks.inP2pSession()) return false;
         //? if >=26.1 {
         /*net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         java.util.UUID me = mc.player == null ? null : mc.player.getUUID();
@@ -267,48 +267,16 @@ public class BlockedPlayersScreen extends Screen {
 
     /** 검색어가 든 닉네임만 남긴다(대소문자 무시) — 비었으면 원본을 그대로 돌려준다. */
     private List<BanList.BannedEntry> filtered() {
-        String q = this.searchQuery.trim().toLowerCase(java.util.Locale.ROOT);
-        if (q.isEmpty()) return this.allEntries;
-        List<BanList.BannedEntry> hit = this.allEntries.stream()
-                .filter(e -> e.name().toLowerCase(java.util.Locale.ROOT).contains(q))
-                .toList();
-        if (hit.isEmpty()) {
-            // 목록에 없는 이름이면 모장에서 찾아 그 계정을 보여 준다(차단용 — 같이 플레이한 기록이 없으면 신고는 안 된다).
-            BanList.BannedEntry m = kfc.udp.core.signaling.MojangLookup.find(this.searchQuery, this.queryChangedAt);
-            if (m != null) return List.of(m);
-        }
-        return hit;
+        return kfc.udp.core.room.PlayerListView.search(this.allEntries, this.searchQuery, this.queryChangedAt);
     }
 
     /** 밴 목록이 바뀌었을 때만 다시 읽고, 현재 스크롤 열에 맞춰 칸마다 항목과 좌표를 채운다(열 우선). */
     private void refreshGrid() {
-        if (this.online) {
-            // 지금 접속한 사람 먼저, 그다음 이미 차단해서 나간(온라인 목록엔 없는) 사람을 이어붙인다 —
-            // 버튼을 "플레이어 차단"/"차단 목록" 둘로 나누지 않고 한 화면에서 다 보이게. 매 tick 다시
-            // 계산하는데 한 방 인원 + 밴 목록 둘 다 가벼워서 문제없다.
-            List<BanList.BannedEntry> live = this.onlinePlayers();
-            java.util.Set<String> liveUuids = live.stream().map(BanList.BannedEntry::uuid)
-                    .collect(java.util.stream.Collectors.toSet());
-            this.onlineUuids = liveUuids;
-            this.showKickColumn = myPriority() > 0;
-            // 이 접속 동안 같이 있었다가 나간 사람도 남긴다(SessionRoster) — 신고·차단할 수 있게.
-            List<BanList.BannedEntry> offlineSeen = kfc.udp.core.room.SessionRoster.offline(liveUuids);
-            java.util.Set<String> shown = java.util.stream.Stream.concat(live.stream(), offlineSeen.stream())
-                    .map(BanList.BannedEntry::uuid).collect(java.util.stream.Collectors.toSet());
-            List<BanList.BannedEntry> offlineBanned = BanList.listBannedPlayers().stream()
-                    .filter(e -> !shown.contains(e.uuid()))
-                    .sorted(java.util.Comparator.comparing(BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
-                    .toList();
-            this.allEntries = java.util.stream.Stream.of(live, offlineSeen, offlineBanned).flatMap(List::stream).toList();
-        } else {
-            // 차단한 사람 + 최근에 같이 플레이한 사람(차단 안 한) — 방을 나온 뒤에도 여기서 신고·차단할 수 있다.
-            List<BanList.BannedEntry> banned = BanList.listBannedPlayers();
-            java.util.Set<String> bannedUuids = banned.stream().map(BanList.BannedEntry::uuid).collect(java.util.stream.Collectors.toSet());
-            this.allEntries = java.util.stream.Stream.concat(banned.stream(),
-                    kfc.udp.core.room.SessionRoster.offline(bannedUuids).stream()).toList();
-            this.onlineUuids = java.util.Set.of();
-            this.showKickColumn = false;
-        }
+        kfc.udp.core.room.PlayerListView.View view = this.online
+                ? kfc.udp.core.room.PlayerListView.inRoom() : kfc.udp.core.room.PlayerListView.blockedAndRecent();
+        this.allEntries = view.entries();
+        this.onlineUuids = view.onlineUuids();
+        this.showKickColumn = this.online && myPriority() > 0;
         this.entries = this.filtered();
         this.nameW = CELL_W - 6 - HEAD_SIZE - HEAD_GAP - (3 + BLOCK_BTN) - (this.showKickColumn ? (3 + BLOCK_BTN) : 0)
                 - (3 + BLOCK_BTN); // 신고 버튼 자리
@@ -392,29 +360,21 @@ public class BlockedPlayersScreen extends Screen {
      * 아무 일이 안 일어나는 버튼이 생긴다. 이런 대상엔 강퇴 버튼 대신 이유를 알려주는 표시를 박는다.
      */
     private boolean isImmune(BanList.BannedEntry e) {
-        if (!kfc.udp.client.DevBadge.isP2pSessionActive()) return false; // 면역·역할 표시는 instant-p2p 방에서만
+        if (!kfc.udp.core.room.Ranks.inP2pSession()) return false; // 면역·역할 표시는 instant-p2p 방에서만
         return isHostEntry(e)
-                || myPriority() <= kfc.udp.client.moderation.ExpelManager.priority(entryUuid(e));
+                || myPriority() <= kfc.udp.core.room.Ranks.priority(entryUuid(e));
     }
 
     /** 면역 표시의 아이콘 — 방장은 📶, 등급자는 이름 뒤에 붙는 것과 같은 배지(DevBadge.decorate). */
     private static String immuneGlyph(BanList.BannedEntry e) {
         if (isHostEntry(e)) return "📶";
-        return switch (kfc.udp.client.moderation.ExpelManager.priority(entryUuid(e))) {
-            case 3 -> "🛠";
-            case 2 -> "💬";
-            default -> "🎧";
-        };
+        return kfc.udp.core.room.Ranks.emoji(kfc.udp.core.room.Ranks.suffix(entryUuid(e)));
     }
 
     /** 면역 표시의 색 — DevBadge.decorate의 역할별 색(초록/하늘/금/빨강)과 똑같이 맞춘다. */
     private static int immuneColor(BanList.BannedEntry e) {
         if (isHostEntry(e)) return 0xFF55FF55;
-        return switch (kfc.udp.client.moderation.ExpelManager.priority(entryUuid(e))) {
-            case 3 -> 0xFF55FFFF;
-            case 2 -> 0xFFFFAA00;
-            default -> 0xFFFF5555;
-        };
+        return kfc.udp.core.room.Ranks.argb(kfc.udp.core.room.Ranks.suffix(entryUuid(e)));
     }
 
     /** 면역 표시 툴팁 — "호스트는/개발자는/… 강퇴할 수 없습니다". */
@@ -433,11 +393,7 @@ public class BlockedPlayersScreen extends Screen {
     //?}
 
     private static String roleNameKey(BanList.BannedEntry e) {
-        return switch (kfc.udp.client.moderation.ExpelManager.priority(entryUuid(e))) {
-            case 3 -> "instant-p2p.role.dev";
-            case 2 -> "instant-p2p.role.supporter";
-            default -> "instant-p2p.role.streamer";
-        };
+        return "instant-p2p.role." + kfc.udp.core.room.Ranks.suffix(entryUuid(e));
     }
 
     /** 내 등급 — 0이면(무등급) 강퇴 버튼도, 제목·안내 문구의 "스트리머 보호 활성" 표시도 안 뜬다.
@@ -543,10 +499,6 @@ public class BlockedPlayersScreen extends Screen {
         kfc.udp.client.moderation.ExpelManager.requestExpel(targetUuid, name); // 개발자·서포터·방송인이면 즉시 추방 요청
     }
 
-    /** 같은 월드의 다른 플레이어(나 제외), 이름순 — 읽는 곳은 SessionRoster 하나다(버전별 분기도 거기 있다). */
-    private List<BanList.BannedEntry> onlinePlayers() {
-        return kfc.udp.core.room.SessionRoster.online();
-    }
 
     /** UUID → 세션 서버에서 가져온(실패하면 이름만 채운 대체) 프로필 — 지금 접속해 있지 않은
      * 대상의 진짜 스킨을 그리려면 이게 있어야 한다(빈 프로필로는 항상 기본 스킨만 나온다). 한

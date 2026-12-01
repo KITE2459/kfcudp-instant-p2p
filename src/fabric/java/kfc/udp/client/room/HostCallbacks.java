@@ -124,6 +124,11 @@ public final class HostCallbacks {
         c.execute(() -> c.setScreenAndShow(new RoomListScreen(kfcudp$currentScreen(c))));
     }
 
+    public static void devOpenPlayers() {
+        Minecraft c = Minecraft.getInstance();
+        c.execute(() -> c.setScreenAndShow(new kfc.udp.client.gui.room.BlockedPlayersScreen(null, true)));
+    }
+
     public static void devJoinRoom(String code) {
         Minecraft c = Minecraft.getInstance();
         joinRoomByCode(c, kfcudp$currentScreen(c), code);
@@ -199,6 +204,11 @@ public final class HostCallbacks {
     public static void devOpenRoomList() { // 방 목록 화면을 바로 연다(DevAuto roomlist) — 화면 모양을 스크린샷으로 볼 때
         MinecraftClient c = MinecraftClient.getInstance();
         c.execute(() -> c.setScreen(new RoomListScreen(c.currentScreen)));
+    }
+
+    public static void devOpenPlayers() {
+        MinecraftClient c = MinecraftClient.getInstance();
+        c.execute(() -> c.setScreen(new kfc.udp.client.gui.room.BlockedPlayersScreen(null, true)));
     }
 
     public static void devJoinRoom(String code) {

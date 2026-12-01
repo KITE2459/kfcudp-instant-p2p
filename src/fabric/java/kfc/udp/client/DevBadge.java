@@ -10,6 +10,7 @@ import net.minecraft.util.Formatting;
 //?}
 
 import java.util.UUID;
+import kfc.udp.core.room.Ranks;
 
 /**
  * 모드 제작자·서포터 표시 — 제작자는 하늘색 " 🛠", 서포터는 금색 " 💬"을 이름 뒤에 붙인다. 붙이는 방식은 이 클래스 하나로 통일한다.
@@ -28,80 +29,18 @@ import java.util.UUID;
  */
 public final class DevBadge {
 
-    /** 특혜(방 정원 무시) 스위치 — false면 표시만 남고 특혜는 꺼진다. 인원 수에서 빼주는 특혜는
-     * 없다(등급과 무관하게 전부 센다 — kfc.udp.core.room.HostRoom.activeGuestCount 주석 참고). */
-    public static final boolean PERKS_ENABLED = true;
 
     private DevBadge() {}
 
     /** 이름에 배지가 붙는 대상 전체 — 개발자·서포터·방송인·방장. hasPerk와 달리 방 정원 특혜는 안 준다. */
     public static boolean shouldDecorate(UUID id) {
         // instant-p2p 방에 있을 때만 — 싱글플레이·바닐라 LAN·일반 서버에서는 배지를 아예 만들지 않는다
-        return isP2pSessionActive() && viaTunnelOrHost(id) && (roleSuffix(id) != null || isHostPlayer(id));
+        return Ranks.inP2pSession() && viaTunnelOrHost(id) && (Ranks.suffix(id) != null || isHostPlayer(id));
     }
 
     /** 지금 이 클라이언트 기준으로 이 UUID가 방장인지 — kfc.udp.client.room.RoomHosting.currentHostUuid 클래스 주석 참고. */
     public static boolean isHostPlayer(UUID id) {
         return id != null && id.equals(kfc.udp.client.room.RoomHosting.currentHostUuid());
-    }
-
-    /** 방 정원을 무시하고 들어온다(개발자·서포터) — 들어간 뒤엔 등급과 무관하게 한 자리를
-     * 그대로 차지한다. 등급 판정은 {@link #roleSuffix} 하나만 거치므로, 방에 있는 동안은
-     * 방장이 내려준 등급이 여기에도 그대로 반영된다. */
-    public static boolean hasPerk(UUID id) {
-        if (!PERKS_ENABLED) return false;
-        String suffix = roleSuffix(id);
-        return "dev".equals(suffix) || "supporter".equals(suffix);
-    }
-
-    /**
-     * 역할 번역 키 접미사 — {@code "dev"}/{@code "supporter"}/{@code "streamer"}, 셋 다 아니면 null.
-     * <p>
-     * <b>역할 우선순위(개발자 &gt; 서포터 &gt; 방송인)를 정하는 곳은 여기 하나뿐이다.</b> 한 사람이
-     * 여러 역할을 동시에 가질 수 있어서(서포터이면서 방송인 등) 이 순서가 화면마다 어긋나면 같은
-     * 사람이 화면마다 다른 역할로 보인다 — 실제로 ESC 일시정지 화면만 개발자 → 방송인 → 서포터
-     * 순으로 복붙돼 있어서, 서포터 겸 방송인에게 "스트리머"라고 떴다. 새로 역할을 쓰는 곳이
-     * 생기면 직접 isDev/isSupporter/isStreamer를 늘어놓지 말고 이걸 쓸 것.
-     * {@code ExpelManager.priority}(3/2/1)도 같은 순서다.
-     */
-    public static String roleSuffix(UUID id) {
-        // 접속자로 남의 방에 있는 동안은 방장이 내려준 등급이 먼저다 — 판정하는 쪽(방장)과 그리는
-        // 쪽(나)이 서로 다른 roles.json 사본을 보면 화면과 실제가 어긋난다(RoomRoles 클래스 주석).
-        Integer pushed = kfc.udp.client.room.RoomRoles.rankOrNull(id);
-        if (pushed != null) {
-            return switch (pushed) {
-                case 3 -> "dev";
-                case 2 -> "supporter";
-                case 1 -> "streamer";
-                default -> null;
-            };
-        }
-        if (kfc.udp.core.room.Roles.isDev(id)) return "dev";
-        if (kfc.udp.core.room.Roles.isSupporter(id)) return "supporter";
-        if (kfc.udp.core.room.Roles.isStreamer(id)) return "streamer";
-        return null;
-    }
-
-    /** 접속 직후 본인에게만 띄우는 안내 문구의 번역 키 — 해당 없으면 null. */
-    public static String roleMessageKey(UUID id) {
-        String suffix = roleSuffix(id);
-        return suffix == null ? null : "instant-p2p.msg.you_are_" + suffix;
-    }
-
-    /** ESC 일시정지 화면의 역할 표기 번역 키 — 해당 없으면 null(=표기 안 함). */
-    public static String rolePauseKey(UUID id) {
-        if (!isP2pSessionActive()) return null; // ESC 화면의 역할 표기도 instant-p2p 방에서만
-        String suffix = roleSuffix(id);
-        return suffix == null ? null : "instant-p2p.pause.role_" + suffix;
-    }
-
-    /** 이름 뒤에 붙는 역할 이모지 — {@link #roleSuffix} 기준. */
-    private static String roleEmoji(String suffix) {
-        return switch (suffix) {
-            case "dev" -> "🛠";
-            case "supporter" -> "💬";
-            default -> "🎧";
-        };
     }
 
     /**
@@ -122,15 +61,10 @@ public final class DevBadge {
         return isHostPlayer(id) || kfc.udp.core.moderation.BanList.connectionTypeOf(id) != null;
     }
 
-    public static boolean isP2pSessionActive() {
-        return kfc.udp.core.room.HostRoom.isRoomActive()
-                || kfc.udp.core.quic.QuicBridge.getActiveConnectionUsesRelay() != null;
-    }
-
     //? if >=26.1 {
     /*// 역할 색 — 이름 뒤 배지와 ESC 화면 표기가 같은 색을 쓰게 한다.
     public static ChatFormatting roleColor(UUID id) {
-        String suffix = roleSuffix(id);
+        String suffix = Ranks.suffix(id);
         if (suffix == null) return ChatFormatting.WHITE;
         return switch (suffix) {
             case "dev" -> ChatFormatting.AQUA;
@@ -140,18 +74,18 @@ public final class DevBadge {
     }
 
     public static Component decorate(UUID id, Component name) {
-        if (!isP2pSessionActive() || !viaTunnelOrHost(id)) return name; // 배지를 그리는 모든 곳(이름표·채팅·탭·차단 화면 제목)이 여기를 지난다 — instant-p2p 방이 아니면, 그리고 터널이 아니라 LAN 으로 직접 들어온 사람이면 붙이지 않는다
+        if (!Ranks.inP2pSession() || !viaTunnelOrHost(id)) return name; // 배지를 그리는 모든 곳(이름표·채팅·탭·차단 화면 제목)이 여기를 지난다 — instant-p2p 방이 아니면, 그리고 터널이 아니라 LAN 으로 직접 들어온 사람이면 붙이지 않는다
         // 방장이면 등급 배지 대신 방장 표시 하나만 — 등급자가 자기 방을 열었을 때 둘 다 붙어
         // 지저분해 보이는 걸 막는다(예: 개발자가 방장이면 "🛠 📶"가 아니라 "📶"만).
         if (isHostPlayer(id)) return name.copy().append(Component.literal(" 📶").withStyle(ChatFormatting.GREEN));
-        String suffix = roleSuffix(id);
+        String suffix = Ranks.suffix(id);
         if (suffix == null) return name;
-        return name.copy().append(Component.literal(" " + roleEmoji(suffix)).withStyle(roleColor(id)));
+        return name.copy().append(Component.literal(" " + Ranks.emoji(suffix)).withStyle(roleColor(id)));
     }
     *///?} else {
     /** 역할 색 — 이름 뒤 배지와 ESC 화면 표기가 같은 색을 쓰게 한다. */
     public static Formatting roleColor(UUID id) {
-        String suffix = roleSuffix(id);
+        String suffix = Ranks.suffix(id);
         if (suffix == null) return Formatting.WHITE;
         return switch (suffix) {
             case "dev" -> Formatting.AQUA;
@@ -161,13 +95,13 @@ public final class DevBadge {
     }
 
     public static Text decorate(UUID id, Text name) {
-        if (!isP2pSessionActive() || !viaTunnelOrHost(id)) return name; // 배지를 그리는 모든 곳(이름표·채팅·탭·차단 화면 제목)이 여기를 지난다 — instant-p2p 방이 아니면, 그리고 터널이 아니라 LAN 으로 직접 들어온 사람이면 붙이지 않는다
+        if (!Ranks.inP2pSession() || !viaTunnelOrHost(id)) return name; // 배지를 그리는 모든 곳(이름표·채팅·탭·차단 화면 제목)이 여기를 지난다 — instant-p2p 방이 아니면, 그리고 터널이 아니라 LAN 으로 직접 들어온 사람이면 붙이지 않는다
         // 방장이면 등급 배지 대신 방장 표시 하나만 — 등급자가 자기 방을 열었을 때 둘 다 붙어
         // 지저분해 보이는 걸 막는다(예: 개발자가 방장이면 "🛠 📶"가 아니라 "📶"만).
         if (isHostPlayer(id)) return name.copy().append(Text.literal(" 📶").formatted(Formatting.GREEN));
-        String suffix = roleSuffix(id);
+        String suffix = Ranks.suffix(id);
         if (suffix == null) return name;
-        return name.copy().append(Text.literal(" " + roleEmoji(suffix)).formatted(roleColor(id)));
+        return name.copy().append(Text.literal(" " + Ranks.emoji(suffix)).formatted(roleColor(id)));
     }
     //?}
 }

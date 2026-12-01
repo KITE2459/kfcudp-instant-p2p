@@ -3,7 +3,7 @@ import kfc.udp.core.moderation.ExpelFlow;
 import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.room.P2PNet;
-import kfc.udp.core.room.Roles;
+import kfc.udp.core.room.Ranks;
 import kfc.udp.client.room.RoomRoles;
 import kfc.udp.core.util.JsonFiles;
 import kfc.udp.core.config.P2PConfig;
@@ -107,19 +107,6 @@ public final class ExpelManager {
      * (방장을 내보낼 방법이 없다 — 클래스 주석 참고). */
     public static final int HOST_PRIORITY = ExpelFlow.HOST_PRIORITY;
 
-    /** 개발자 3 &gt; 서포터 2 &gt; 방송인 1 &gt; 무등급 0. 역할 판정·우선순위는 DevBadge.roleSuffix
-     * 하나만 쓴다 — 순서를 여기 한 벌 더 적어두면 또 어긋난다(그쪽 주석 참고). */
-    public static int priority(UUID id) {
-        if (id == null) return 0;
-        String suffix = kfc.udp.client.DevBadge.roleSuffix(id);
-        if (suffix == null) return 0;
-        return switch (suffix) {
-            case "dev" -> 3;
-            case "supporter" -> 2;
-            default -> 1;
-        };
-    }
-
     /**
      * 지금 붙어 있는 방에서 실제로 먹히는 등급 — 방송인(1)의 추방·강퇴 권한은 "방송 허용" 방에서만
      * 산다(스트리머 보호가 목적이니 방송을 안 하는 방에선 줄 이유가 없다). 비허용 방에 들어간
@@ -130,20 +117,7 @@ public final class ExpelManager {
      * 개발자·서포터는 방송 허용과 무관하다.
      */
     public static int effectivePriority(UUID id) {
-        // 방장은 등급이 없어도 최상위 — 화면에도 강퇴 열이 뜨고 아무도 면역이 아니게 된다.
-        if (kfc.udp.client.DevBadge.isHostPlayer(id)) return HOST_PRIORITY;
-        int p = priority(id);
-        return p == 1 && !streamerEntitled(id) ? 0 : p;
-    }
-
-    /**
-     * 방송인(등급 1)의 이 방 안 권한 조건 — <b>방송 허용</b>이 켜져 있고, 방장이 건 <b>스트리머 채널</b>이 이 방송인의 치지직 채널 이름과
-     * 같을 때만. 이름은 서버가 서명한 roles 의 값({@link Roles#streamerName})이라 방송인 본인이 말한 값이 아니다(수동 등록 방송인은 이름이 없어 권한이 없다).
-     * 접속자 쪽은 방장이 내려준 채널과 자기 roles 사본으로 화면만 맞춘다 — 실제 판정은 방장({@link #handleRequest})이 자기 값으로 다시 한다.
-     */
-    public static boolean streamerEntitled(UUID id) {
-        if (!kfc.udp.core.room.GuestRoom.isBroadcastAllowedHere()) return false;
-        return P2PConfig.streamerListHas(kfc.udp.core.room.GuestRoom.roomStreamerChannelHere(), Roles.streamerName(id));
+        return Ranks.effectivePriority(id, kfc.udp.client.DevBadge.isHostPlayer(id), HOST_PRIORITY);
     }
 
     /** 방 설정(스트리머 채널 등)이 바뀌었을 때 방장이 접속자 전원에게 방 상태를 다시 내려보낸다 — 방이 안 열려 있으면 아무 일도 안 한다. */
@@ -193,9 +167,9 @@ public final class ExpelManager {
             server.execute(() -> flow(server).dispatch(me, action, target));
             return;
         }
-        if (!kfc.udp.client.DevBadge.isP2pSessionActive()) return;
+        if (!kfc.udp.core.room.Ranks.inP2pSession()) return;
         UUID me = myUuid();
-        if (me == null || priority(me) == 0) return;
+        if (me == null || Ranks.priority(me) == 0) return;
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new P2PNet.Moderation(action, target));
     }
 
@@ -256,8 +230,8 @@ public final class ExpelManager {
         McGame game = AdmitGate.game(server);
         if (flowInstance == null) flowInstance = new ExpelFlow(game, new ExpelFlow.Room() {
             @Override public boolean roomActive() { return kfc.udp.core.room.HostRoom.isRoomActive(); }
-            @Override public int priority(UUID id) { return ExpelManager.priority(id); }
-            @Override public boolean streamerEntitled(UUID id) { return ExpelManager.streamerEntitled(id); }
+            @Override public int priority(UUID id) { return Ranks.priority(id); }
+            @Override public boolean streamerEntitled(UUID id) { return Ranks.streamerEntitled(id); }
             @Override public void broadcastRoomState() { RoomRoles.broadcast(activeServer); }
         });
         return flowInstance;

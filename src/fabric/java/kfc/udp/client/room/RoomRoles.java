@@ -1,4 +1,5 @@
 package kfc.udp.client.room;
+import kfc.udp.core.room.Ranks;
 import kfc.udp.core.room.Roles;
 
 import kfc.udp.client.moderation.ExpelManager;
@@ -48,30 +49,8 @@ public final class RoomRoles {
 
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-roles");
 
-    /** 방장이 알려준 등급 — uuid → 1~3. 등급 0은 안 실려오므로 키가 없으면 0이다. */
-    private static volatile Map<UUID, Integer> ranks = Map.of();
-    /** 마커를 한 번이라도 받았는지. 등급자가 아무도 없는 방(빈 목록)과 "아직 못 받음"을 구분해야 한다 —
-     * 못 받았으면 로컬 {@link Roles}로 폴백해야 하고, 빈 목록이면 전원 0으로 확정해야 한다. */
-    private static volatile boolean received = false;
 
     private RoomRoles() {}
-
-    /**
-     * 방장이 알려준 등급, 또는 <b>아직 모르면 null</b>(로컬 {@link Roles}를 쓰라는 뜻).
-     * {@code DevBadge.roleSuffix}가 이걸 먼저 보고, null일 때만 로컬 사본으로 넘어간다.
-     */
-    public static Integer rankOrNull(UUID id) {
-        // 방장은 판정 주체라 항상 자기 사본을 쓴다(클래스 주석 참고).
-        if (id == null || !received || kfc.udp.core.room.HostRoom.isRoomActive()) return null;
-        Integer r = ranks.get(id);
-        return r == null ? 0 : r;
-    }
-
-    /** 접속이 끊기면 다음 방에서 남의 등급을 물려쓰지 않게 비운다. */
-    public static void clear() {
-        ranks = Map.of();
-        received = false;
-    }
 
     // ── 접속자 쪽: 마커를 채팅에 안 띄우고 가로채 저장 ───────────────────────────
 
@@ -79,7 +58,7 @@ public final class RoomRoles {
     public static void register() {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
                 P2PNet.RoomState.ID, (payload, context) -> apply(payload));
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Ranks.clear());
         // 방장이 아는 최신 모드 버전 — 새 버전 알림의 계기(UpdateNotifier). 서명된 매니페스트는 내가 서버에서 직접 확인한다.
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
                 P2PNet.UpdateHint.ID, (payload, context) -> kfc.udp.client.update.UpdateNotifier.onHostHint(payload.latest()));
@@ -133,28 +112,16 @@ public final class RoomRoles {
     }
 
     private static void apply(P2PNet.RoomState state) {
-        ranks = state.ranks();
-        received = true;
+        Ranks.receive(state.ranks());
         // 정원·방장 UUID·방송 허용도 같은 패킷에 실려 온다 — 예전엔 kfcudp:capacity: 마커가 따로
         // 날아와서 도착 순서를 신경 써야 했다.
         kfc.udp.core.room.GuestRoom.applyGuestRoomState(state.maxPlayers(), state.hostUuid(), state.allowBroadcast(), state.streamerChannel());
         // 접속마다 여러 번 오는 값이라 INFO로 찍으면 로그만 지저분해진다 — roles.json이 실제로
         // 바뀌었는지는 Roles의 "[roles] updated"가 알려주므로 여기선 DEBUG로 남긴다.
-        LOG.debug("[roles] room state from host: max={} ranks={}", state.maxPlayers(), ranks);
+        LOG.debug("[roles] room state from host: max={} ranks={}", state.maxPlayers(), state.ranks());
     }
 
     // ── 방장 쪽: 목록을 만들어 접속자 전원에게 뿌린다 ────────────────────────────
-
-    /** 등급 0은 목록에 넣지 않는다 — 받는 쪽은 키가 없으면 0으로 읽는다({@link #rankOrNull}). */
-    private static Map<UUID, Integer> rankMap(java.util.List<UUID> online) {
-        Map<UUID, Integer> out = new LinkedHashMap<>();
-        for (UUID id : online) {
-            if (!kfc.udp.client.DevBadge.viaTunnelOrHost(id)) continue; // LAN 으로 직접 들어온 사람의 등급은 접속자들에게 알리지 않는다
-            int rank = ExpelManager.priority(id); // 방장이므로 자기 Roles 사본으로 계산된다
-            if (rank > 0) out.put(id, rank);
-        }
-        return out;
-    }
 
     private static P2PNet.RoomState state(java.util.List<UUID> online) {
         return new P2PNet.RoomState(
@@ -162,7 +129,7 @@ public final class RoomRoles {
                 java.util.Objects.requireNonNullElse(kfc.udp.client.room.RoomHosting.currentHostUuid(), new UUID(0L, 0L)), // 방이 없을 땐 null — 인코딩이 NPE 로 접속자를 끊었다
                 P2PConfig.isAllowBroadcast(),
                 P2PConfig.getStreamerChannel(),
-                rankMap(online));
+                Ranks.rankMap(online, kfc.udp.client.DevBadge::viaTunnelOrHost));
     }
 
     // 방장이 아는 최신 모드 버전을 접속자에게 알린다(새 버전 알림의 계기). 이 패킷 종류를 모르는 옛 모드에는 보내지 않는다.

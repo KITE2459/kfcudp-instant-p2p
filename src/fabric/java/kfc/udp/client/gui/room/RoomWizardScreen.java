@@ -300,7 +300,7 @@ public class RoomWizardScreen extends Screen {
     }
 
     private boolean hasTag(String t) {
-        return this.tags.stream().anyMatch(t::equalsIgnoreCase);
+        return kfc.udp.core.room.TagInput.has(this.tags, t);
     }
 
     private void onTagInput(String text) {
@@ -321,28 +321,9 @@ public class RoomWizardScreen extends Screen {
         this.addTags(t);
     }
 
-    // 쉼표로 여러 개 — 규칙은 P2PConfig.parseChannels 와 같되, 길이 초과·중복·개수 초과는 조용히 자르지 않고 알려 준다.
     private void addTags(String raw) {
-        String msg = "";
-        for (String part : raw.split(",")) {
-            String v = part.trim();
-            if (v.startsWith("#")) v = v.substring(1).trim();
-            if (v.isEmpty()) continue;
-            if (this.tags.size() >= P2PConfig.MAX_CHANNELS) {
-                msg = tr("instant-p2p.wizard.tags.err.full", P2PConfig.MAX_CHANNELS);
-                break;
-            }
-            if (v.length() > P2PConfig.MAX_CHANNEL_LENGTH) {
-                msg = tr("instant-p2p.wizard.tags.err.long", P2PConfig.MAX_CHANNEL_LENGTH);
-                continue;
-            }
-            if (this.hasTag(v)) {
-                msg = tr("instant-p2p.wizard.tags.err.dup", v);
-                continue;
-            }
-            this.tags.add(v);
-        }
-        this.tagError = msg;
+        kfc.udp.core.room.TagInput.Error err = kfc.udp.core.room.TagInput.add(this.tags, raw);
+        this.tagError = err == null ? "" : tr(err.key(), err.arg());
         this.refreshChipFields();
     }
 

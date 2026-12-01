@@ -34,7 +34,7 @@ public final class SignSnapshot {
     /** 한 번만 부른다(KfcudpClient 초기화). */
     public static void register() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> {
-            if (!inWorld() || !kfc.udp.client.DevBadge.isP2pSessionActive()) { // 방을 떠나면 지운다
+            if (!inWorld() || !kfc.udp.core.room.Ranks.inP2pSession()) { // 방을 떠나면 지운다
                 SignHistory.clear();
                 tickCount = 0;
                 return;

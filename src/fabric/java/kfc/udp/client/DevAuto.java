@@ -141,6 +141,7 @@ public final class DevAuto {
             }
             case "@sim" -> simTick = 1; // 시험용 간판·책 놓기를 다시(방장에게 명령 권한이 생긴 뒤)
             case "@wait" -> { }
+            case "@players" -> kfc.udp.client.room.HostCallbacks.devOpenPlayers(); // 신고/차단 화면 — 모양을 그림으로 볼 때
             default -> LOG.warn("[dev-auto] 모르는 동작: {}", step);
         }
     }

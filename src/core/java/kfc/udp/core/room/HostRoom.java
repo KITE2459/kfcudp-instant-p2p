@@ -26,6 +26,12 @@ public final class HostRoom {
 
     private HostRoom() {}
 
+    /** 방장이 아닌 사람이 들어왔다/나갔다 — 공개 방이면 목록의 인원(방장 포함)을 다시 알린다. */
+    public static void guestCount(int delta) {
+        activeGuestCount = Math.max(0, activeGuestCount + delta);
+        if (activePublicRoom) kfc.udp.core.quic.QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
+    }
+
     public static boolean isRoomActive() { return activeInviteCode != null; }
 
     /** 내가 열어 둔 방 코드(없으면 null) — 방 목록이 내 방은 숨기지 않게 쓴다. */

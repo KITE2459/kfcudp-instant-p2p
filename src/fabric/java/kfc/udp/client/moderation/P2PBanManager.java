@@ -552,7 +552,7 @@ public class P2PBanManager {
         LoginGate.Refusal no = LoginGate.check(profileId(profile), profileName(profile), address, new LoginGate.Room() {
             @Override public boolean isHost(UUID id, String name) { return P2PBanManager.isHost(server, profile); }
             @Override public void refreshRoles() { RoomRoles.ensureFreshForLogin(server); }
-            @Override public boolean hasPerk(UUID id) { return kfc.udp.client.DevBadge.hasPerk(id); }
+            @Override public boolean hasPerk(UUID id) { return kfc.udp.core.room.Ranks.hasPerk(id); }
             @Override public int countedPlayers() { return P2PBanManager.countedPlayers(server); }
         });
         if (no == null) return null;
