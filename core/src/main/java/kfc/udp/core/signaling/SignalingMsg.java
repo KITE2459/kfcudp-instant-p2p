@@ -9,7 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * VILLASframework signaling 서버 메시지 빌드/파싱 유틸.
+ * 시그널링 서버 메시지 빌드/파싱 유틸 — 서버가 VILLASframework signaling 을 고쳐 쓴 것이라 메시지 모양이 그 스키마(원래 이름 VillasMsg)다.
+ * {@code field}/{@code object} 는 REST 응답(HTTP JSON)을 읽는 데도 쓰는 가벼운 JSON 필드 추출기다.
  * <p>
  * 서버(cmd/server, pkg/msg.go) 스키마:
  * <pre>
@@ -25,7 +26,7 @@ import java.util.List;
  * 주의: 서버 수신 한도 4096바이트(maxMessageSize), 접속 직후 클라이언트가
  * signals 메시지({} 가능)를 1회 먼저 보내야 하며, 릴레이 메시지에는 발신자 정보가 없다.
  */
-public final class VillasMsg {  // QUIC 전송도 같은 시그널링을 쓴다 — WebRTC 전용이 아니다
+public final class SignalingMsg {  // QUIC 전송도 같은 시그널링을 쓴다 — WebRTC 전용이 아니다
 
     /** 접속 직후 보내는 signals 초기 메시지 */
     public static String hello() { return "{}"; }
@@ -183,5 +184,5 @@ public final class VillasMsg {  // QUIC 전송도 같은 시그널링을 쓴다 
                 .replace("\r\n", "\\r\\n").replace("\n", "\\n").replace("\r", "\\r");
     }
 
-    private VillasMsg() {}
+    private SignalingMsg() {}
 }

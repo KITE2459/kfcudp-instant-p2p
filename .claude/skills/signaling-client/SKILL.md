@@ -14,7 +14,7 @@ description: "Use when changing the mod-side signaling/room code (rendezvous, P2
   description/candidate. A missing room fails in <1s (`no-host`). Per-room/per-IP/per-joiner caps bound the
   reflection surface. (Before 1.4 this used open VILLAS lobby/pair sessions where anyone with the code could read
   sids, inject a fake fingerprint or harvest candidates.) Public-room lobbies still use VILLAS sessions via
-  `WebSocketClient`/`VillasMsg`.
+  `WebSocketClient`/`SignalingMsg`.
 - **`P2PConfig`** — endpoints and flags. Signaling is **`wss://kite-private-cloud.kro.kr`** (behind Caddy);
   STUN/TURN are hardcoded to the same host. All overridable via `-Dkfcudp.*`
   (`signaling`, `stun`, `turn`, `turn.user`, `turn.pass`, `ice.relayonly`, `quic.srflxonly`, `quic.verbose`).

@@ -1,7 +1,7 @@
 # 모드 릴리스 — v* 태그를 올리면 17개 버전과 통합 jar 를 빌드해 GitHub Release "초안"을 만든다. 공개 버튼은 사람이 누른다.
 # 태그는 stonecutter.properties.toml 의 mod.version 과 같아야 한다(v1.6.5 ↔ mod.version = "1.6.5"), 다르면 멈춘다.
 # 초안에 붙는 것: versions/all/instant-p2p-<버전>.jar 와 SHA256SUMS, 그리고 자동 업데이트용 update-manifest.json·update-manifest.sig.
-# 게임 안 릴리스 노트(src/main/resources/assets/instant-p2p/changelog.json)의 맨 위 항목이 이 버전이고 ko·en 이 둘 다 있어야 한다 — 없으면 멈춘다.
+# 게임 안 릴리스 노트(resources/assets/instant-p2p/changelog.json)의 맨 위 항목이 이 버전이고 ko·en 이 둘 다 있어야 한다 — 없으면 멈춘다.
 #
 # 자동 업데이트 매니페스트(UpdateManifest.java 주석)는 서명 없이 만들어 초안에 붙인다. jar 주소는 /dl/instant-p2p-<버전>.jar 로
 # 경로만 적는다 — 모드는 자기가 붙는 시그널링 서버에서 받는다(서버 download.go).
@@ -37,7 +37,7 @@ jobs:
           echo "VERSION=$ver" >> "$GITHUB_ENV"
       - name: changelog must describe this version
         run: |
-          cl=src/main/resources/assets/instant-p2p/changelog.json
+          cl=resources/assets/instant-p2p/changelog.json
           top="$(jq -r '.versions[0].version' "$cl")"
           if [ "$top" != "$VERSION" ]; then
             echo "changelog.json 맨 위 항목($top)이 mod.version($VERSION)과 다르다 — 게임 안 릴리스 노트를 먼저 쓴다"; exit 1
@@ -58,7 +58,7 @@ jobs:
           jar="instant-p2p-$VERSION.jar"
           jq -cn --arg v "$VERSION" --arg url "/dl/$jar" \
             --arg sha "$(sha256sum "$jar" | cut -d' ' -f1)" --argjson size "$(stat -c%s "$jar")" \
-            --slurpfile cl ../../src/main/resources/assets/instant-p2p/changelog.json \
+            --slurpfile cl ../../resources/assets/instant-p2p/changelog.json \
             '{schema: 1, version: $v, url: $url, sha256: $sha, size: $size, notes: $cl[0].versions[:50]}' > update-manifest.json
       - name: draft release
         env:

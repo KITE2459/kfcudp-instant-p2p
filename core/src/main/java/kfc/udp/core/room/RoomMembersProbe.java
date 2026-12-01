@@ -2,7 +2,7 @@ package kfc.udp.core.room;
 import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.core.moderation.BanList;
-import kfc.udp.core.signaling.VillasMsg;
+import kfc.udp.core.signaling.SignalingMsg;
 import kfc.udp.core.signaling.WebSocketClient;
 import kfc.udp.core.config.P2PConfig;
 
@@ -33,13 +33,13 @@ public final class RoomMembersProbe {
         WebSocketClient probe = new WebSocketClient(P2PConfig.SIGNALING_URL + "/rv/" + roomCode + "/join?probe=1") {
             @Override public void onConnected() {}
             @Override public void onMessage(String type, String json) {
-                if (VillasMsg.field(json, "error") != null) {
+                if (SignalingMsg.field(json, "error") != null) {
                     members.complete(null); // 방장이 없다 — 원래 접속 흐름이 실패를 알려 준다
                     return;
                 }
-                String desc = VillasMsg.object(json, "description");
-                if (desc != null && "members".equals(VillasMsg.field(desc, "type"))) {
-                    members.complete(VillasMsg.field(desc, "spd"));
+                String desc = SignalingMsg.object(json, "description");
+                if (desc != null && "members".equals(SignalingMsg.field(desc, "type"))) {
+                    members.complete(SignalingMsg.field(desc, "spd"));
                 }
             }
         };

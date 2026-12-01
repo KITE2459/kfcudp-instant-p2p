@@ -2,7 +2,7 @@ package kfc.udp.core.room;
 
 import kfc.udp.core.signaling.MojangAuth;
 import kfc.udp.core.signaling.SignalingRtt;
-import kfc.udp.core.signaling.VillasMsg;
+import kfc.udp.core.signaling.SignalingMsg;
 import kfc.udp.core.config.P2PConfig;
 
 import org.slf4j.Logger;
@@ -133,10 +133,10 @@ public final class PublicRoomBrowser {
             java.net.http.HttpResponse<String> res = java.net.http.HttpClient.newHttpClient()
                     .send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) return;
-            String mode = VillasMsg.field(res.body(), "mode");
+            String mode = SignalingMsg.field(res.body(), "mode");
             if (mode == null || mode.isBlank()) return;
             serverMode = mode;
-            String n = VillasMsg.field(res.body(), "notice");
+            String n = SignalingMsg.field(res.body(), "notice");
             serverNotice = n != null ? n : "";
             if (!"on".equals(mode)) LOG.debug("[public] 서버가 공개 방 목록을 제한 중이다 (mode={})", mode);
         } catch (Exception e) {

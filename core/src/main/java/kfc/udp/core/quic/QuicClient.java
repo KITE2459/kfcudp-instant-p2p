@@ -1,6 +1,6 @@
 package kfc.udp.core.quic;
 
-import kfc.udp.core.signaling.VillasMsg;
+import kfc.udp.core.signaling.SignalingMsg;
 import kfc.udp.core.signaling.WebSocketClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -461,7 +461,7 @@ public final class QuicClient {
                 WebSocketClient ps = pairSession;
                 if (ps != null) {
                     for (QuicIce.Candidate c : QuicIce.advertised(agent.gather(), true, false)) {
-                        ps.send(VillasMsg.candidate(c.line(), "0"));
+                        ps.send(SignalingMsg.candidate(c.line(), "0"));
                     }
                 }
             }
@@ -587,11 +587,11 @@ public final class QuicClient {
                         + (info.isEmpty() ? "" : "&" + info)) {
             // 서버가 방장에게 join 을 먼저 알린 뒤 우리 메시지를 넘기므로 바로 보내도 된다.
             @Override public void onConnected() {
-                for (QuicIce.Candidate c : mine) send(VillasMsg.candidate(c.line(), "0"));
+                for (QuicIce.Candidate c : mine) send(SignalingMsg.candidate(c.line(), "0"));
             }
 
             @Override public void onMessage(String type, String json) {
-                String error = VillasMsg.field(json, "error");
+                String error = SignalingMsg.field(json, "error");
                 if (error != null) {
                     // no-host: 방이 없다(닫혔거나 코드가 틀림) — 예전엔 15초를 다 기다린 뒤에야 알았다.
                     hostFp.completeExceptionally(new IOException(kfc.udp.core.Core.env().t("no-host".equals(error)
@@ -599,11 +599,11 @@ public final class QuicClient {
                             : "err.host_closed")));
                     return;
                 }
-                if (VillasMsg.has(json, "description")) {
-                    String desc = VillasMsg.object(json, "description");
-                    String t = desc != null ? VillasMsg.field(desc, "type") : null;
+                if (SignalingMsg.has(json, "description")) {
+                    String desc = SignalingMsg.object(json, "description");
+                    String t = desc != null ? SignalingMsg.field(desc, "type") : null;
                     if (QuicHost.MSG_ANSWER.equals(t)) {
-                        hostFp.complete(VillasMsg.field(desc, "spd"));
+                        hostFp.complete(SignalingMsg.field(desc, "spd"));
                     } else if (QuicHost.MSG_BUSY.equals(t)) {
                         hostFp.completeExceptionally(new IOException(kfc.udp.core.Core.env().t("err.host_busy")));
                     } else if (QuicHost.MSG_NO_RELAY.equals(t)) {
@@ -612,10 +612,10 @@ public final class QuicClient {
                     }
                     return;
                 }
-                if (VillasMsg.has(json, "candidate")) {
-                    String cand = VillasMsg.object(json, "candidate");
+                if (SignalingMsg.has(json, "candidate")) {
+                    String cand = SignalingMsg.object(json, "candidate");
                     if (cand == null) return;
-                    QuicIce.Candidate c = QuicIce.Candidate.parse(VillasMsg.field(cand, "spd"));
+                    QuicIce.Candidate c = QuicIce.Candidate.parse(SignalingMsg.field(cand, "spd"));
                     // 방장 한 명분 상한 — 방장이 이상하게 굴어도 여기서 멈춘다(Candidate.parse 주석).
                     if (c != null && hostCandidates.incrementAndGet() <= QuicIce.Candidate.MAX_PER_PEER) {
                         agent.addRemote(c);

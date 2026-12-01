@@ -67,3 +67,6 @@ branches/
 tools/fabric-jar-test/build.gradle.kts
 tools/fabric-jar-test/settings.gradle.kts
 tools/fabric-jar-test/run/
+
+# 잡동사니(옛 이클립스 출력·브랜치 사본·패킷 캡처 등)는 한 곳에
+_local/

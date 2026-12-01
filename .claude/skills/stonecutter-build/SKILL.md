@@ -38,8 +38,8 @@ OOM the daemon on `buildAllVersions` — bump the heap (e.g. `-Xmx4G`) if you ne
 **Always run "Reset active project" before committing** — the working tree should reflect
 `vcsVersion`, not whatever version you last built/tested against.
 
-Two eras are wired up: 1.21–1.21.11 (obfuscated, Yarn, `build.gradle.kts`, Java 21) and 26.1–26.3
-(unobfuscated, Mojang mappings, `build-26x.gradle.kts`, Java 25). Stitcher splits in `src/` are written
+Two eras are wired up: 1.21–1.21.11 (obfuscated, Yarn, `gradle/build-fabric-1.21.gradle.kts`, Java 21) and 26.1–26.3
+(unobfuscated, Mojang mappings, `gradle/build-fabric-26x.gradle.kts`, Java 25). Stitcher splits in `src/` are written
 relative to the 1.21.5 active source, so a new 1.21.x patch mostly compiles as-is and only needs a split
 where an API really changed (e.g. `ClickEvent`/`HoverEvent` became records in 1.21.5 — see
 `KfcudpClient.kfcudp$copyOnClick`). Each jar's `minecraft` dependency is pinned to its exact version.
@@ -57,7 +57,7 @@ Keep the CI matrix in `.github/workflows/build.yml` in sync with `settings.gradl
 
 - `runClient` launches a dev Minecraft client (Fabric Loom); the game runs under `versions/<v>/run/` (gitignored). There is no server entrypoint that matters — see below.
 - CI (`.github/workflows/build.yml`) runs a matrix build (`:<version>:build` for each declared version) on every push/PR with JDK 25; local toolchain target is Java 21.
-- The mod version is set in `stonecutter.properties.toml` (`mod.version`), not `build.gradle.kts`.
+- The mod version is set in `stonecutter.properties.toml` (`mod.version`), not a build script.
 - There are **no unit tests** in the mod. "Testing" means launching `runClient` and exercising a connection.
   For the transport alone there is `quic/QuicProbe` — a headless harness that runs the real
   `QuicHost`/`QuicClient` (host/join/closetest modes) so NAT traversal can be checked by one person
@@ -68,7 +68,7 @@ Keep the CI matrix in `.github/workflows/build.yml` in sync with `settings.gradl
 
 ## Dependency packaging
 
-`build.gradle.kts` and `build-26x.gradle.kts` bundle **kwik and its runtime deps** (agent15 = TLS 1.3, hkdf,
+`gradle/build-fabric-1.21.gradle.kts` and `gradle/build-fabric-26x.gradle.kts` bundle **kwik and its runtime deps** (agent15 = TLS 1.3, hkdf,
 siphash — ~650KB, pure Java, no natives) into the mod jar, stripping signature files. The bundling block must
 read **`runtimeClasspath`**, not `compileClasspath`: kwik's POM puts agent15/hkdf/siphash in runtime scope,
 and missing them only shows up in-game as `NoClassDefFoundError`. Keep both build files in sync.

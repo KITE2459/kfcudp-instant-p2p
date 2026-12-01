@@ -1,7 +1,7 @@
 package kfc.udp.core.auth;
 
 import kfc.udp.core.AuthProvider;
-import kfc.udp.core.signaling.VillasMsg;
+import kfc.udp.core.signaling.SignalingMsg;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -110,12 +110,12 @@ public final class SessionAuth implements AuthProvider {
                         res.statusCode() == 401 ? " (정품 인증 필요)" : "");
                 return null;
             }
-            String u = VillasMsg.field(res.body(), "username");
-            String p = VillasMsg.field(res.body(), "password");
+            String u = SignalingMsg.field(res.body(), "username");
+            String p = SignalingMsg.field(res.body(), "password");
             if (u == null || u.isBlank() || p == null || p.isBlank()) return null;
             long exp = 0;
             try {
-                exp = Long.parseLong(VillasMsg.field(res.body(), "expires"));
+                exp = Long.parseLong(SignalingMsg.field(res.body(), "expires"));
             } catch (Exception ignored) {}
             // 만료가 없는 계정(서버가 과도기 고정 계정을 줄 때)도 2시간마다 다시 물어본다 —
             // 서버가 임시 계정 방식으로 바뀌면 그걸 따라가야 한다.
@@ -194,7 +194,7 @@ public final class SessionAuth implements AuthProvider {
             lastError = "challenge 발급 실패(" + res.statusCode() + ")";
             return null;
         }
-        String c = VillasMsg.field(res.body(), "challenge");
+        String c = SignalingMsg.field(res.body(), "challenge");
         if (c == null || c.isBlank()) {
             lastError = "challenge 응답 형식 오류";
             return null;
@@ -237,14 +237,14 @@ public final class SessionAuth implements AuthProvider {
             lastError = "계정 확인 실패(" + res.statusCode() + ")";
             return null;
         }
-        String t = VillasMsg.field(res.body(), "token");
+        String t = SignalingMsg.field(res.body(), "token");
         if (t == null || t.isBlank()) {
             lastError = "토큰 응답 형식 오류";
             return null;
         }
         long ttl = 0;
         try {
-            ttl = Long.parseLong(VillasMsg.field(res.body(), "expires_in"));
+            ttl = Long.parseLong(SignalingMsg.field(res.body(), "expires_in"));
         } catch (Exception ignored) {}
         if (ttl <= 0) ttl = 3600;
 

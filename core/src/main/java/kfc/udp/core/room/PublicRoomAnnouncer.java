@@ -4,7 +4,7 @@ import kfc.udp.core.Core;
 import kfc.udp.core.CoreEnv;
 import kfc.udp.core.PublicRoomIds;
 import kfc.udp.core.signaling.SignalingRtt;
-import kfc.udp.core.signaling.VillasMsg;
+import kfc.udp.core.signaling.SignalingMsg;
 import kfc.udp.core.signaling.WebSocketClient;
 
 import org.slf4j.Logger;
@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>
  * mc-signaling은 서버가 peer가 보낸 임의 메시지를 세션의 다른 peer들에게 그대로 중계하는 기존 통로
  * (session.go의 handleMessage)를 그대로 쓰는 {@code room_update} 메시지 타입을 하나 얹었다(서버는
- * 내용을 해석하지 않는다 — VillasMsg.roomUpdate 클래스 주석 참고). 그래서 이제:
+ * 내용을 해석하지 않는다 — SignalingMsg.roomUpdate 클래스 주석 참고). 그래서 이제:
  * <ul>
  *   <li>정보만 바뀌면(인원·핑·제목·정원 등) — 접속을 유지한 채 작은 메시지 하나만 보낸다. 재접속이
  *       없으니 디바운스도 필요 없다({@link #publish}가 곧장 반영).</li>
@@ -163,7 +163,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
             announcedRttMs = rtt;
             lastSentMs = System.currentTimeMillis();
             CoreEnv env = Core.env();
-            String msg = VillasMsg.roomUpdate(roomCode, title, hostNickname, env.publicRoom().announcedChannel(),
+            String msg = SignalingMsg.roomUpdate(roomCode, title, hostNickname, env.publicRoom().announcedChannel(),
                     env.publicRoom().channelAnd(), currentPlayers, maxPlayers, env.mcVersion(),
                     hostUuid, env.publicRoom().bannedPlayerHashes(roomCode), rtt, openedAtMs, env.serverMode());
             for (WebSocketClient client : ws) client.send(msg);
@@ -207,7 +207,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
             private long upSince;
             @Override public void onConnected() {
                 upSince = System.currentTimeMillis(); // 백오프는 여기서 되돌리지 않는다 — 서버가 목록에서 내린 방(격리·제목 위반 등)은 붙자마자 끊기는데, 그때마다 2초로 돌아가면 계속 두드리게 된다
-                send(VillasMsg.hello());
+                send(SignalingMsg.hello());
             }
             @Override public void onMessage(String type, String json) {
                 // 시청자는 로비에 붙지 않는다(서버 색인으로 읽는다) — 받을 메시지가 없다.

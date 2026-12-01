@@ -95,7 +95,7 @@ public final class ModVersionCheck {
             HttpResponse<String> res = CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) return;
 
-            String current = VillasMsg.field(res.body(), "current");
+            String current = SignalingMsg.field(res.body(), "current");
             if (current == null || current.isBlank()) { // 서버에 설정이 없다 = 기능 꺼짐
                 outdated = false;
                 update = null; // 지난번에 받아 둔 정보가 남아 알림이 계속 뜨지 않게
@@ -103,10 +103,10 @@ public final class ModVersionCheck {
             }
 
             latest = current;
-            String n = VillasMsg.field(res.body(), "notice");
+            String n = SignalingMsg.field(res.body(), "notice");
             notice = n != null ? n : "";
-            url = httpsOrEmpty(VillasMsg.field(res.body(), "url"));
-            update = kfc.udp.core.update.UpdateManifest.verify(VillasMsg.field(res.body(), "manifest"), VillasMsg.field(res.body(), "sig"));
+            url = httpsOrEmpty(SignalingMsg.field(res.body(), "url"));
+            update = kfc.udp.core.update.UpdateManifest.verify(SignalingMsg.field(res.body(), "manifest"), SignalingMsg.field(res.body(), "sig"));
 
             boolean old = compare(P2PConfig.MOD_VERSION, current) < 0;
             outdated = old;

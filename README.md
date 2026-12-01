@@ -109,16 +109,19 @@ core/        Minecraft·로더를 모르는 공용 로직 (Gradle 모듈 :core, 
              Platform-free logic: transport, signaling, config, auth, updates, room list, ban/whitelist/OP data, server console
 paper/       Paper 플러그인 (:paper) — core 만 사용 / Paper plugin, uses only core
 velocity/    Velocity 플러그인 (:velocity) — core 만 사용 / Velocity plugin, uses only core
-src/         Fabric 기반 소스 — Stonecutter 가 활성 마인크래프트 버전 하나만 편집용으로 보여 준다
+src/         마인크래프트 버전마다 분기하는 소스 — Stonecutter 가 활성 버전 하나만 편집용으로 보여 준다
   client/      Fabric 클라이언트: gui·mixin·이벤트 연결·서버 객체를 만지는 관리 명령 (NeoForge 도 이 소스를 그대로 쓴다)
   main/        Fabric 전용 서버 + 서버·클라이언트 공통 믹스인
   neoforge/    NeoForge 호환 계층: 같은 이름의 net.fabricmc.* 클래스가 Fabric API 호출을 NeoForge 이벤트로 이어 준다
+resources/   모든 버전·로더가 같이 쓰는 에셋: 언어 파일·텍스처·약관·릴리스 노트(changelog.json)
+gradle/      빌드 스크립트: build-fabric-1.21 / build-fabric-26x / build-neoforge (settings.gradle.kts 의 .buildscript 로 연결)
 versions/    Stonecutter 가 만든 버전별 노드(1.21 … 26.3, *-neoforge)와 최종 jar(versions/all)
 tools/       통합 jar 병합(MergeJars)·NeoForge 리맵(NeoRemap)·시험 도구
 server/      시그널링 서버(Go)·배포 스크립트 (공개 저장소에는 없음 / not in the public repo)
+_local/      저장소에 올리지 않는 잡동사니(옛 출력·브랜치 사본 등) / untracked scratch
 ```
 
-의존 방향 / Dependency direction: `core` ← (`src/client`, `src/main`, `paper`, `velocity`) , `src/neoforge` 는 `src/client` 가 부르는 Fabric API 를 NeoForge 로 이어 주기만 합니다.
+의존 방향 / Dependency direction: `core` ← (`src/client`, `src/main`, `paper`, `velocity`) , `src/neoforge` 는 `src/client` 가 부르는 Fabric API 를 NeoForge 로 이어 주기만 합니다. 버전 분기가 필요 없는 것(에셋·빌드 설정·공용 로직)은 `src/` 밖에 둡니다.
 
 - **Minecraft 를 쓰지 않는 로직은 먼저 `core` 에 둡니다.** 플랫폼이 core 에 알려 줘야 하는 것(세션·jar 경로·채팅창·토스트 …)은 `CoreEnv` 의 default 메서드로만 전달합니다.
 - 폴더 이름 `client`/`main` 은 Fabric Loom 의 분리 소스 세트 이름이고 Stonecutter 도 소스 세트 이름으로 `src/<이름>` 을 찾기 때문에 바꿀 수 없습니다. 이름이 직관적이지 않은 이유가 이것이니 위 표를 기준으로 읽으세요.

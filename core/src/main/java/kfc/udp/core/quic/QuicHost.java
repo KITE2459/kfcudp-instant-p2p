@@ -1,6 +1,6 @@
 package kfc.udp.core.quic;
 
-import kfc.udp.core.signaling.VillasMsg;
+import kfc.udp.core.signaling.SignalingMsg;
 import kfc.udp.core.signaling.WebSocketClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -485,32 +485,32 @@ public final class QuicHost {
     /** 서버가 보낸 것: join(새 접속자) / leave(접속자가 떠남) / sid 가 붙은 후보. */
     private void handleRendezvous(String json) {
         if (json.startsWith("{\"notice\":")) { // 서버가 직접 만든 안내 — 접속자가 보낸 문자열 안에 같은 키가 섞여도 속지 않게 맨 앞만 본다
-            hooks.onServerNotice(VillasMsg.field(json, "notice"));
+            hooks.onServerNotice(SignalingMsg.field(json, "notice"));
             return;
         }
-        String cq = VillasMsg.object(json, "chatquery");
+        String cq = SignalingMsg.object(json, "chatquery");
         if (cq != null) {
             answerChatQuery(cq);
             return;
         }
-        String sq = VillasMsg.object(json, "signquery");
+        String sq = SignalingMsg.object(json, "signquery");
         if (sq != null) {
             answerSignQuery(sq, false);
             return;
         }
-        String bq = VillasMsg.object(json, "bookquery");
+        String bq = SignalingMsg.object(json, "bookquery");
         if (bq != null) {
             answerSignQuery(bq, true);
             return;
         }
-        String join = VillasMsg.object(json, "join");
+        String join = SignalingMsg.object(json, "join");
         if (join != null) {
             onJoin(join);
             return;
         }
-        String leave = VillasMsg.object(json, "leave");
+        String leave = SignalingMsg.object(json, "leave");
         if (leave != null) {
-            String sid = VillasMsg.field(leave, "sid");
+            String sid = SignalingMsg.field(leave, "sid");
             if (sid != null) {
                 joiners.remove(sid);
                 java.util.concurrent.Future<?> f = negotiations.remove(sid);
@@ -518,13 +518,13 @@ public final class QuicHost {
             }
             return;
         }
-        String cand = VillasMsg.object(json, "candidate");
-        String sid = VillasMsg.field(json, "sid");
+        String cand = SignalingMsg.object(json, "candidate");
+        String sid = SignalingMsg.field(json, "sid");
         if (cand == null || sid == null) return;
         List<QuicIce.Candidate> theirs = joiners.get(sid);
         QuicIce agent = ice;
         if (theirs == null || agent == null) return;
-        QuicIce.Candidate c = QuicIce.Candidate.parse(VillasMsg.field(cand, "spd"));
+        QuicIce.Candidate c = QuicIce.Candidate.parse(SignalingMsg.field(cand, "spd"));
         // 접속자 한 명당 상한 — 넘치는 건 버린다(Candidate.parse 주석: 반사 공격 방지).
         if (c != null && !theirs.contains(c) && theirs.size() < QuicIce.Candidate.MAX_PER_PEER) {
             agent.addRemote(c);
@@ -537,12 +537,12 @@ public final class QuicHost {
      * 신고가 접수된 그 방·그 시간대만 답한다. 시간대는 최대 10분으로 자른다.
      */
     private void answerChatQuery(String cq) {
-        String id = VillasMsg.field(cq, "id");
+        String id = SignalingMsg.field(cq, "id");
         if (id == null || !id.matches("[0-9a-z]{1,32}")) return;
         long from, to;
         try {
-            from = Long.parseLong(VillasMsg.field(cq, "from"));
-            to = Long.parseLong(VillasMsg.field(cq, "to"));
+            from = Long.parseLong(SignalingMsg.field(cq, "from"));
+            to = Long.parseLong(SignalingMsg.field(cq, "to"));
         } catch (RuntimeException e) {
             return;
         }
@@ -598,19 +598,19 @@ public final class QuicHost {
     }
 
     private void onJoin(String join) {
-        String sid = VillasMsg.field(join, "sid");
+        String sid = SignalingMsg.field(join, "sid");
         // sid 는 서버가 만들지만 우리 쪽 맵 키로 쓰므로 형식은 확인한다(16 hex).
         if (sid == null || !sid.matches("[0-9a-f]{16}")) return;
         // 입장 전 확인(RoomMembersProbe) — 연결하지 않고 지금 접속자 해시만 알려주고 끝.
-        if ("true".equals(VillasMsg.field(join, "probe"))) {
-            send(sid, VillasMsg.description("members", hooks.onlinePlayerHashes(roomId)));
+        if ("true".equals(SignalingMsg.field(join, "probe"))) {
+            send(sid, SignalingMsg.description("members", hooks.onlinePlayerHashes(roomId)));
             return;
         }
         // relay=true: 접속자가 이미 「중계 통신 강제」를 켠 상태다. 그러면 방장도 곧장 중계로 간다 —
         // 접속자는 어차피 자기 allocation 밖으로만 보내므로, 방장이 host/srflx 후보를 내놓고
         // 직결부터 시도해 봐도 그 경로는 성립하지 않는다. 그 헛된 왕복이 접속 지연으로 남는다.
         // (예전 WebRTC 호스트도 같은 신호를 보고 clientRelayForced 로 판단했다.)
-        final boolean clientRelayForced = "true".equals(VillasMsg.field(join, "relay"));
+        final boolean clientRelayForced = "true".equals(SignalingMsg.field(join, "relay"));
         // IP는 로그에 남기지 않는다 — 방장이 로그를 공유하면 접속자 IP가 박제된다. sid로 충분.
         LOG.debug("[quic-host] join detected sid={} clientRelayForced={}", sid, clientRelayForced);
         // 동시 협상 상한 — 협상 하나가 최대 PUNCH_MS 동안 체크를 보내므로, 가짜 접속을 잔뜩 만들면
@@ -627,7 +627,7 @@ public final class QuicHost {
                 got = negotiating.tryAcquire(NEGOTIATE_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
                 if (!got) {
                     LOG.warn("[quic-host] 동시 협상이 너무 많다 — sid={} 에게 바쁘다고 알린다", sid);
-                    send(sid, VillasMsg.description(MSG_BUSY, ""));
+                    send(sid, SignalingMsg.description(MSG_BUSY, ""));
                     return;
                 }
                 negotiate(sid, clientRelayForced, theirs);
@@ -672,16 +672,16 @@ public final class QuicHost {
             // 중계 강제인데 relay 후보가 없다(중계 계정을 못 받음 — 정품 인증 안 된 계정 등). 실주소를 대신
             // 내놓을 수는 없으니 접속자에게 바로 알린다. 예전엔 후보 0개로 접속자가 30초를 기다리다 실패했다.
             LOG.warn("[quic-host] 중계 통신 강제인데 중계 서버를 못 쓴다(중계 계정 없음) — sid={} 를 받을 수 없다", sid);
-            send(sid, VillasMsg.description(MSG_NO_RELAY, ""));
+            send(sid, SignalingMsg.description(MSG_NO_RELAY, ""));
             return;
         }
         try {
             // 지문 뒤에 표를 붙여 보낸다 — 이 접속자에게만 간다(서버가 sid 로 라우팅). 접속자는 지문으로 방장
             // 인증서를, 표로 자기가 협상한 사람임을 보인다.
-            send(sid, VillasMsg.description(MSG_ANSWER, fingerprint + " " + newTicket(sid)));
+            send(sid, SignalingMsg.description(MSG_ANSWER, fingerprint + " " + newTicket(sid)));
             // 중계 강제면 relay 후보만 알려줘 접속자가 우리 실주소를 아예 모르게 한다.
             for (QuicIce.Candidate c : mine) {
-                send(sid, VillasMsg.candidate(c.line(), "0"));
+                send(sid, SignalingMsg.candidate(c.line(), "0"));
             }
             // ownLoop=false — ServerConnector 가 이미 수신 루프를 돌리고 있다(클래스 주석).
             QuicIce.Candidate picked = agent.punch(theirs, PUNCH_MS, false, relayNow);

@@ -29,6 +29,7 @@ val neoforge: SourceSet by sourceSets.creating
 val client: SourceSet by sourceSets.creating
 // 통합 jar 의 Fabric 전용 진입점(merged)은 이 노드에서 뺀다(통합 포장은 tools/MergeJars.java 가 따로 한다)
 sourceSets.main {
+    resources.srcDir(rootProject.file("resources")) // 공용 리소스(언어·텍스처·약관·릴리스 노트)는 src/ 밖
     if (legacy) java.exclude("**") else java.exclude("kfc/udp/merged/**")
     compileClasspath += neoforge.output
     runtimeClasspath += neoforge.output
