@@ -64,6 +64,7 @@ public final class ReleaseNotesScreen extends DocScreen {
         List<ReleaseNotes.Entry> news = whatsNew();
         if (!news.isEmpty()) {
             runOnClient(() -> openWhatsNew(title, news));
+            ModVersionCheck.checkAsync(() -> { });
             return;
         }
         ModVersionCheck.checkAsync(() -> runOnClient(() -> {

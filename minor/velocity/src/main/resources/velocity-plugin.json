@@ -1,0 +1,9 @@
+{
+  "id": "instant-p2p",
+  "name": "instant-p2p",
+  "version": "${version}",
+  "description": "Open the proxy port as a fixed invite-code P2P tunnel (no port forwarding) and report the real player count.",
+  "authors": ["KITE2459"],
+  "dependencies": [],
+  "main": "kfc.udp.velocity.KfcudpVelocity"
+}

@@ -68,6 +68,13 @@ Repo root is a **Stonecutter** controller; `src/` is the editable source for the
 
 - **Where room and chat logic lives**: host room state/invite code/room info = `core.room.HostRoom`, what the joiner got from the host = `core.room.GuestRoom`, signaling/server notices -> lang keys = `core.room.HostNotices`, public list filter/order = `core.room.RoomListFilter`, chat flood/slow mode/ChatShield gate = `core.chatguard.ChatGate`, sign/book change history = `core.hostlog.SignHistory`/`BookHistory`. Which rooms to show without flicker = `core.room.RoomListState`, in-room ranks and what they allow = `core.room.Ranks`, report/block screen contents = `core.room.PlayerListView`, wizard tag input = `core.room.TagInput`, new-version alert timing = `core.update.UpdateAlerts`. The client side is split by job: `room/RoomHosting` (open/apply/close), `room/McClient` (per-version client and integrated-server API names), `room/HostCallbacks` (transport events -> screen), `room/RoomJoin`, `gui/room/PauseMenu`.
 
+## `minor/` — patches for the previous release line
+
+`minor/` is a complete, separate Gradle project holding the source of the **1.7.4.x** line in production (currently 1.7.4.2, old
+folder layout: `src/client`, `src/main`, `core/`, `paper/`, `velocity/`). The root build does not include it and changes to the
+root `src/` never reach it. Patch that line there: `cd minor && ./gradlew build` (JDK 25; `SKIP_SIGN=1` to skip signing), then sign
+with `server/tools/sign-release.sh <release folder>` and publish test -> prod. Its guidance is this file (it has no AGENTS.md).
+
 ## Source layout
 
 Final layout (everything under `src/`; each folder name is its role):

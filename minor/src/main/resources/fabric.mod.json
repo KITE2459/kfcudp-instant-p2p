@@ -1,0 +1,38 @@
+{
+	"schemaVersion": 1,
+	"id": "instant-p2p",
+	"version": "${version}",
+	"name": "instant-p2p",
+	"description": "instant p2p mod with invite code style!",
+	"authors": [
+		"KITE2459"
+	],
+	"contact": {
+		"homepage": "https://modrinth.com/mod/instant-p2p",
+		"sources": "https://github.com/KITE2459/kfcudp-instant-p2p"
+	},
+	"license": "MIT",
+	"icon": "assets/instant-p2p/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"client": [
+			"kfc.udp.client.KfcudpClient"
+		],
+		"server": [
+			"kfc.udp.server.KfcudpServer"
+		]
+	},
+	"mixins": [
+		{
+			"config": "instant-p2p.client.mixins.json",
+			"environment": "client"
+		},
+		"instant-p2p.common.mixins.json"
+	],
+	"depends": {
+		"fabricloader": "${loaderDepends}",
+		"minecraft": "${minecraftDepends}",
+		"java": "${javaDepends}",
+		"fabric-api": "*"
+	}
+}

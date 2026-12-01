@@ -41,6 +41,19 @@ public final class ModVersionCheck {
 
     private ModVersionCheck() {}
 
+    /** 이번 게임에서 서버의 답을 한 번이라도 받았는가. */
+    private static volatile boolean answered = false;
+
+    /** 앞 세 자리가 내 버전과 같은가(1.7.4.x 사이) — 호환되는 패치라 게임 중에는 알리지 않는다. */
+    public static boolean isPatchOnly(String version) {
+        return kfc.udp.core.PublicRoomIds.compatVersion(version).equals(kfc.udp.core.PublicRoomIds.compatVersion(P2PConfig.MOD_VERSION));
+    }
+
+    /** 게임을 켠 뒤 처음 받은 답만 패치를 반영한다 — 켜져 있는 동안 서버에 올라온 패치는 다음에 켤 때 알게 된다. */
+    static boolean ignore(boolean answeredBefore, String current) {
+        return answeredBefore && isPatchOnly(current);
+    }
+
     public static boolean isOutdated() {
         return Boolean.TRUE.equals(outdated);
     }
@@ -102,6 +115,9 @@ public final class ModVersionCheck {
                 return;
             }
 
+            boolean answeredBefore = answered;
+            answered = true;
+            if (ignore(answeredBefore, current)) return;
             latest = current;
             String n = SignalingMsg.field(res.body(), "notice");
             notice = n != null ? n : "";

@@ -125,7 +125,8 @@ public final class UpdateNotifier {
         boolean pending = ModVersionCheck.updatePending();
         kfc.udp.core.update.UpdateManifest m = ModVersionCheck.update();
         String v = m != null ? m.version() : ModVersionCheck.latestVersion();
-        if (ALERTS.takeAnnounce(v, always, System.currentTimeMillis())) {
+        // 패치(앞 세 자리 같음)는 켤 때의 업데이트 제안·타이틀 버튼만 — 채팅·토스트로는 알리지 않는다.
+        if (!ModVersionCheck.isPatchOnly(v) && ALERTS.takeAnnounce(v, always, System.currentTimeMillis())) {
             StreamerRelay.toast("instant-p2p.update.toast_title", "instant-p2p.update.toast_body", v);
             kfc.udp.client.room.HostCallbacks.notifyUpdateChat();
             LOG.info("[update] 새 버전 {} 을 알렸다 (서명 확인됨={})", v, pending);

@@ -1,0 +1,153 @@
+# Instant P2P Player Rules and Terms of Use
+
+> Effective: 2026-11-15 · Version 1.0 · Operator: Team.GB
+> You must agree to this document to use this mod's multiplayer (invite-code rooms and public rooms). Singleplayer works without agreeing.
+> The consent form shown the first time you open the Create Room screen or the room list is a short version of this document.
+
+---
+
+## 1. What this mod does
+
+- Instant P2P is a client mod that lets you join a friend's Minecraft world without port forwarding.
+- The mod only connects players. It does not take responsibility for problems between players (arguments, scams, harassment and so on). Operators can still take action when the rules below are broken.
+- Do not tell strangers your real name, contacts or address, and do not install links or programs from people you do not know.
+
+## 2. Kinds of rooms
+
+- **Public rooms:** rooms shown in the public room list. The public room rules below also apply.
+- **Invite-code rooms:** rooms only people with the invite code can join.
+- **Connection type:** with a Direct connection the host can see your IP. If the host turns on Force Relay, they cannot. If you do not trust the host, join only rooms that use Relay.
+
+## 3. Rules for every room
+
+These apply to public rooms and invite-code rooms alike. Operators act against crimes.
+
+1. **No sexual approaches to children or teens.** Sexual talk or requests toward someone who appears to be a minor, or trying to move them to photos, meetings or outside messengers.
+2. **No sharing of sexual exploitation material, illegal recordings or deepfakes.** This covers making, selling, sharing and posting links.
+3. **No drug trading.** Buying, selling, brokering or advertising drugs.
+4. **No scams, phishing or illegal trades.** Scams, malicious links, selling accounts or in-game goods as a business or trading them for real money, and running gambling.
+5. **No threats, stalking or doxxing.** Threatening to hurt someone, following someone to harass them, or posting or spreading someone's real name, address, phone number or IP. This includes a host showing players' nicknames, IPs or similar details on stream or in public.
+6. **No sexual harassment or bullying.** Sexual remarks someone does not want, or repeated insults and mockery.
+7. **No griefing or stream disruption.** Following people to get in their way, destroying others' builds, or crowding in to ruin a stream.
+8. **No impersonation or false information.** Pretending to be an operator or someone else.
+9. **No abuse of the service.** Chat spam, flooding connections with bots or automation tools, or deliberately overloading the service.
+10. **No ban evasion.** Repeatedly using new accounts or workarounds to get around a sanction.
+11. **No disabling of logging or consent.** Using modified mods or tools that turn off or fake the logging, consent or sanctions.
+12. **No false reports.** Reporting someone while knowing it is not true. (Honest mistakes are not punished; each case is judged on its own.)
+13. **No abuse of powers.** A host or streamer using kick or ban to harass people.
+14. **Respect the broadcast setting.** A room with Allow Broadcast on must tell joiners they may appear on a stream. Streaming secretly in a room where broadcasting is not allowed is a reason to report.
+15. **Follow the Minecraft EULA.** Every room must follow the Minecraft EULA and Mojang's usage guidelines (including the commercial use guidelines). Acts that go against the EULA, such as selling items, permissions or perks that affect gameplay for money, or spreading or selling Minecraft assets or code without permission, count as breaking these rules and are handled the same way.
+16. **No hacks or macros without permission.** Hacked clients, cheat mods, macros, auto-clickers, X-ray and similar programs or mods that give an unfair advantage may only be used when the host of that room (public or invite) allows them. Using them without permission can lead to a global ban: you lose access to every room of this mod, not just that one.
+
+> General swearing in chat is left flexible because of streams. In public rooms, swearing and hateful words in titles and hate incitement are not allowed. (See section 4.)
+
+## 4. Public room rules
+
+### 4-1. Titles
+Do not put the following in a public room title. A room whose title breaks these rules may be left off the public list; fix the title to list it again.
+
+- Swearing, hateful or sexual words
+- Personal information or IPs
+- Invite links or outside links
+- Hints of illegal trades, drugs, scams or trading goods for money
+- Hints of sexual approaches to children
+- Asking for money or making money a condition
+
+### 4-2. No for-profit or donation-driven rooms
+Public rooms cannot be used to make money with this service.
+
+- **Not allowed:** entry fees, donor-only rooms, giving items, permissions or ranks for donations, and asking for donations in titles, signs, books or chat.
+- **Allowed:** the donations a streamer normally receives on their streaming platform, and thanking donors.
+- Keeping a room open 24 hours is not a violation by itself.
+- This is a rule of this mod. Following the Minecraft EULA is required separately, in section 3, rule 15.
+
+### 4-3. No hate incitement
+In public rooms you may not stir up hatred (hate incitement). This is judged separately from the flexible handling of general swearing in chat.
+
+### 4-4. Public room restrictions
+Accounts restricted from public rooms cannot use them. Rooms that do not meet the conditions set by the operators may also be left off the public list.
+
+## 5. Records
+
+### 5-1. Logging (public and invite-code rooms alike)
+"If you play multiplayer with this mod, your actions are recorded." Operators do not watch in real time to punish people; records are kept separately in case something happens.
+
+- **Collected:** nickname, account ID, connection info (such as your IP), when you join and leave, room settings, list of joiners (title too for public rooms)
+- **In-room activity (30 days):** what you do in a room, such as chat, sign and book text, commands, joins and leaves. Invite-code rooms too.
+- Conversations outside the room are never looked at.
+
+### 5-2. How long records are kept
+| Item | Period |
+|---|---|
+| Room log | 30 days |
+| Connection log (who opened and joined rooms, and when) | 30 days |
+| Reports | 30 days (except cases kept as evidence) |
+| Consent records | 1 year |
+
+### 5-3. Why we collect, and how we use it
+Scams, harassment and crimes against children can happen in rooms. We keep records so we can check what happened when they do.
+
+**We collect records, but operators never use them for private purposes.**
+- Records are used only to check reports, check rule breaks and settle disputes. Public-room records may first be checked by automatic tools, with names hidden.
+- We do not look at them out of curiosity, show them to others or sell them.
+- Records leave the operators only on a formal request from a court or investigators, and only as much as is requested.
+- We do not give IPs, records or chat to victims, informants or the press either. Reports are still accepted.
+- We do not publish anyone's real IP.
+
+## 6. Reports, actions and appeals
+
+### 6-1. Reports
+- Reports and questions go to the official Discord: https://discord.gg/3JT2YMTAPb
+- You can also report from the report screen in the mod. (Money or donation pressure / Sexual harassment or bullying / Illegal or dangerous / Griefing / Room title or content / Other)
+
+### 6-2. How reports are handled
+- A report is a **signal** to the operators. A report alone never sanctions anyone or removes a room from the list.
+- Automatic tools may help detect problems, but **a person always decides sanctions.** (Automatic measures for clear rule breaks are the exception.)
+- Operators do not decide whether something is a crime; they decide whether these rules were broken.
+
+### 6-3. Kinds of action
+- Blocking a message
+- Removing a room from the public list
+- Temporary restriction
+- Warning or request to fix something
+- Restriction from public rooms
+- Restriction from creating rooms
+- Suspension (temporary or permanent ban)
+- Keeping records when a case needs to go to investigators
+
+Exact durations and steps will be set after some time in operation, and this document will be updated when they are.
+
+### 6-4. Sanction notices
+Actions from warnings to bans are announced on the official Discord and inside the mod.
+
+### 6-5. False reports
+Honest mistakes are not punished. A deliberately false report is judged case by case and can lead to anything from a warning up to a suspension.
+
+### 6-6. Appeals
+If you think an action was wrong, appeal on the official Discord. An operator reviews it again and reverses wrong actions (pardon).
+
+## 7. Host and streamer powers
+
+- A host can kick and ban in their own room with vanilla commands and the mod's player-blocking screen.
+- A streamer can kick and ban only in rooms that have **Allow Broadcast on and carry that streamer's tag**.
+- Accounts linked to a Chzzk channel currently count as streamers.
+- Streamer accounts start with Force Relay on and see a notice. You can turn it off, but then your IP may be exposed.
+- Using these powers to harass people breaks rule 13 in section 3.
+
+## 8. Personal information and consent
+
+- **Without consent** you cannot use this mod's multiplayer (creating or joining rooms). Singleplayer works as usual.
+- **Under 14:** we recommend reading and agreeing together with a guardian.
+- **Withdrawing consent:** ask an operator on the official Discord.
+- Agreeing stores your account and IP as a record.
+- Accounts are verified with Minecraft (Mojang) sign-in.
+
+## 9. Things that may change
+
+- These rules and terms may change when the service changes. Important changes (such as what is collected or how much is logged) are announced on the official Discord before they take effect, and you will be asked to agree again in the mod.
+
+## 10. Other
+
+- This mod is a tool that helps you connect. Operators are not responsible for arguments or losses between players.
+- This is an unofficial mod, not affiliated with Minecraft or Mojang.
+- Contact: official Discord https://discord.gg/3JT2YMTAPb

@@ -1,0 +1,64 @@
+# gradle
+
+.gradle/
+build/
+out/
+classes/
+gradle.*
+*.zip
+kartriderpack*
+*.md
+# 에이전트 안내(AGENTS.md)와 스킬은 저장소에 올린다 — *.md · .claude/ 무시의 예외
+!/AGENTS.md
+!/.agents/skills/**
+bin
+.claude/*
+!/.claude/skills/
+!/.claude/skills/**
+/server/
+# 서버 배포 워크플로는 전체본 저장소에만 둔다(gitfull.sh 가 .github 를 add -f 로 올린다)
+.github/workflows/server-deploy.yml
+.github/workflows/mod-publish.yml
+
+# eclipse
+
+*.launch
+
+# idea
+
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# vscode
+
+.settings/
+.vscode/
+bin/
+.classpath
+.project
+
+# macos
+
+*.DS_Store
+
+# fabric
+
+run/
+
+# stonecutter — 버전별 생성 소스 + buildAllVersions 산출물 모음
+versions/
+
+# java
+
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+
+# 패킷 캡쳐 — 공인 IP·방 코드가 들어 있다
+wireshark/
+
+# 협업자 브랜치 검토용 복제본 — 이 저장소와 별개의 git 이 들어 있다
+branches/
