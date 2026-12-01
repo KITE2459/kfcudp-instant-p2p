@@ -1,4 +1,5 @@
 package kfc.udp.client.mixin.host;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.moderation.P2PBanManager;
 //? if >=26.1 {
@@ -24,7 +25,7 @@ public abstract class IntegratedServerMaxPlayersMixin {
     //? if >=26.1 {
     /*@Inject(method = "getMaxPlayers", at = @At("HEAD"), cancellable = true)
     private void kfcudp$getMaxPlayerCount(CallbackInfoReturnable<Integer> cir) {
-        int max = P2PBanManager.getRoomMaxPlayers();
+        int max = BanList.getRoomMaxPlayers();
         if (max > 0) cir.setReturnValue(max);
     }
     *///?}
@@ -34,7 +35,7 @@ public abstract class IntegratedServerMaxPlayersMixin {
     /*@Inject(method = "getForcedGameType", at = @At("HEAD"), cancellable = true)
     private void kfcudp$roomGameMode(CallbackInfoReturnable<net.minecraft.world.level.GameType> cir) {
         IntegratedServer self = (IntegratedServer) (Object) this;
-        if (P2PBanManager.getRoomMaxPlayers() > 0 && self.isPublished() && !self.isHardcore()) {
+        if (BanList.getRoomMaxPlayers() > 0 && self.isPublished() && !self.isHardcore()) {
             cir.setReturnValue(kfc.udp.client.KfcudpClient.getActiveGameMode());
         }
     }
@@ -57,7 +58,7 @@ public abstract class IntegratedServerMaxPlayersMixin {
     private void kfcudp$roomGuestPermissions(net.minecraft.server.players.NameAndId id,
             CallbackInfoReturnable<net.minecraft.server.permissions.LevelBasedPermissionSet> cir) {
         IntegratedServer self = (IntegratedServer) (Object) this;
-        if (P2PBanManager.getRoomMaxPlayers() <= 0) return;
+        if (BanList.getRoomMaxPlayers() <= 0) return;
         if (self.isSingleplayerOwner(id)) {
             if (kfc.udp.client.KfcudpClient.isActiveAllowCheats()) {
                 cir.setReturnValue(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
@@ -104,7 +105,7 @@ public abstract class IntegratedServerMaxPlayersMixin {
     //? if >=1.21.9 <26.1 {
     /*@Inject(method = "getMaxPlayerCount", at = @At("HEAD"), cancellable = true)
     private void kfcudp$getMaxPlayerCount(CallbackInfoReturnable<Integer> cir) {
-        int max = P2PBanManager.getRoomMaxPlayers();
+        int max = BanList.getRoomMaxPlayers();
         if (max > 0) cir.setReturnValue(max);
     }
     *///?}

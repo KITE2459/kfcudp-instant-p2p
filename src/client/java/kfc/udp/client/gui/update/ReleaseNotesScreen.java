@@ -2,11 +2,11 @@ package kfc.udp.client.gui.update;
 
 import kfc.udp.client.gui.DocScreen;
 import kfc.udp.client.gui.safety.SafetyWarningScreen;
-import kfc.udp.client.signaling.ModVersionCheck;
-import kfc.udp.client.update.ModUpdater;
-import kfc.udp.client.update.ReleaseNotes;
-import kfc.udp.client.update.UpdateManifest;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.signaling.ModVersionCheck;
+import kfc.udp.core.update.ModUpdater;
+import kfc.udp.core.update.ReleaseNotes;
+import kfc.udp.core.update.UpdateManifest;
+import kfc.udp.core.config.P2PConfig;
 
 //? if >=26.1 {
 /*import net.minecraft.client.Minecraft;

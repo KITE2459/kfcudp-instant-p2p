@@ -2,7 +2,7 @@ package kfc.udp.client.gui.room;
 
 import kfc.udp.client.gui.ConfirmPopup;
 
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.config.P2PConfig;
 //? if >=26.1 {
 /*import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;

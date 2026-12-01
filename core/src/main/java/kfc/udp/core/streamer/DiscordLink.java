@@ -1,7 +1,7 @@
-package kfc.udp.client.streamer;
+package kfc.udp.core.streamer;
 
-import kfc.udp.client.signaling.MojangAuth;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.signaling.MojangAuth;
+import kfc.udp.core.config.P2PConfig;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -102,7 +102,7 @@ public final class DiscordLink {
                     JsonObject o = JsonParser.parseString(resp.body()).getAsJsonObject();
                     boolean linked = bool(o, "linked");
                     String tag = linked && o.has("discordTag") && o.get("discordTag").isJsonPrimitive()
-                            ? kfc.udp.client.room.PublicRoomBrowser.clean(o.get("discordTag").getAsString(), 40) : "";
+                            ? kfc.udp.core.room.PublicRoomBrowser.clean(o.get("discordTag").getAsString(), 40) : "";
                     s = new Status(linked, linked && bool(o, "verified"), tag, linked && bool(o, "official"));
                 } else {
                     LOG.warn("[discord] link/status failed: HTTP {}", resp.statusCode());

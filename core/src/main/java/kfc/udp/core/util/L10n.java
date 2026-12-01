@@ -1,4 +1,4 @@
-package kfc.udp.client.util;
+package kfc.udp.core.util;
 
 /**
  * 클라이언트 쪽에서 문자열이 필요할 때(예외 메시지처럼 Text 가 아니라 String 으로 흘러가는 것) 현재 게임 언어의 번역을 읽는다.
@@ -9,11 +9,7 @@ public final class L10n {
 
     public static String t(String key) {
         try {
-            //? if >=26.1 {
-            /*return net.minecraft.client.resources.language.I18n.get("instant-p2p." + key);
-            *///?} else {
-            return net.minecraft.client.resource.language.I18n.translate("instant-p2p." + key);
-            //?}
+            return kfc.udp.core.Core.env().t(key);
         } catch (Throwable t) {
             return key;
         }

@@ -1,4 +1,5 @@
 package kfc.udp.client.mixin.host;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.moderation.P2PBanManager;
 //? if >=26.1 {
@@ -36,7 +37,7 @@ public abstract class PlayerJoinMessageMixin {
     )
     private void kfcudp$appendConnectionType(PlayerList instance, Component message, boolean overlay,
             Connection connection, ServerPlayer player, CommonListenerCookie clientData) {
-        Boolean relay = P2PBanManager.connectionTypeOf(player.getUUID());
+        Boolean relay = BanList.connectionTypeOf(player.getUUID());
         Component out = relay == null ? message : message.copy().append(" ").append(Component.translatable(
                 relay ? "instant-p2p.msg.join_suffix_relay" : "instant-p2p.msg.join_suffix_direct"));
         // 관전 대기(AdmitGate)로 들어갈 사람이면 참여 안내를 방장에게만 단추와 함께 보낸다 — 허용하면 그때 모두에게 알린다.
@@ -53,7 +54,7 @@ public abstract class PlayerJoinMessageMixin {
     )
     private void kfcudp$appendConnectionType(PlayerManager instance, Text message, boolean overlay,
             ClientConnection connection, ServerPlayerEntity player, ConnectedClientData clientData) {
-        Boolean relay = P2PBanManager.connectionTypeOf(player.getUuid());
+        Boolean relay = BanList.connectionTypeOf(player.getUuid());
         Text out = relay == null ? message : message.copy().append(" ").append(Text.translatable(
                 relay ? "instant-p2p.msg.join_suffix_relay" : "instant-p2p.msg.join_suffix_direct"));
         // 관전 대기(AdmitGate)로 들어갈 사람이면 참여 안내를 방장에게만 단추와 함께 보낸다 — 허용하면 그때 모두에게 알린다.

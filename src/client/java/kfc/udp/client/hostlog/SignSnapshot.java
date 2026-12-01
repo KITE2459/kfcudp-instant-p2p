@@ -197,15 +197,7 @@ public final class SignSnapshot {
     }
 
     private static String textOf(net.minecraft.world.level.block.entity.BlockEntity be) {
-        if (!(be instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign)) return null;
-        StringBuilder sb = new StringBuilder();
-        for (net.minecraft.world.level.block.entity.SignTextSlot slot : net.minecraft.world.level.block.entity.SignTextSlot.values()) {
-            for (net.minecraft.network.chat.Component line : sign.getText(slot).getMessages(false)) {
-                String s = line.getString().trim();
-                if (!s.isEmpty()) sb.append(sb.length() > 0 ? " / " : "").append(s);
-            }
-        }
-        return sb.length() == 0 ? null : clip(sb.toString());
+        return kfc.udp.server.LogTexts.signText(be); // 방장 기록(전용 서버·내장 서버)과 같은 글 모양 — 한 곳(LogTexts)에서 만든다
     }
 
     private static String readAt(Object serverObj, String dim, int x, int y, int z) {
@@ -261,15 +253,7 @@ public final class SignSnapshot {
     }
 
     private static String textOf(net.minecraft.world.level.block.entity.BlockEntity be) {
-        if (!(be instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign)) return null;
-        StringBuilder sb = new StringBuilder();
-        for (net.minecraft.world.level.block.entity.SignText face : new net.minecraft.world.level.block.entity.SignText[]{sign.getFrontText(), sign.getBackText()}) {
-            for (net.minecraft.network.chat.Component line : face.getMessages(false)) {
-                String s = line.getString().trim();
-                if (!s.isEmpty()) sb.append(sb.length() > 0 ? " / " : "").append(s);
-            }
-        }
-        return sb.length() == 0 ? null : clip(sb.toString());
+        return kfc.udp.server.LogTexts.signText(be); // 방장 기록(전용 서버·내장 서버)과 같은 글 모양 — 한 곳(LogTexts)에서 만든다
     }
 
     private static String readAt(Object serverObj, String dim, int x, int y, int z) {
@@ -325,15 +309,7 @@ public final class SignSnapshot {
     }
 
     private static String textOf(net.minecraft.block.entity.BlockEntity be) {
-        if (!(be instanceof net.minecraft.block.entity.SignBlockEntity sign)) return null;
-        StringBuilder sb = new StringBuilder();
-        for (net.minecraft.block.entity.SignText face : new net.minecraft.block.entity.SignText[]{sign.getFrontText(), sign.getBackText()}) {
-            for (net.minecraft.text.Text line : face.getMessages(false)) {
-                String s = line.getString().trim();
-                if (!s.isEmpty()) sb.append(sb.length() > 0 ? " / " : "").append(s);
-            }
-        }
-        return sb.length() == 0 ? null : clip(sb.toString());
+        return kfc.udp.server.LogTexts.signText(be); // 방장 기록(전용 서버·내장 서버)과 같은 글 모양 — 한 곳(LogTexts)에서 만든다
     }
 
     private static String readAt(Object serverObj, String dim, int x, int y, int z) {

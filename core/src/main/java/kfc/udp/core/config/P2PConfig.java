@@ -1,13 +1,8 @@
-package kfc.udp.client.util;
+package kfc.udp.core.config;
+import kfc.udp.core.moderation.BanList;
 
-import kfc.udp.client.moderation.AdmitGate;
-import kfc.udp.client.moderation.ExpelManager;
 import kfc.udp.core.room.PublicRoomAnnouncer;
-import kfc.udp.client.room.PublicRoomBrowser;
-import kfc.udp.client.signaling.MojangAuth;
 import kfc.udp.core.signaling.WebSocketClient;
-import kfc.udp.client.streamer.ChzzkLink;
-import kfc.udp.client.streamer.StreamerRelay;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -46,20 +41,20 @@ public final class P2PConfig {
      * 뜬다(반대도 마찬가지) — 애초에 접속이 안 되는 상대를 목록에 보여줄 이유가
      * 없어서 사용자 입력 없이 항상 강제 적용한다.
      */
-    public static final String MC_VERSION = net.fabricmc.loader.api.FabricLoader.getInstance()
-            .getModContainer("minecraft")
-            .map(c -> c.getMetadata().getVersion().getFriendlyString())
-            .orElse("unknown");
+    public static volatile String MC_VERSION = "unknown";
 
     /** 지금 실행 중인 모드(instant-p2p) 버전 문자열(예: "1.2.1", stonecutter.properties.toml의
      * mod.version) — MC_VERSION만으로는 같은 마인크래프트 버전에서 모드 버전이 다른(=프로토콜이
      * 다를 수 있는) 방끼리도 서로 보였다. 마인크래프트 버전과 별개로 이것도 정확히 같아야만
      * 접속 가능한 방으로 친다(RoomEntry.sameVersion) — 패치 하나 차이라도 다르면 회색 처리.
      */
-    public static final String MOD_VERSION = net.fabricmc.loader.api.FabricLoader.getInstance()
-            .getModContainer("instant-p2p")
-            .map(c -> c.getMetadata().getVersion().getFriendlyString())
-            .orElse("unknown");
+    public static volatile String MOD_VERSION = "unknown";
+
+    /** 플랫폼(Fabric·NeoForge)이 시작할 때 한 번 — 마인크래프트·모드 버전을 넣어 준다(코어는 로더 API 를 모른다). */
+    public static void initVersions(String mc, String mod) {
+        MC_VERSION = mc;
+        MOD_VERSION = mod;
+    }
 
     /**
      * 이 빌드가 기본으로 붙는 시그널링. {@code -Dkfcudp.signaling=wss://HOST} 로 다른 서버에 붙을 수 있다(이 값이 항상 우선한다).
@@ -369,7 +364,7 @@ public final class P2PConfig {
         return o != null && o.has("approvalGate") && o.get("approvalGate").getAsBoolean();
     }
 
-    /** 디스코드 인증자만 입장 — 공개 방·초대 코드 방 모두. 방장이 서버에 보내는 acl(P2PBanManager.aclJson)의 discordOnly 로 실리고,
+    /** 디스코드 인증자만 입장 — 공개 방·초대 코드 방 모두. 방장이 서버에 보내는 acl(BanList.aclJson)의 discordOnly 로 실리고,
      * 미인증 접속자는 서버가 후보를 보여 주기 전에 discord-required 로 거절한다. */
     private static volatile boolean discordOnly = loadDiscordOnly();
 

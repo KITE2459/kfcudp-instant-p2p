@@ -1,8 +1,8 @@
 package kfc.udp.client.streamer;
 
-import kfc.udp.client.room.Roles;
-import kfc.udp.client.signaling.MojangAuth;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.room.Roles;
+import kfc.udp.core.signaling.MojangAuth;
+import kfc.udp.core.config.P2PConfig;
 
 //? if >=26.1 {
 /*import net.minecraft.client.Minecraft;

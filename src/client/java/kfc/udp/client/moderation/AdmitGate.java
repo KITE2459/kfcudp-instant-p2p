@@ -1,8 +1,9 @@
 package kfc.udp.client.moderation;
+import kfc.udp.core.moderation.WhiteList;
 
 import kfc.udp.client.chatguard.ChatGuard;
-import kfc.udp.client.util.JsonFiles;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.util.JsonFiles;
+import kfc.udp.core.config.P2PConfig;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -346,7 +347,7 @@ public final class AdmitGate {
         if (!KfcudpClient.isRoomActive() || !P2PConfig.isApprovalGate()) return false;
         if (id.equals(KfcudpClient.currentHostUuid())) return false;
         return !(isTrusted(id) || P2POpManager.contains(id.toString())
-                || P2PWhitelistManager.isWhitelisted(id.toString())
+                || WhiteList.isWhitelisted(id.toString())
                 || P2PBanManager.isOpProfile(server, new P2PBanManager.ProfileLookup(id, name)));
     }
 

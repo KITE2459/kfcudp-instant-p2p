@@ -6,7 +6,7 @@ import kfc.udp.client.gui.consent.TermsScreen;
 import kfc.udp.client.gui.safety.SafetyWarningScreen;
 
 import kfc.udp.client.KfcudpClient;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.config.P2PConfig;
 //? if >=26.1 {
 /*import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -161,7 +161,7 @@ public class RoomWizardScreen extends Screen {
         this.parent = parent;
         for (String name : P2PConfig.getStreamerChannels()) this.streamers.add(new Streamer(name, null));
         // 방을 여는 순간 기다리지 않게 중계 계정을 미리 받아 둔다(CustomRoomScreen 과 같다 — 이미 있으면 바로 끝난다).
-        kfc.udp.client.signaling.MojangAuth.prefetchTurnAsync();
+        kfc.udp.core.signaling.MojangAuth.prefetchTurnAsync();
     }
 
     // 단계가 바뀌거나 다른 화면(경고·동의서)에서 돌아올 때, 창 크기가 바뀔 때마다 불린다 — 지금 단계의 입력란만 만든다. 값은 전부 필드에 있다.

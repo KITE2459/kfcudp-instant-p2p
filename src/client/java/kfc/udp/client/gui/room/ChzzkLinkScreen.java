@@ -1,6 +1,6 @@
 package kfc.udp.client.gui.room;
 
-import kfc.udp.client.streamer.ChzzkLink;
+import kfc.udp.core.streamer.ChzzkLink;
 //? if >=26.1 {
 /*import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

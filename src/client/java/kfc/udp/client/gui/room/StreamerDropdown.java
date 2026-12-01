@@ -2,8 +2,8 @@ package kfc.udp.client.gui.room;
 
 import kfc.udp.client.gui.ConfirmPopup;
 
-import kfc.udp.client.util.P2PConfig;
-import kfc.udp.client.streamer.StreamerSearch;
+import kfc.udp.core.config.P2PConfig;
+import kfc.udp.core.streamer.StreamerSearch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

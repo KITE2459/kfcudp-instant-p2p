@@ -1,4 +1,4 @@
-package kfc.udp.client.signaling;
+package kfc.udp.core.signaling;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -31,12 +31,7 @@ public final class BuildProof {
      * 자동 업데이트(ModUpdater)도 이 파일을 갈아끼운다.
      */
     public static Path ownJar() {
-        var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("instant-p2p").orElse(null);
-        if (container == null) return null;
-        for (Path p : container.getOrigin().getPaths()) {
-            if (Files.isRegularFile(p) && p.getFileName().toString().endsWith(".jar")) return p;
-        }
-        return null;
+        return kfc.udp.core.Core.env().ownJar();
     }
 
     private static String compute() {

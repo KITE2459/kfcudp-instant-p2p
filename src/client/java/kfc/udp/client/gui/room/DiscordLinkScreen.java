@@ -1,7 +1,7 @@
 package kfc.udp.client.gui.room;
 
 import kfc.udp.client.gui.OfficialDiscordButton;
-import kfc.udp.client.streamer.DiscordLink;
+import kfc.udp.core.streamer.DiscordLink;
 //? if >=26.1 {
 /*import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

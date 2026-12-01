@@ -148,10 +148,10 @@ public class CustomRoomScreen extends Screen {
     private boolean allowCheats;
     private boolean publicRoom;
     /** 다른 방 옵션과 마찬가지로 체크박스 자체는 그냥 이 필드만 바꾸고, 실제
-     * {@link kfc.udp.client.util.P2PConfig#setRelayOnly}는 적용 버튼을 눌러야
+     * {@link kfc.udp.core.config.P2PConfig#setRelayOnly}는 적용 버튼을 눌러야
      * (호스팅 전이면 즉시) 반영된다 — 예전엔 이 옵션만 체크하자마자 바로 나갔다. */
     private boolean forceRelay;
-    /** forceRelay와 같은 방식 — 체크박스는 이 필드만 바꾸고, {@link kfc.udp.client.util.P2PConfig#setAllowBroadcast}는
+    /** forceRelay와 같은 방식 — 체크박스는 이 필드만 바꾸고, {@link kfc.udp.core.config.P2PConfig#setAllowBroadcast}는
      * 적용 버튼을 눌러야(호스팅 전이면 즉시) 반영된다. */
     private boolean allowBroadcast;
     /** 관전 대기 — 다른 옵션과 같다: 켜진 방에서는 적용 버튼을 눌러야 반영되고, 방을 열기 전이면 바로 저장된다. */
@@ -190,12 +190,12 @@ public class CustomRoomScreen extends Screen {
     public CustomRoomScreen(Screen parent) {
         super(KfcudpClient.isRoomActive() ? EDIT_TITLE_TEXT : TITLE_TEXT);
         this.parent = parent;
-        this.forceRelay = kfc.udp.client.util.P2PConfig.isRelayOnly();
+        this.forceRelay = kfc.udp.core.config.P2PConfig.isRelayOnly();
         // 방을 여는 순간 기다리지 않게 중계 계정을 미리 받아 둔다(이미 있으면 즉시 끝난다).
-        kfc.udp.client.signaling.MojangAuth.prefetchTurnAsync();
-        this.allowBroadcast = kfc.udp.client.util.P2PConfig.isAllowBroadcast();
-        this.approvalGate = kfc.udp.client.util.P2PConfig.isApprovalGate();
-        this.discordOnly = kfc.udp.client.util.P2PConfig.isDiscordOnly();
+        kfc.udp.core.signaling.MojangAuth.prefetchTurnAsync();
+        this.allowBroadcast = kfc.udp.core.config.P2PConfig.isAllowBroadcast();
+        this.approvalGate = kfc.udp.core.config.P2PConfig.isApprovalGate();
+        this.discordOnly = kfc.udp.core.config.P2PConfig.isDiscordOnly();
         if (this.editingActiveRoom) {
             // 이미 켜진 방 — 지금 실제로 적용돼 있는 값을 그대로 보여준다.
             this.gameMode = KfcudpClient.getActiveGameMode();
@@ -345,7 +345,7 @@ public class CustomRoomScreen extends Screen {
                     if (this.editingActiveRoom) {
                         this.refreshSettingsApplyButton();
                     } else {
-                        kfc.udp.client.util.P2PConfig.setRelayOnly(value);
+                        kfc.udp.core.config.P2PConfig.setRelayOnly(value);
                     }
                 })
                 .build();
@@ -507,7 +507,7 @@ public class CustomRoomScreen extends Screen {
                             if (this.editingActiveRoom) {
                                 this.refreshSettingsApplyButton();
                             } else {
-                                kfc.udp.client.util.P2PConfig.setRelayOnly(value);
+                                kfc.udp.core.config.P2PConfig.setRelayOnly(value);
                             }
                         })
                         .build()
@@ -671,7 +671,7 @@ public class CustomRoomScreen extends Screen {
                             if (this.editingActiveRoom) {
                                 this.refreshSettingsApplyButton();
                             } else {
-                                kfc.udp.client.util.P2PConfig.setRelayOnly(value);
+                                kfc.udp.core.config.P2PConfig.setRelayOnly(value);
                             }
                         })
                         .build()
@@ -954,7 +954,7 @@ public class CustomRoomScreen extends Screen {
     /** 체크할 때마다 매번 호출된다(체크 해제는 그냥 바로 반영) — 켜는 쪽만 등급 권한 경고가
      * 필요하다. "다시 보지 않기"로 이미 넘긴 적이 있으면 팝업 없이 바로 켠다. */
     private void onAllowBroadcastChanged(boolean value) {
-        if (value && !kfc.udp.client.util.P2PConfig.isStreamerProtectionWarningDismissed()) {
+        if (value && !kfc.udp.core.config.P2PConfig.isStreamerProtectionWarningDismissed()) {
             this.showAllowBroadcastWarning();
         } else {
             this.applyAllowBroadcast(value);
@@ -966,7 +966,7 @@ public class CustomRoomScreen extends Screen {
         if (this.editingActiveRoom) {
             this.refreshSettingsApplyButton();
         } else {
-            kfc.udp.client.util.P2PConfig.setApprovalGate(value);
+            kfc.udp.core.config.P2PConfig.setApprovalGate(value);
         }
     }
 
@@ -975,7 +975,7 @@ public class CustomRoomScreen extends Screen {
         if (this.editingActiveRoom) {
             this.refreshSettingsApplyButton();
         } else {
-            kfc.udp.client.util.P2PConfig.setDiscordOnly(value);
+            kfc.udp.core.config.P2PConfig.setDiscordOnly(value);
         }
     }
 
@@ -984,7 +984,7 @@ public class CustomRoomScreen extends Screen {
         if (this.editingActiveRoom) {
             this.refreshSettingsApplyButton();
         } else {
-            kfc.udp.client.util.P2PConfig.setAllowBroadcast(value);
+            kfc.udp.core.config.P2PConfig.setAllowBroadcast(value);
         }
     }
 
@@ -999,7 +999,7 @@ public class CustomRoomScreen extends Screen {
         this.minecraft.setScreenAndShow(new SafetyWarningScreen(this,
                 "instant-p2p.streamer_protection.heading", "instant-p2p.streamer_protection.message",
                 0xFF55FFFF, 0xFF002020,
-                kfc.udp.client.util.P2PConfig::setStreamerProtectionWarningDismissed,
+                kfc.udp.core.config.P2PConfig::setStreamerProtectionWarningDismissed,
                 this::confirmAllowBroadcast));
     }
     *///?} else {
@@ -1008,7 +1008,7 @@ public class CustomRoomScreen extends Screen {
         this.client.setScreen(new SafetyWarningScreen(this,
                 "instant-p2p.streamer_protection.heading", "instant-p2p.streamer_protection.message",
                 0xFF55FFFF, 0xFF002020,
-                kfc.udp.client.util.P2PConfig::setStreamerProtectionWarningDismissed,
+                kfc.udp.core.config.P2PConfig::setStreamerProtectionWarningDismissed,
                 this::confirmAllowBroadcast));
     }
     //?}
@@ -1081,9 +1081,9 @@ public class CustomRoomScreen extends Screen {
         // 중계 강제만 여기서 반영한다(방송 허용은 applyRoomSettings 안에서 방 설정과 함께 처리 —
         // 방송 허용 여부도 방송 필터에 실리는 공개 정보라 다른 방 옵션들과 같은 재공지·변경 로그
         // 경로를 타야 한다).
-        kfc.udp.client.util.P2PConfig.setRelayOnly(this.forceRelay);
-        kfc.udp.client.util.P2PConfig.setApprovalGate(this.approvalGate);
-        kfc.udp.client.util.P2PConfig.setDiscordOnly(this.discordOnly);
+        kfc.udp.core.config.P2PConfig.setRelayOnly(this.forceRelay);
+        kfc.udp.core.config.P2PConfig.setApprovalGate(this.approvalGate);
+        kfc.udp.core.config.P2PConfig.setDiscordOnly(this.discordOnly);
         // 서버 로그에 바뀐 중계 강제 값을 알린다(같은 값이면 서버가 무시) — acl(밴·허용 목록·디스코드 인증자만)도 이어서 다시 보낸다(QuicHost.pushRoomInfo)
         kfc.udp.client.quic.QuicBridge.roomInfoChanged();
         *///?} else {
@@ -1102,9 +1102,9 @@ public class CustomRoomScreen extends Screen {
         // 중계 강제만 여기서 반영한다(방송 허용은 applyRoomSettings 안에서 방 설정과 함께 처리 —
         // 방송 허용 여부도 방송 필터에 실리는 공개 정보라 다른 방 옵션들과 같은 재공지·변경 로그
         // 경로를 타야 한다).
-        kfc.udp.client.util.P2PConfig.setRelayOnly(this.forceRelay);
-        kfc.udp.client.util.P2PConfig.setApprovalGate(this.approvalGate);
-        kfc.udp.client.util.P2PConfig.setDiscordOnly(this.discordOnly);
+        kfc.udp.core.config.P2PConfig.setRelayOnly(this.forceRelay);
+        kfc.udp.core.config.P2PConfig.setApprovalGate(this.approvalGate);
+        kfc.udp.core.config.P2PConfig.setDiscordOnly(this.discordOnly);
         // 서버 로그에 바뀐 중계 강제 값을 알린다(같은 값이면 서버가 무시) — acl(밴·허용 목록·디스코드 인증자만)도 이어서 다시 보낸다(QuicHost.pushRoomInfo)
         kfc.udp.client.quic.QuicBridge.roomInfoChanged();
         //?}
@@ -1132,10 +1132,10 @@ public class CustomRoomScreen extends Screen {
                 || this.maxPlayers != KfcudpClient.getActiveMaxPlayers()
                 || this.allowCheats != KfcudpClient.isActiveAllowCheats()
                 || this.publicRoom != KfcudpClient.isActivePublicRoom()
-                || this.forceRelay != kfc.udp.client.util.P2PConfig.isRelayOnly()
-                || this.allowBroadcast != kfc.udp.client.util.P2PConfig.isAllowBroadcast()
-                || this.approvalGate != kfc.udp.client.util.P2PConfig.isApprovalGate()
-                || this.discordOnly != kfc.udp.client.util.P2PConfig.isDiscordOnly();
+                || this.forceRelay != kfc.udp.core.config.P2PConfig.isRelayOnly()
+                || this.allowBroadcast != kfc.udp.core.config.P2PConfig.isAllowBroadcast()
+                || this.approvalGate != kfc.udp.core.config.P2PConfig.isApprovalGate()
+                || this.discordOnly != kfc.udp.core.config.P2PConfig.isDiscordOnly();
         // titleField는 이 메서드를 처음 부르는 init 시점(적용 버튼 직후)엔 아직 안 만들어져 있다 —
         // null 검사 없이 읽어서 init이 중간에 터지고 화면 위젯이 통째로 사라진 적이 있다. 그 시점엔
         // 어차피 입력란이 활성 제목 그대로라 비교할 게 없다.

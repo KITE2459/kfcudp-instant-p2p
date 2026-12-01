@@ -1,4 +1,5 @@
 package kfc.udp.client;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.moderation.P2PBanManager;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -29,7 +30,7 @@ public final class ChatHideSync {
 
     public static void register() {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
-                P2PBanManager.listBannedPlayers().forEach(e -> apply(e.uuid(), true)));
+                BanList.listBannedPlayers().forEach(e -> apply(e.uuid(), true)));
     }
 
     private static UUID parse(String uuid) {

@@ -1,4 +1,4 @@
-package kfc.udp.client.util;
+package kfc.udp.core.util;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;

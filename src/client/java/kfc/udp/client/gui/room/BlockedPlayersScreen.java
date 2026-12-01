@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.gui.ConfirmPopup;
 import kfc.udp.client.gui.safety.ReportScreen;
@@ -91,12 +92,12 @@ public class BlockedPlayersScreen extends Screen {
      * 한 화면에서 다 보이게.
      * false = 차단 목록 모드(방 목록의 "차단 목록", 접속 전 화면 전용) — 차단한 사람을 나열해 ♻로 해제. */
     private final boolean online;
-    private List<P2PBanManager.BannedEntry> entries = List.of();
+    private List<BanList.BannedEntry> entries = List.of();
     private int entriesVersion = -1;
     /** 검색으로 걸러내기 전 전체 목록 — {@link #entries}는 화면에 실제로 그리는(걸러진) 목록이라
      * 원본을 따로 들고 있어야 한다. 안 그러면 차단 목록 모드에서 entriesVersion 캐시 때문에 목록을
      * 다시 읽지 않고 이미 걸러진 목록을 또 걸러서, 검색할수록 목록이 계속 줄어든다. */
-    private List<P2PBanManager.BannedEntry> allEntries = List.of();
+    private List<BanList.BannedEntry> allEntries = List.of();
     /** 닉네임 검색어 — 위젯이 아니라 이 문자열을 본다(init에서 위젯이 만들어지기 전에 refreshGrid가
      * 돌 수 있어서, 위젯을 직접 보면 NPE가 난다). */
     private String searchQuery = "";
@@ -116,7 +117,7 @@ public class BlockedPlayersScreen extends Screen {
     private int backY, divider2Y;
 
     /** 칸(slot)별로 지금 보이는 항목과 좌상단 좌표. slot = 화면상 열 * rows + 행. */
-    private P2PBanManager.BannedEntry[] cellEntry = new P2PBanManager.BannedEntry[0];
+    private BanList.BannedEntry[] cellEntry = new BanList.BannedEntry[0];
     private int[] cellX = new int[0];
     private int[] cellY = new int[0];
     /** 해제 확인 팝업 — 떠 있는 동안 입력은 전부 팝업이 받는다(ConfirmPopup 클래스 주석). */
@@ -241,7 +242,7 @@ public class BlockedPlayersScreen extends Screen {
         this.cols = Math.max(1, (this.width - 2 * LIST_MARGIN + CELL_GAP) / (CELL_W + CELL_GAP));
         this.rows = Math.max(1, (this.divider2Y - 2 - LIST_Y) / ROW_H);
         int slots = this.cols * this.rows;
-        this.cellEntry = new P2PBanManager.BannedEntry[slots];
+        this.cellEntry = new BanList.BannedEntry[slots];
         this.cellX = new int[slots];
         this.cellY = new int[slots];
     }
@@ -265,15 +266,15 @@ public class BlockedPlayersScreen extends Screen {
     }
 
     /** 검색어가 든 닉네임만 남긴다(대소문자 무시) — 비었으면 원본을 그대로 돌려준다. */
-    private List<P2PBanManager.BannedEntry> filtered() {
+    private List<BanList.BannedEntry> filtered() {
         String q = this.searchQuery.trim().toLowerCase(java.util.Locale.ROOT);
         if (q.isEmpty()) return this.allEntries;
-        List<P2PBanManager.BannedEntry> hit = this.allEntries.stream()
+        List<BanList.BannedEntry> hit = this.allEntries.stream()
                 .filter(e -> e.name().toLowerCase(java.util.Locale.ROOT).contains(q))
                 .toList();
         if (hit.isEmpty()) {
             // 목록에 없는 이름이면 모장에서 찾아 그 계정을 보여 준다(차단용 — 같이 플레이한 기록이 없으면 신고는 안 된다).
-            P2PBanManager.BannedEntry m = kfc.udp.client.signaling.MojangLookup.find(this.searchQuery, this.queryChangedAt);
+            BanList.BannedEntry m = kfc.udp.core.signaling.MojangLookup.find(this.searchQuery, this.queryChangedAt);
             if (m != null) return List.of(m);
         }
         return hit;
@@ -285,24 +286,24 @@ public class BlockedPlayersScreen extends Screen {
             // 지금 접속한 사람 먼저, 그다음 이미 차단해서 나간(온라인 목록엔 없는) 사람을 이어붙인다 —
             // 버튼을 "플레이어 차단"/"차단 목록" 둘로 나누지 않고 한 화면에서 다 보이게. 매 tick 다시
             // 계산하는데 한 방 인원 + 밴 목록 둘 다 가벼워서 문제없다.
-            List<P2PBanManager.BannedEntry> live = this.onlinePlayers();
-            java.util.Set<String> liveUuids = live.stream().map(P2PBanManager.BannedEntry::uuid)
+            List<BanList.BannedEntry> live = this.onlinePlayers();
+            java.util.Set<String> liveUuids = live.stream().map(BanList.BannedEntry::uuid)
                     .collect(java.util.stream.Collectors.toSet());
             this.onlineUuids = liveUuids;
             this.showKickColumn = myPriority() > 0;
             // 이 접속 동안 같이 있었다가 나간 사람도 남긴다(SessionRoster) — 신고·차단할 수 있게.
-            List<P2PBanManager.BannedEntry> offlineSeen = kfc.udp.client.room.SessionRoster.offline(liveUuids);
+            List<BanList.BannedEntry> offlineSeen = kfc.udp.client.room.SessionRoster.offline(liveUuids);
             java.util.Set<String> shown = java.util.stream.Stream.concat(live.stream(), offlineSeen.stream())
-                    .map(P2PBanManager.BannedEntry::uuid).collect(java.util.stream.Collectors.toSet());
-            List<P2PBanManager.BannedEntry> offlineBanned = P2PBanManager.listBannedPlayers().stream()
+                    .map(BanList.BannedEntry::uuid).collect(java.util.stream.Collectors.toSet());
+            List<BanList.BannedEntry> offlineBanned = BanList.listBannedPlayers().stream()
                     .filter(e -> !shown.contains(e.uuid()))
-                    .sorted(java.util.Comparator.comparing(P2PBanManager.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
+                    .sorted(java.util.Comparator.comparing(BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
                     .toList();
             this.allEntries = java.util.stream.Stream.of(live, offlineSeen, offlineBanned).flatMap(List::stream).toList();
         } else {
             // 차단한 사람 + 최근에 같이 플레이한 사람(차단 안 한) — 방을 나온 뒤에도 여기서 신고·차단할 수 있다.
-            List<P2PBanManager.BannedEntry> banned = P2PBanManager.listBannedPlayers();
-            java.util.Set<String> bannedUuids = banned.stream().map(P2PBanManager.BannedEntry::uuid).collect(java.util.stream.Collectors.toSet());
+            List<BanList.BannedEntry> banned = BanList.listBannedPlayers();
+            java.util.Set<String> bannedUuids = banned.stream().map(BanList.BannedEntry::uuid).collect(java.util.stream.Collectors.toSet());
             this.allEntries = java.util.stream.Stream.concat(banned.stream(),
                     kfc.udp.client.room.SessionRoster.offline(bannedUuids).stream()).toList();
             this.onlineUuids = java.util.Set.of();
@@ -352,7 +353,7 @@ public class BlockedPlayersScreen extends Screen {
     private int secondColumnAt(double mouseX, double mouseY, boolean immune) {
         if (!this.showKickColumn) return -1;
         for (int i = 0; i < this.cellEntry.length; i++) {
-            P2PBanManager.BannedEntry e = this.cellEntry[i];
+            BanList.BannedEntry e = this.cellEntry[i];
             if (e == null || !this.onlineUuids.contains(e.uuid()) || this.isImmune(e) != immune) continue;
             int bx = this.cellX[i] + CELL_W - 9 - 3 * BLOCK_BTN; // 강퇴·면역 표시는 맨 왼쪽(신고·차단이 그 오른쪽)
             int by = this.cellY[i] + (CELL_H - BLOCK_BTN) / 2;
@@ -376,11 +377,11 @@ public class BlockedPlayersScreen extends Screen {
         return -1;
     }
 
-    private static java.util.UUID entryUuid(P2PBanManager.BannedEntry e) {
+    private static java.util.UUID entryUuid(BanList.BannedEntry e) {
         return java.util.UUID.fromString(e.uuid());
     }
 
-    private static boolean isHostEntry(P2PBanManager.BannedEntry e) {
+    private static boolean isHostEntry(BanList.BannedEntry e) {
         return kfc.udp.client.DevBadge.isHostPlayer(entryUuid(e));
     }
 
@@ -390,14 +391,14 @@ public class BlockedPlayersScreen extends Screen {
      * {@code senderPriority <= priority(target)}와 같은 기준이다 — 화면과 실제가 어긋나면 눌러도
      * 아무 일이 안 일어나는 버튼이 생긴다. 이런 대상엔 강퇴 버튼 대신 이유를 알려주는 표시를 박는다.
      */
-    private boolean isImmune(P2PBanManager.BannedEntry e) {
+    private boolean isImmune(BanList.BannedEntry e) {
         if (!kfc.udp.client.DevBadge.isP2pSessionActive()) return false; // 면역·역할 표시는 instant-p2p 방에서만
         return isHostEntry(e)
                 || myPriority() <= kfc.udp.client.moderation.ExpelManager.priority(entryUuid(e));
     }
 
     /** 면역 표시의 아이콘 — 방장은 📶, 등급자는 이름 뒤에 붙는 것과 같은 배지(DevBadge.decorate). */
-    private static String immuneGlyph(P2PBanManager.BannedEntry e) {
+    private static String immuneGlyph(BanList.BannedEntry e) {
         if (isHostEntry(e)) return "📶";
         return switch (kfc.udp.client.moderation.ExpelManager.priority(entryUuid(e))) {
             case 3 -> "🛠";
@@ -407,7 +408,7 @@ public class BlockedPlayersScreen extends Screen {
     }
 
     /** 면역 표시의 색 — DevBadge.decorate의 역할별 색(초록/하늘/금/빨강)과 똑같이 맞춘다. */
-    private static int immuneColor(P2PBanManager.BannedEntry e) {
+    private static int immuneColor(BanList.BannedEntry e) {
         if (isHostEntry(e)) return 0xFF55FF55;
         return switch (kfc.udp.client.moderation.ExpelManager.priority(entryUuid(e))) {
             case 3 -> 0xFF55FFFF;
@@ -418,20 +419,20 @@ public class BlockedPlayersScreen extends Screen {
 
     /** 면역 표시 툴팁 — "호스트는/개발자는/… 강퇴할 수 없습니다". */
     //? if >=26.1 {
-    /*private static java.util.List<Component> immuneTooltip(P2PBanManager.BannedEntry e) {
+    /*private static java.util.List<Component> immuneTooltip(BanList.BannedEntry e) {
         if (isHostEntry(e)) return tooltipLines("instant-p2p.online_players.host_tooltip");
         return tooltipLines("instant-p2p.online_players.immune_tooltip",
                 Component.translatable(roleNameKey(e)));
     }
     *///?} else {
-    private static java.util.List<Text> immuneTooltip(P2PBanManager.BannedEntry e) {
+    private static java.util.List<Text> immuneTooltip(BanList.BannedEntry e) {
         if (isHostEntry(e)) return tooltipLines("instant-p2p.online_players.host_tooltip");
         return tooltipLines("instant-p2p.online_players.immune_tooltip",
                 Text.translatable(roleNameKey(e)));
     }
     //?}
 
-    private static String roleNameKey(P2PBanManager.BannedEntry e) {
+    private static String roleNameKey(BanList.BannedEntry e) {
         return switch (kfc.udp.client.moderation.ExpelManager.priority(entryUuid(e))) {
             case 3 -> "instant-p2p.role.dev";
             case 2 -> "instant-p2p.role.supporter";
@@ -470,7 +471,7 @@ public class BlockedPlayersScreen extends Screen {
 
     /** 차단(❌)/해제(♻) 버튼에 마우스를 올렸을 때 보여줄 안내 번역 키 — 차단 목록 모드(!online)에서는
      * 이 버튼이 항상 해제만 하므로 등급자 전용 차단 설명은 안 보여준다. */
-    private String toggleTooltipKey(P2PBanManager.BannedEntry e) {
+    private String toggleTooltipKey(BanList.BannedEntry e) {
         return this.willUnblock(e) ? "instant-p2p.online_players.unblock_tooltip" : "instant-p2p.online_players.block_tooltip";
     }
 
@@ -498,7 +499,7 @@ public class BlockedPlayersScreen extends Screen {
         int reportSlot = this.reportButtonAt(mouseX, mouseY);
         if (reportSlot >= 0) {
             playClick();
-            P2PBanManager.BannedEntry re = this.cellEntry[reportSlot];
+            BanList.BannedEntry re = this.cellEntry[reportSlot];
             if (!kfc.udp.client.moderation.ReportClient.canReport(re.uuid())) { // 최근에 같이 플레이한 기록(방 코드)이 없다
                 kfc.udp.client.moderation.ReportClient.tellNoRoom();
                 return true;
@@ -509,7 +510,7 @@ public class BlockedPlayersScreen extends Screen {
         int kickSlot = this.kickButtonAt(mouseX, mouseY);
         if (kickSlot >= 0) {
             playClick();
-            P2PBanManager.BannedEntry e = this.cellEntry[kickSlot];
+            BanList.BannedEntry e = this.cellEntry[kickSlot];
             java.util.UUID targetUuid = java.util.UUID.fromString(e.uuid());
             // 킥은 차단과 달리 아무 것도 기록하지 않는다 — 확인 즉시 요청만 보낸다.
             this.popup.open("instant-p2p.confirm.kick", displayName(e), () -> kfc.udp.client.moderation.ExpelManager.requestKick(targetUuid));
@@ -518,13 +519,13 @@ public class BlockedPlayersScreen extends Screen {
         int slot = this.unblockButtonAt(mouseX, mouseY);
         if (slot < 0) return false;
         playClick();
-        P2PBanManager.BannedEntry e = this.cellEntry[slot];
+        BanList.BannedEntry e = this.cellEntry[slot];
         boolean unblock = this.willUnblock(e);
         // 바로 바꾸지 않고 확인 팝업부터 — 확인하면 그때 반영된다(목록은 다음 tick에 다시 읽힌다).
         this.popup.open(unblock ? "instant-p2p.confirm.unblock" : "instant-p2p.confirm.block", displayName(e), () -> {
             java.util.UUID targetUuid = java.util.UUID.fromString(e.uuid());
             if (unblock) {
-                P2PBanManager.pardonPlayerByUuid(e.uuid());
+                BanList.pardonPlayerByUuid(e.uuid());
                 kfc.udp.client.moderation.ExpelManager.requestReadmit(targetUuid);
             } else {
                 blockNow(e.uuid(), e.name());
@@ -535,15 +536,15 @@ public class BlockedPlayersScreen extends Screen {
 
     /** 차단 — 차단 버튼과 신고(ReportScreen)가 같이 쓴다. 이미 차단한 사람이면 아무 일도 안 한다. */
     public static void blockNow(String uuid, String name) {
-        if (P2PBanManager.isPlayerBanned(uuid)) return;
+        if (BanList.isPlayerBanned(uuid)) return;
         java.util.UUID targetUuid = java.util.UUID.fromString(uuid);
-        P2PBanManager.banPlayer(uuid, name, "Blocked in game.");
+        BanList.banPlayer(uuid, name, "Blocked in game.");
         kfc.udp.client.KfcudpClient.kickBlockedPlayer(uuid); // 방장이면 지금 방에서도 내보낸다
         kfc.udp.client.moderation.ExpelManager.requestExpel(targetUuid, name); // 개발자·서포터·방송인이면 즉시 추방 요청
     }
 
     /** 같은 월드의 다른 플레이어(나 제외), 이름순 — 읽는 곳은 SessionRoster 하나다(버전별 분기도 거기 있다). */
-    private List<P2PBanManager.BannedEntry> onlinePlayers() {
+    private List<BanList.BannedEntry> onlinePlayers() {
         return kfc.udp.client.room.SessionRoster.online();
     }
 
@@ -605,7 +606,7 @@ public class BlockedPlayersScreen extends Screen {
     /** 닉네임 왼쪽에 탭 목록과 같은 얼굴 아이콘을 그린다 — 지금 접속해 있으면 탭 목록 정보를 바로
      * 쓰고(네트워크 요청 없음), 아니면 세션 서버에서 프로필을 받아와 항상 그린다(resolveProfile). */
     //? if >=26.1 {
-    /*private void drawHead(GuiGraphicsExtractor context, P2PBanManager.BannedEntry e, int x, int y) {
+    /*private void drawHead(GuiGraphicsExtractor context, BanList.BannedEntry e, int x, int y) {
         java.util.UUID id = java.util.UUID.fromString(e.uuid());
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         net.minecraft.client.multiplayer.PlayerInfo info = mc.getConnection() != null ? mc.getConnection().getPlayerInfo(id) : null;
@@ -619,7 +620,7 @@ public class BlockedPlayersScreen extends Screen {
     // PlayerSkinProvider.getSkinTexturesSupplier(profile)가 1.21.9에서 supplySkinTextures(profile,
     // boolean)로 이름·시그니처가 바뀌었다(getSessionService 이전과 같은 경계) — 그 경계로 나눈다.
     //? if >=1.21.9 <26.1 {
-    /*private void drawHead(DrawContext context, P2PBanManager.BannedEntry e, int x, int y) {
+    /*private void drawHead(DrawContext context, BanList.BannedEntry e, int x, int y) {
         java.util.UUID id = java.util.UUID.fromString(e.uuid());
         net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
         net.minecraft.client.network.PlayerListEntry entry = mc.getNetworkHandler() != null ? mc.getNetworkHandler().getPlayerListEntry(id) : null;
@@ -629,7 +630,7 @@ public class BlockedPlayersScreen extends Screen {
     }
     *///?}
     //? if <1.21.9 {
-    private void drawHead(DrawContext context, P2PBanManager.BannedEntry e, int x, int y) {
+    private void drawHead(DrawContext context, BanList.BannedEntry e, int x, int y) {
         java.util.UUID id = java.util.UUID.fromString(e.uuid());
         net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
         net.minecraft.client.network.PlayerListEntry entry = mc.getNetworkHandler() != null ? mc.getNetworkHandler().getPlayerListEntry(id) : null;
@@ -645,23 +646,23 @@ public class BlockedPlayersScreen extends Screen {
      * 있었다 — 해제 아이콘(♻)·색이 두 모드에서 다르게 보였던 원인. handleClick도 같은 기준을
      * 쓴다. 가로 위치는 RoomListScreen.glyphX로 실측 너비만큼 가운데 정렬한다(고정폭 ASCII가
      * 아니라 이모지라 BLOCK_X_DX로는 안 맞는다). */
-    private boolean willUnblock(P2PBanManager.BannedEntry e) {
-        return P2PBanManager.isPlayerBanned(e.uuid()); // 목록 모드는 차단한 사람 + 최근 플레이어가 같이 나온다
+    private boolean willUnblock(BanList.BannedEntry e) {
+        return BanList.isPlayerBanned(e.uuid()); // 목록 모드는 차단한 사람 + 최근 플레이어가 같이 나온다
     }
 
-    private String glyph(P2PBanManager.BannedEntry e) {
+    private String glyph(BanList.BannedEntry e) {
         return this.willUnblock(e) ? "♻" : "❌";
     }
 
-    private int glyphColor(P2PBanManager.BannedEntry e) {
+    private int glyphColor(BanList.BannedEntry e) {
         return this.willUnblock(e) ? 0xFF55FF55 : 0xFFFF5555;
     }
 
-    private int nameColor(P2PBanManager.BannedEntry e) {
+    private int nameColor(BanList.BannedEntry e) {
         return this.willUnblock(e) ? 0xFF808080 : 0xFFFFFFFF;
     }
 
-    private static String displayName(P2PBanManager.BannedEntry e) {
+    private static String displayName(BanList.BannedEntry e) {
         return e.name().isEmpty() ? e.uuid().substring(0, Math.min(8, e.uuid().length())) : e.name();
     }
 
@@ -848,7 +849,7 @@ public class BlockedPlayersScreen extends Screen {
         int hoveredImmune = this.immuneBadgeAt(mouseX, mouseY);
         int hoveredReport = this.reportButtonAt(mouseX, mouseY);
         for (int i = 0; i < this.cellEntry.length; i++) {
-            P2PBanManager.BannedEntry e = this.cellEntry[i];
+            BanList.BannedEntry e = this.cellEntry[i];
             if (e == null) continue;
             int x = this.cellX[i], y = this.cellY[i];
             int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2;
@@ -915,7 +916,7 @@ public class BlockedPlayersScreen extends Screen {
         int hoveredImmune = this.immuneBadgeAt(mouseX, mouseY);
         int hoveredReport = this.reportButtonAt(mouseX, mouseY);
         for (int i = 0; i < this.cellEntry.length; i++) {
-            P2PBanManager.BannedEntry e = this.cellEntry[i];
+            BanList.BannedEntry e = this.cellEntry[i];
             if (e == null) continue;
             int x = this.cellX[i], y = this.cellY[i];
             int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2;
@@ -978,7 +979,7 @@ public class BlockedPlayersScreen extends Screen {
         int hoveredImmune = this.immuneBadgeAt(mouseX, mouseY);
         int hoveredReport = this.reportButtonAt(mouseX, mouseY);
         for (int i = 0; i < this.cellEntry.length; i++) {
-            P2PBanManager.BannedEntry e = this.cellEntry[i];
+            BanList.BannedEntry e = this.cellEntry[i];
             if (e == null) continue;
             int x = this.cellX[i], y = this.cellY[i];
             int bx = x + CELL_W - 3 - BLOCK_BTN, by = y + (CELL_H - BLOCK_BTN) / 2;

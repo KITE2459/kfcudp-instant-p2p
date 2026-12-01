@@ -1,6 +1,6 @@
-package kfc.udp.client.room;
+package kfc.udp.core.room;
 
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.config.P2PConfig;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;

@@ -138,33 +138,15 @@ public final class KfcudpVelocity {
                 src.sendMessage(Component.text("This command is console-only."));
                 return;
             }
-            String sub = inv.arguments().length > 0 ? inv.arguments()[0] : "status";
-            ServerRoomService svc = service;
-            if (svc == null) { reply(src, List.of("아직 시작 전이다")); return; }
-            switch (sub) {
-                case "status" -> reply(src, svc.status());
-                case "reload" -> async(src, () -> {
-                    try { svc.stop(); svc.start(); return svc.status(); } catch (Exception ex) { return List.of("다시 열지 못했다: " + ex.getMessage()); }
-                });
-                case "regenerate" -> async(src, () -> {
-                    try { return List.of("새 초대 코드: " + svc.regenerateCode() + " (옛 코드는 닫혔다)"); } catch (Exception ex) { return List.of("바꾸지 못했다: " + ex.getMessage()); }
-                });
-                case "login" -> reply(src, svc.loginStart());
-                case "logout" -> async(src, svc::logout);
-                case "consent" -> {
-                    if (inv.arguments().length > 1 && "accept".equals(inv.arguments()[1])) async(src, svc::consentAccept);
-                    else reply(src, svc.consentInfo());
-                }
-                case "ipban" -> reply(src, inv.arguments().length > 1 ? svc.ipBan(inv.arguments()[1]) : List.of("사용법: p2p ipban <접속자 이름>"));
-                case "ipunban" -> reply(src, inv.arguments().length > 1 ? svc.ipUnban(inv.arguments()[1]) : List.of("사용법: p2p ipunban <태그>"));
-                case "iplist" -> reply(src, svc.ipList());
-                default -> reply(src, List.of("사용법: p2p status|reload|regenerate|login|logout|consent [accept]|ipban <이름>|ipunban <태그>|iplist"));
-            }
+            kfc.udp.core.server.P2pConsole.run(service, inv.arguments(), new kfc.udp.core.server.P2pConsole.Out() {
+                @Override public void reply(List<String> lines) { KfcudpVelocity.reply(src, lines); }
+                @Override public void async(java.util.function.Supplier<List<String>> job) { KfcudpVelocity.this.async(src, job); }
+            }, l -> l);
         }
 
         @Override
         public List<String> suggest(Invocation inv) {
-            return List.of("status", "reload", "regenerate", "login", "logout", "consent", "ipban", "ipunban", "iplist");
+            return kfc.udp.core.server.P2pConsole.SUBS;
         }
 
         @Override

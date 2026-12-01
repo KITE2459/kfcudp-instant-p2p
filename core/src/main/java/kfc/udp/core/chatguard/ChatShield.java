@@ -1,4 +1,4 @@
-package kfc.udp.client.chatguard;
+package kfc.udp.core.chatguard;
 
 import java.util.regex.Pattern;
 

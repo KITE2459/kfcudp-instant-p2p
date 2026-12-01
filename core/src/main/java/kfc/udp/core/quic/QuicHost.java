@@ -1,6 +1,5 @@
 package kfc.udp.core.quic;
 
-import kfc.udp.core.quic.HostHooks;
 import kfc.udp.core.signaling.VillasMsg;
 import kfc.udp.core.signaling.WebSocketClient;
 import org.slf4j.Logger;

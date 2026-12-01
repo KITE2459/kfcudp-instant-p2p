@@ -1,4 +1,5 @@
 package kfc.udp.client;
+import kfc.udp.core.moderation.BanList;
 
 //? if >=26.1 {
 /*import net.minecraft.ChatFormatting;
@@ -21,7 +22,7 @@ import java.util.UUID;
  * UUID는 Mojang 인증 값이라 온라인 모드 방에선 흉내 낼 수 없다. 이 클래스는 mixin 패키지 밖에 둔다 — mixin 패키지
  * 안의 클래스는 일반 클래스처럼 불러 쓸 수 없다.
  * <p>
- * 실제 UUID 목록은 더 이상 여기 하드코딩돼 있지 않다 — {@link kfc.udp.client.room.Roles}가
+ * 실제 UUID 목록은 더 이상 여기 하드코딩돼 있지 않다 — {@link kfc.udp.core.room.Roles}가
  * mc-signaling에서 받아온다(그쪽 클래스 주석 참고). 이 클래스는 그 목록을 이름 표시용으로
  * 소비하는 자리만 그대로 유지한다.
  */
@@ -75,9 +76,9 @@ public final class DevBadge {
                 default -> null;
             };
         }
-        if (kfc.udp.client.room.Roles.isDev(id)) return "dev";
-        if (kfc.udp.client.room.Roles.isSupporter(id)) return "supporter";
-        if (kfc.udp.client.room.Roles.isStreamer(id)) return "streamer";
+        if (kfc.udp.core.room.Roles.isDev(id)) return "dev";
+        if (kfc.udp.core.room.Roles.isSupporter(id)) return "supporter";
+        if (kfc.udp.core.room.Roles.isStreamer(id)) return "streamer";
         return null;
     }
 
@@ -114,11 +115,11 @@ public final class DevBadge {
     /**
      * 이 플레이어가 instant-p2p 터널로 들어온 사람(또는 방장 본인)인지 — <b>방장 쪽에서만</b> 가른다. 방을 열어 둔 PC 에는 같은 월드로 바닐라 LAN 포트를 통해 직접 들어온 사람도 있는데,
      * 그 사람은 이 모드의 접속이 아니므로 역할 배지(이름표·채팅·탭 목록)도, 방장 쪽 등급 목록에 실리는 것도 없어야 한다. 터널로 온 사람은 로그인 때 터널 포트가 등록돼 있다
-     * (P2PBanManager.connectionTypeOf != null). 접속자 쪽(방장이 아님)은 방장이 보낸 등급 목록이 이미 걸러 놓았으니 그대로 둔다.
+     * (BanList.connectionTypeOf != null). 접속자 쪽(방장이 아님)은 방장이 보낸 등급 목록이 이미 걸러 놓았으니 그대로 둔다.
      */
     public static boolean viaTunnelOrHost(UUID id) {
         if (!kfc.udp.client.KfcudpClient.isRoomActive()) return true;
-        return isHostPlayer(id) || kfc.udp.client.moderation.P2PBanManager.connectionTypeOf(id) != null;
+        return isHostPlayer(id) || kfc.udp.core.moderation.BanList.connectionTypeOf(id) != null;
     }
 
     public static boolean isP2pSessionActive() {

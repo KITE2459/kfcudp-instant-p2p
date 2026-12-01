@@ -58,4 +58,26 @@ public interface CoreEnv {
 
     /** 서버가 접속을 거절하며 사유 코드를 줬다({@code need-consent-host} 등) — 클라이언트는 이 PC 의 동의 기록을 지우는 데 쓴다. */
     default void onReject(String code) {}
+
+    // ---- 게임(클라이언트) 쪽이 채워 주는 것 — 서버 어댑터는 안 쓴다 ----
+    /** 플레이어의 게임 세션(모장 joinServer 에 쓴다). 서버 어댑터는 null. */
+    default kfc.udp.core.auth.McSession session() { return null; }
+
+    /** 게임이 실제로 읽은 이 모드의 jar(자동 업데이트가 갈아끼운다·해시를 낸다). 개발 환경처럼 jar 가 아니면 null. */
+    default java.nio.file.Path ownJar() { return null; }
+
+    /** 게임 스레드에서 실행한다(클라이언트). 게임이 없으면 그냥 지금 실행. */
+    default void runOnGameThread(Runnable r) { r.run(); }
+
+    /** 이 PC 플레이어의 채팅창에 번역 문장을 띄운다(클라이언트). 서버 어댑터는 무시. */
+    default void tellLocal(String key, Object... args) {}
+
+    /** 화면 구석 알림(토스트). 서버 어댑터는 무시. */
+    default void toast(String titleKey, String bodyKey, Object... bodyArgs) {}
+
+    /** 이 사람을 채팅에서 숨기거나 숨김을 푼다(바닐라 "채팅에서 숨기기" 연동, 클라이언트). */
+    default void hideChat(String uuid, boolean hide) {}
+
+    /** 서버·방장이 알려 준 최신 모드 버전 문자열 — 내 것보다 높으면 서명된 매니페스트를 확인해 알린다(클라이언트). 값은 확인의 계기로만 쓴다. */
+    default void onLatestVersionHint(String latest) {}
 }

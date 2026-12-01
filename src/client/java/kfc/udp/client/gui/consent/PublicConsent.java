@@ -4,8 +4,8 @@ import kfc.udp.client.gui.safety.SafetyWarningScreen;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import kfc.udp.client.signaling.MojangAuth;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.signaling.MojangAuth;
+import kfc.udp.core.config.P2PConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

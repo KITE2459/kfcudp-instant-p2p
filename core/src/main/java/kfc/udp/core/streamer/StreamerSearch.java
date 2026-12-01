@@ -1,8 +1,7 @@
-package kfc.udp.client.streamer;
+package kfc.udp.core.streamer;
 
-import kfc.udp.client.moderation.ExpelManager;
-import kfc.udp.client.signaling.MojangAuth;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.signaling.MojangAuth;
+import kfc.udp.core.config.P2PConfig;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;

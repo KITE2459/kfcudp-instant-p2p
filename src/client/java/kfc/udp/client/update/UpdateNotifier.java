@@ -1,12 +1,13 @@
 package kfc.udp.client.update;
+import kfc.udp.core.update.UpdateManifest;
 
 import kfc.udp.client.KfcudpClient;
 import kfc.udp.client.gui.room.RoomListScreen;
 import kfc.udp.client.gui.update.ReleaseNotesScreen;
 import kfc.udp.client.gui.update.UpdateTitleButton;
-import kfc.udp.client.signaling.ModVersionCheck;
+import kfc.udp.core.signaling.ModVersionCheck;
 import kfc.udp.client.streamer.StreamerRelay;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.config.P2PConfig;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -72,7 +73,7 @@ public final class UpdateNotifier {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (!openRequested) return;
             openRequested = false;
-            kfc.udp.client.update.UpdateManifest m = ModVersionCheck.update();
+            kfc.udp.core.update.UpdateManifest m = ModVersionCheck.update();
             if (m != null && ModVersionCheck.updatePending()) {
                 ReleaseNotesScreen.openOffer(null, m);
                 LOG.info("[update] 업데이트 로그 화면을 열었다 ({})", m.version());
@@ -107,7 +108,7 @@ public final class UpdateNotifier {
      */
     public static void hintVersion(String latest) {
         if (latest == null || latest.isBlank() || ModVersionCheck.compare(P2PConfig.MOD_VERSION, latest) >= 0) return;
-        kfc.udp.client.update.UpdateManifest known = ModVersionCheck.update();
+        kfc.udp.core.update.UpdateManifest known = ModVersionCheck.update();
         if (known != null && ModVersionCheck.compare(known.version(), latest) >= 0) return;
         hint("최신 버전 " + latest);
     }
@@ -131,7 +132,7 @@ public final class UpdateNotifier {
     private static void announceNow(boolean always) {
         if (!ModVersionCheck.isOutdated()) return;
         boolean pending = ModVersionCheck.updatePending();
-        kfc.udp.client.update.UpdateManifest m = ModVersionCheck.update();
+        kfc.udp.core.update.UpdateManifest m = ModVersionCheck.update();
         String v = m != null ? m.version() : ModVersionCheck.latestVersion();
         boolean fresh = !v.equals(announced);
         long now = System.currentTimeMillis();

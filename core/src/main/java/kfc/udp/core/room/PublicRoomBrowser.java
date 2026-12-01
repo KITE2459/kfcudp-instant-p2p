@@ -1,10 +1,9 @@
-package kfc.udp.client.room;
+package kfc.udp.core.room;
 
-import kfc.udp.client.moderation.P2PBanManager;
-import kfc.udp.client.signaling.MojangAuth;
+import kfc.udp.core.signaling.MojangAuth;
 import kfc.udp.core.signaling.SignalingRtt;
 import kfc.udp.core.signaling.VillasMsg;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.config.P2PConfig;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -388,8 +387,8 @@ public final class PublicRoomBrowser {
             // 방 목록이 HTTP 로 바뀐 뒤로는 웹소켓이 없어서 핑 막대의 표본이 접속을 한 번 시도해야 생겼다 — 이 왕복 시간도 표본으로 쓴다(최솟값을 쓰므로 첫 TLS 핸드셰이크가 낀 값은 곧 밀려난다).
             if (res.statusCode() == 200 || res.statusCode() == 304) {
                 SignalingRtt.record((System.nanoTime() - sentAt) / 1_000_000);
-                // 서버가 알려 주는 최신 모드 버전 — 내 것보다 높으면 서명된 매니페스트를 확인해 알린다(UpdateNotifier). 몇 초마다 가는 이 요청이 알림 통로다.
-                res.headers().firstValue("X-Mod-Version").ifPresent(kfc.udp.client.update.UpdateNotifier::hintVersion);
+                // 서버가 알려 주는 최신 모드 버전 — 내 것보다 높으면 서명된 매니페스트를 확인해 알린다(Core.env().onLatestVersionHint). 몇 초마다 가는 이 요청이 알림 통로다.
+                res.headers().firstValue("X-Mod-Version").ifPresent(v -> kfc.udp.core.Core.env().onLatestVersionHint(v));
             }
             if (res.statusCode() == 200) {
                 Page p = parse(res.body());

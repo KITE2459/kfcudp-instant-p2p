@@ -2,13 +2,13 @@ package kfc.udp.client.moderation;
 
 import kfc.udp.client.chatguard.ChatContext;
 import kfc.udp.client.chatguard.ChatProof;
-import kfc.udp.client.chatguard.ChatShield;
+import kfc.udp.core.chatguard.ChatShield;
 import kfc.udp.client.hostlog.BookSnapshot;
 import kfc.udp.client.hostlog.SignSnapshot;
 import kfc.udp.client.room.SessionRoster;
-import kfc.udp.client.signaling.MojangAuth;
-import kfc.udp.client.util.JsonFiles;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.signaling.MojangAuth;
+import kfc.udp.core.util.JsonFiles;
+import kfc.udp.core.config.P2PConfig;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;

@@ -1,4 +1,5 @@
 package kfc.udp.client.mixin.chat;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.ChatHideSync;
 import kfc.udp.client.KfcudpClient;
@@ -30,14 +31,14 @@ public abstract class SocialHideMixin {
     @Inject(method = "hidePlayer", at = @At("TAIL"))
     private void kfcudp$blockOnHide(UUID id, CallbackInfo ci) {
         String uuid = id.toString();
-        if (P2PBanManager.isPlayerBanned(uuid)) return;
-        P2PBanManager.banPlayer(uuid, ChatHideSync.nameOf(id), "Hidden in chat.");
+        if (BanList.isPlayerBanned(uuid)) return;
+        BanList.banPlayer(uuid, ChatHideSync.nameOf(id), "Hidden in chat.");
         KfcudpClient.kickBlockedPlayer(uuid);
     }
 
     @Inject(method = "showPlayer", at = @At("TAIL"))
     private void kfcudp$unblockOnShow(UUID id, CallbackInfo ci) {
         String uuid = id.toString();
-        if (P2PBanManager.isPlayerBanned(uuid)) P2PBanManager.pardonPlayerByUuid(uuid);
+        if (BanList.isPlayerBanned(uuid)) BanList.pardonPlayerByUuid(uuid);
     }
 }

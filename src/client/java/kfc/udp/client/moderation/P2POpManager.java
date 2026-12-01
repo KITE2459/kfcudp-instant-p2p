@@ -1,6 +1,6 @@
 package kfc.udp.client.moderation;
 
-import kfc.udp.client.util.JsonFiles;
+import kfc.udp.core.util.JsonFiles;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;

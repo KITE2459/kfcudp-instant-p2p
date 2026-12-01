@@ -1,7 +1,6 @@
-package kfc.udp.client.signaling;
+package kfc.udp.core.signaling;
 
-import kfc.udp.core.signaling.VillasMsg;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.config.P2PConfig;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +37,7 @@ public final class ModVersionCheck {
     /** 새 버전을 받을 페이지(https:// 만). 없으면 빈 문자열 — 그러면 안내는 뜨지만 눌러도 아무 일도 없다. */
     private static volatile String url = "";
     /** 서명이 확인된 자동 업데이트 정보(내 버전보다 높을 때만). 없으면 null — 그러면 예전처럼 안내와 다운로드 링크만 띄운다. */
-    private static volatile kfc.udp.client.update.UpdateManifest update;
+    private static volatile kfc.udp.core.update.UpdateManifest update;
 
     private ModVersionCheck() {}
 
@@ -61,7 +60,7 @@ public final class ModVersionCheck {
     }
 
     /** [업데이트] 버튼으로 받을 수 있는 새 버전(서명 확인됨). 없으면 null. */
-    public static kfc.udp.client.update.UpdateManifest update() {
+    public static kfc.udp.core.update.UpdateManifest update() {
         return update;
     }
 
@@ -70,7 +69,7 @@ public final class ModVersionCheck {
      * (방 목록 배너는 서명 없는 옛 안내도 띄워야 해서 {@link #isOutdated()} 를 따로 쓴다).
      */
     public static boolean updatePending() {
-        return update != null && kfc.udp.client.update.ModUpdater.phase() != kfc.udp.client.update.ModUpdater.Phase.READY;
+        return update != null && kfc.udp.core.update.ModUpdater.phase() != kfc.udp.core.update.ModUpdater.Phase.READY;
     }
 
     /**
@@ -107,7 +106,7 @@ public final class ModVersionCheck {
             String n = VillasMsg.field(res.body(), "notice");
             notice = n != null ? n : "";
             url = httpsOrEmpty(VillasMsg.field(res.body(), "url"));
-            update = kfc.udp.client.update.UpdateManifest.verify(VillasMsg.field(res.body(), "manifest"), VillasMsg.field(res.body(), "sig"));
+            update = kfc.udp.core.update.UpdateManifest.verify(VillasMsg.field(res.body(), "manifest"), VillasMsg.field(res.body(), "sig"));
 
             boolean old = compare(P2PConfig.MOD_VERSION, current) < 0;
             outdated = old;

@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.gui.safety.ReportScreen;
 
@@ -50,12 +51,12 @@ final class RoomActionScreen extends Screen {
         this.hostName = hostName == null || hostName.isEmpty() ? hostUuid.substring(0, Math.min(8, hostUuid.length())) : hostName;
         this.code = code;
         this.roomTitle = title == null ? "" : title;
-        this.blocked = P2PBanManager.isPlayerBanned(hostUuid);
+        this.blocked = BanList.isPlayerBanned(hostUuid);
     }
 
     private void toggleBlock() {
-        if (this.blocked) P2PBanManager.pardonPlayerByUuid(this.hostUuid);
-        else P2PBanManager.banPlayer(this.hostUuid, this.hostName, "Blocked from room list.");
+        if (this.blocked) BanList.pardonPlayerByUuid(this.hostUuid);
+        else BanList.banPlayer(this.hostUuid, this.hostName, "Blocked from room list.");
         this.back();
     }
 

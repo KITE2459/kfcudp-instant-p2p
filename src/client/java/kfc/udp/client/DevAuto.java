@@ -74,7 +74,7 @@ public final class DevAuto {
             waitTicks = 300;
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 if (waitTicks > 0 && --waitTicks == 0) {
-                    var b = new kfc.udp.client.room.PublicRoomBrowser();
+                    var b = new kfc.udp.core.room.PublicRoomBrowser();
                     b.start();
                     new Thread(() -> {
                         for (int n = 0; n < 60; n++) {

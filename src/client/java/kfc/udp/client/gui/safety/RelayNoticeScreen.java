@@ -14,9 +14,9 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 //?}
 
-import kfc.udp.client.signaling.MojangAuth;
-import kfc.udp.client.util.P2PConfig;
-import kfc.udp.client.room.Roles;
+import kfc.udp.core.signaling.MojangAuth;
+import kfc.udp.core.config.P2PConfig;
+import kfc.udp.core.room.Roles;
 
 import java.util.Objects;
 import java.util.UUID;

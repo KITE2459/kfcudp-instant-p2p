@@ -1,8 +1,8 @@
 package kfc.udp.client.gui.room;
 
 import kfc.udp.client.KfcudpClient;
-import kfc.udp.client.util.P2PConfig;
-import kfc.udp.client.room.Roles;
+import kfc.udp.core.config.P2PConfig;
+import kfc.udp.core.room.Roles;
 //? if >=26.1 {
 /*import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

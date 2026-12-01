@@ -1,6 +1,6 @@
-package kfc.udp.client.signaling;
+package kfc.udp.core.signaling;
+import kfc.udp.core.moderation.BanList;
 
-import kfc.udp.client.moderation.P2PBanManager;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -29,7 +29,7 @@ public final class MojangLookup {
     private static final long SETTLE_MS = 600;
     private static final int MAX_CACHE = 64;
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-    private static final Map<String, CompletableFuture<Optional<P2PBanManager.BannedEntry>>> cache = new ConcurrentHashMap<>();
+    private static final Map<String, CompletableFuture<Optional<BanList.BannedEntry>>> cache = new ConcurrentHashMap<>();
 
     private MojangLookup() {}
 
@@ -38,24 +38,24 @@ public final class MojangLookup {
      *
      * @param changedAtMs 검색어를 마지막으로 바꾼 시각
      */
-    public static P2PBanManager.BannedEntry find(String query, long changedAtMs) {
+    public static BanList.BannedEntry find(String query, long changedAtMs) {
         String q = query == null ? "" : query.trim();
         if (!NAME.matcher(q).matches() || System.currentTimeMillis() - changedAtMs < SETTLE_MS) return null;
         if (cache.size() >= MAX_CACHE) cache.clear();
-        CompletableFuture<Optional<P2PBanManager.BannedEntry>> f = cache.computeIfAbsent(q.toLowerCase(Locale.ROOT), k -> lookup(q));
+        CompletableFuture<Optional<BanList.BannedEntry>> f = cache.computeIfAbsent(q.toLowerCase(Locale.ROOT), k -> lookup(q));
         return f.isDone() ? f.getNow(Optional.empty()).orElse(null) : null;
     }
 
-    private static CompletableFuture<Optional<P2PBanManager.BannedEntry>> lookup(String name) {
+    private static CompletableFuture<Optional<BanList.BannedEntry>> lookup(String name) {
         HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.mojang.com/users/profiles/minecraft/" + name))
                 .timeout(Duration.ofSeconds(6)).GET().build();
         return HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(res -> {
-            if (res.statusCode() != 200) return Optional.<P2PBanManager.BannedEntry>empty(); // 204·404 = 없는 이름
+            if (res.statusCode() != 200) return Optional.<BanList.BannedEntry>empty(); // 204·404 = 없는 이름
             JsonObject o = JsonParser.parseString(res.body()).getAsJsonObject();
             String id = o.get("id").getAsString();
-            if (id.length() != 32) return Optional.<P2PBanManager.BannedEntry>empty();
+            if (id.length() != 32) return Optional.<BanList.BannedEntry>empty();
             String dashed = id.substring(0, 8) + "-" + id.substring(8, 12) + "-" + id.substring(12, 16) + "-" + id.substring(16, 20) + "-" + id.substring(20);
-            return Optional.of(new P2PBanManager.BannedEntry(dashed, o.get("name").getAsString()));
+            return Optional.of(new BanList.BannedEntry(dashed, o.get("name").getAsString()));
         }).exceptionally(e -> Optional.empty());
     }
 }

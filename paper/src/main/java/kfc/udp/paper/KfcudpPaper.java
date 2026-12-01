@@ -153,38 +153,10 @@ public final class KfcudpPaper extends JavaPlugin implements Listener {
                 sender.sendMessage("This command is console-only.");
                 return true;
             }
-            ServerRoomService svc = service;
-            if (svc == null) { reply(sender, List.of("아직 시작 전이다")); return true; }
-            String sub = args.length > 0 ? args[0] : "status";
-            switch (sub) {
-                case "status" -> reply(sender, withProxyNote(svc.status()));
-                case "reload" -> async(sender, () -> {
-                    try {
-                        svc.stop();
-                        svc.start();
-                        return svc.status();
-                    } catch (Exception e) {
-                        return List.of("다시 열지 못했다: " + e.getMessage());
-                    }
-                });
-                case "regenerate" -> async(sender, () -> {
-                    try {
-                        return List.of("새 초대 코드: " + svc.regenerateCode() + " (옛 코드는 닫혔다)");
-                    } catch (Exception e) {
-                        return List.of("바꾸지 못했다: " + e.getMessage());
-                    }
-                });
-                case "login" -> reply(sender, svc.loginStart());
-                case "logout" -> async(sender, svc::logout);
-                case "consent" -> {
-                    if (args.length > 1 && "accept".equals(args[1])) async(sender, svc::consentAccept);
-                    else reply(sender, svc.consentInfo());
-                }
-                case "ipban" -> reply(sender, args.length > 1 ? svc.ipBan(args[1]) : List.of("사용법: p2p ipban <접속자 이름>"));
-                case "ipunban" -> reply(sender, args.length > 1 ? svc.ipUnban(args[1]) : List.of("사용법: p2p ipunban <태그>"));
-                case "iplist" -> reply(sender, svc.ipList());
-                default -> reply(sender, List.of("사용법: p2p status|reload|regenerate|login|logout|consent [accept]|ipban <이름>|ipunban <태그>|iplist"));
-            }
+            kfc.udp.core.server.P2pConsole.run(service, args, new kfc.udp.core.server.P2pConsole.Out() {
+                @Override public void reply(List<String> lines) { KfcudpPaper.reply(sender, lines); }
+                @Override public void async(Supplier<List<String>> job) { KfcudpPaper.this.async(sender, job); }
+            }, KfcudpPaper.this::withProxyNote);
             return true;
         }
     }

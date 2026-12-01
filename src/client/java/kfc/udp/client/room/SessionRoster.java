@@ -1,4 +1,5 @@
 package kfc.udp.client.room;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.chatguard.ChatContext;
 import kfc.udp.client.moderation.P2PBanManager;
@@ -70,7 +71,7 @@ public final class SessionRoster {
         }
         if (cur == null) return;
         String room = ReportClient.roomCode();
-        for (P2PBanManager.BannedEntry e : online()) {
+        for (BanList.BannedEntry e : online()) {
             if (e.name() == null || e.name().length() > 16) continue; // 마인크래프트 닉네임은 16자 이하 — 이상한 탭 목록으로 명단을 채우지 못하게
             Recent old = seen.remove(e.uuid()); // 다시 넣어 최근 순서로
             seen.put(e.uuid(), new Recent(e.uuid(), e.name(), now, room != null ? room : (old != null ? old.room() : null)));
@@ -86,13 +87,13 @@ public final class SessionRoster {
     }
 
     /** 명단 중 {@code exclude} 에 없는 사람(지금 접속 중이거나 이미 목록에 있는 사람을 뺀다), 이름순. */
-    public static synchronized List<P2PBanManager.BannedEntry> offline(Set<String> exclude) {
+    public static synchronized List<BanList.BannedEntry> offline(Set<String> exclude) {
         load();
-        List<P2PBanManager.BannedEntry> out = new ArrayList<>();
+        List<BanList.BannedEntry> out = new ArrayList<>();
         for (Recent r : seen.values()) {
-            if (!exclude.contains(r.uuid())) out.add(new P2PBanManager.BannedEntry(r.uuid(), r.name()));
+            if (!exclude.contains(r.uuid())) out.add(new BanList.BannedEntry(r.uuid(), r.name()));
         }
-        out.sort(Comparator.comparing(P2PBanManager.BannedEntry::name, String.CASE_INSENSITIVE_ORDER));
+        out.sort(Comparator.comparing(BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER));
         return out;
     }
 
@@ -102,7 +103,7 @@ public final class SessionRoster {
     }
 
     public static boolean isOnline(String uuid) {
-        for (P2PBanManager.BannedEntry e : online()) {
+        for (BanList.BannedEntry e : online()) {
             if (e.uuid().equals(uuid)) return true;
         }
         return false;
@@ -111,7 +112,7 @@ public final class SessionRoster {
     /** "온라인 유저 갱신" — 나간 사람을 명단(파일 포함)과 그 사람들의 채팅 기록에서 지우고 지금 접속 중인 사람만 남긴다. */
     public static synchronized void clearOffline() {
         load();
-        Set<String> live = online().stream().map(P2PBanManager.BannedEntry::uuid).collect(Collectors.toSet());
+        Set<String> live = online().stream().map(BanList.BannedEntry::uuid).collect(Collectors.toSet());
         Set<String> names = new java.util.HashSet<>();
         for (Recent r : seen.values()) {
             if (!live.contains(r.uuid())) names.add(r.name().toLowerCase(java.util.Locale.ROOT));
@@ -173,15 +174,15 @@ public final class SessionRoster {
     }
 
     // 같은 월드의 다른 플레이어(나 제외), 이름순. 방장이면 자기 서버, 접속자면 방장 서버의 탭 목록 그대로.
-    public static List<P2PBanManager.BannedEntry> online() {
+    public static List<BanList.BannedEntry> online() {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.getConnection() == null || mc.player == null) return List.of();
         java.util.UUID me = mc.player.getUUID();
         return mc.getConnection().getOnlinePlayers().stream()
                 .map(info -> info.getProfile())
                 .filter(p -> !P2PBanManager.profileId(p).equals(me))
-                .map(p -> new P2PBanManager.BannedEntry(P2PBanManager.profileId(p).toString(), P2PBanManager.profileName(p)))
-                .sorted(Comparator.comparing(P2PBanManager.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
+                .map(p -> new BanList.BannedEntry(P2PBanManager.profileId(p).toString(), P2PBanManager.profileName(p)))
+                .sorted(Comparator.comparing(BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
     *///?} else {
@@ -190,15 +191,15 @@ public final class SessionRoster {
     }
 
     // 같은 월드의 다른 플레이어(나 제외), 이름순. 방장이면 자기 서버, 접속자면 방장 서버의 탭 목록 그대로.
-    public static List<P2PBanManager.BannedEntry> online() {
+    public static List<BanList.BannedEntry> online() {
         net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
         if (mc.getNetworkHandler() == null || mc.player == null) return List.of();
         java.util.UUID me = mc.player.getUuid();
         return mc.getNetworkHandler().getPlayerList().stream()
                 .map(entry -> entry.getProfile())
                 .filter(p -> !P2PBanManager.profileId(p).equals(me))
-                .map(p -> new P2PBanManager.BannedEntry(P2PBanManager.profileId(p).toString(), P2PBanManager.profileName(p)))
-                .sorted(Comparator.comparing(P2PBanManager.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
+                .map(p -> new BanList.BannedEntry(P2PBanManager.profileId(p).toString(), P2PBanManager.profileName(p)))
+                .sorted(Comparator.comparing(BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
     //?}

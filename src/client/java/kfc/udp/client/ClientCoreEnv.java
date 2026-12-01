@@ -1,11 +1,12 @@
 package kfc.udp.client;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.moderation.P2PBanManager;
 import kfc.udp.client.quic.QuicBridge;
-import kfc.udp.client.signaling.BuildProof;
-import kfc.udp.client.signaling.MojangAuth;
-import kfc.udp.client.util.L10n;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.signaling.BuildProof;
+import kfc.udp.core.signaling.MojangAuth;
+import kfc.udp.core.util.L10n;
+import kfc.udp.core.config.P2PConfig;
 import kfc.udp.core.AuthProvider;
 import kfc.udp.core.CoreEnv;
 import kfc.udp.core.PublicRoomEnv;
@@ -27,7 +28,7 @@ public final class ClientCoreEnv implements CoreEnv {
     private static final PublicRoomEnv PUBLIC = new PublicRoomEnv() {
         @Override public String announcedChannel() { return P2PConfig.announcedChannel(); }
         @Override public boolean channelAnd() { return P2PConfig.isChannelAnd(); }
-        @Override public String bannedPlayerHashes(String roomCode) { return P2PBanManager.encodeBannedPlayerHashes(roomCode); }
+        @Override public String bannedPlayerHashes(String roomCode) { return BanList.encodeBannedPlayerHashes(roomCode); }
     };
 
     /** 방장 쪽이 게임에 기대는 부분 — 예전 QuicBridge.GAME_HOOKS. */
@@ -37,19 +38,26 @@ public final class ClientCoreEnv implements CoreEnv {
         @Override public void authRejected() { MojangAuth.invalidate(); }
         @Override public String clientInfo() { return ClientCoreEnv.info(); }
         @Override public String roomInfo() { return KfcudpClient.roomInfoJson(); }
-        @Override public String roomAcl() { return P2PBanManager.aclJson(); }
+        @Override public String roomAcl() { return BanList.aclJson(); }
         @Override public void onSignaling(boolean up, String reason) { KfcudpClient.onSignalingState(up, reason); }
         @Override public void onFloodDefense(boolean on) { KfcudpClient.onFloodDefense(on); }
         @Override public void onServerNotice(String notice) { KfcudpClient.onServerNotice(notice); }
         @Override public String chatWindow(long fromMs, long toMs, String room) { return QuicBridge.chatWindowJson(fromMs, toMs, room); }
         @Override public com.google.gson.JsonArray signTexts(com.google.gson.JsonArray items) { return kfc.udp.client.hostlog.SignSnapshot.hostAnswer(items); }
         @Override public com.google.gson.JsonArray bookHashes(com.google.gson.JsonArray items) { return kfc.udp.client.hostlog.BookSnapshot.hostAnswer(items); }
-        @Override public void registerTunnelPort(int localPort, String realIp) { P2PBanManager.registerTunnelPort(localPort, realIp); }
-        @Override public void unregisterTunnelPort(int localPort) { P2PBanManager.unregisterTunnelPort(localPort); }
-        @Override public void registerTunnelType(int localPort, java.util.function.Supplier<Boolean> relayed) { P2PBanManager.registerTunnelType(localPort, relayed); }
-        @Override public void registerConnectionType(String realIp, boolean usesRelay) { P2PBanManager.registerConnectionType(realIp, usesRelay); }
-        @Override public String onlinePlayerHashes(String roomId) { return P2PBanManager.encodeOnlinePlayerHashes(roomId); }
+        @Override public void registerTunnelPort(int localPort, String realIp) { BanList.registerTunnelPort(localPort, realIp); }
+        @Override public void unregisterTunnelPort(int localPort) { BanList.unregisterTunnelPort(localPort); }
+        @Override public void registerTunnelType(int localPort, java.util.function.Supplier<Boolean> relayed) { BanList.registerTunnelType(localPort, relayed); }
+        @Override public void registerConnectionType(String realIp, boolean usesRelay) { BanList.registerConnectionType(realIp, usesRelay); }
+        @Override public String onlinePlayerHashes(String roomId) { return BanList.encodeOnlinePlayerHashes(roomId); }
     };
+
+    /** 로더가 아는 버전을 코어 설정에 넣는다 — 코어(P2PConfig)는 Fabric/NeoForge API 를 모른다. */
+    public ClientCoreEnv() {
+        java.util.function.Function<String, String> ver = id -> net.fabricmc.loader.api.FabricLoader.getInstance()
+                .getModContainer(id).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("unknown");
+        P2PConfig.initVersions(ver.apply("minecraft"), ver.apply("instant-p2p"));
+    }
 
     @Override public String modVersion() { return P2PConfig.MOD_VERSION; }
     @Override public String mcVersion() { return P2PConfig.MC_VERSION; }
@@ -59,12 +67,64 @@ public final class ClientCoreEnv implements CoreEnv {
     @Override public String turnUrl() { return P2PConfig.TURN_URL; }
     @Override public boolean relayOnly() { return P2PConfig.isRelayOnly(); }
     @Override public AuthProvider auth() { return AUTH; }
-    @Override public String t(String key) { return L10n.t(key); }
+    @Override public String t(String key) {
+        try {
+            //? if >=26.1 {
+            /*return net.minecraft.client.resources.language.I18n.get("instant-p2p." + key);
+            *///?} else {
+            return net.minecraft.client.resource.language.I18n.translate("instant-p2p." + key);
+            //?}
+        } catch (Throwable t) {
+            return key;
+        }
+    }
+
+    @Override public java.nio.file.Path ownJar() {
+        var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("instant-p2p").orElse(null);
+        if (container == null) return null;
+        for (java.nio.file.Path p : container.getOrigin().getPaths()) {
+            if (java.nio.file.Files.isRegularFile(p) && p.getFileName().toString().endsWith(".jar")) return p;
+        }
+        return null;
+    }
+
+    /** 플레이어의 게임 세션 — 마크 버전마다 갈리는 접근은 여기에만 둔다(모장 계정 확인 흐름은 core 의 MojangAuth/SessionAuth). */
+    private static final kfc.udp.core.auth.McSession SESSION = new kfc.udp.core.auth.McSession() {
+        //? if >=26.1 {
+        /*@Override public java.util.UUID uuid() { return net.minecraft.client.Minecraft.getInstance().getUser().getProfileId(); }
+        @Override public String accessToken() { return net.minecraft.client.Minecraft.getInstance().getUser().getAccessToken(); }
+        @Override public String name() { return net.minecraft.client.Minecraft.getInstance().getUser().getName(); }
+        @Override public void joinServer(java.util.UUID id, String accessToken, String serverId) throws Exception {
+            net.minecraft.client.Minecraft.getInstance().services().sessionService().joinServer(id, accessToken, serverId);
+        }
+        *///?}
+        //? if >=1.21.9 <26.1 {
+        /*@Override public java.util.UUID uuid() { return net.minecraft.client.MinecraftClient.getInstance().getSession().getUuidOrNull(); }
+        @Override public String accessToken() { return net.minecraft.client.MinecraftClient.getInstance().getSession().getAccessToken(); }
+        @Override public String name() { return net.minecraft.client.MinecraftClient.getInstance().getSession().getUsername(); }
+        // getSessionService()가 1.21.9에서 getApiServices().sessionService()로 옮겨갔다
+        @Override public void joinServer(java.util.UUID id, String accessToken, String serverId) throws Exception {
+            net.minecraft.client.MinecraftClient.getInstance().getApiServices().sessionService().joinServer(id, accessToken, serverId);
+        }
+        *///?}
+        //? if <1.21.9 {
+        @Override public java.util.UUID uuid() { return net.minecraft.client.MinecraftClient.getInstance().getSession().getUuidOrNull(); }
+        @Override public String accessToken() { return net.minecraft.client.MinecraftClient.getInstance().getSession().getAccessToken(); }
+        @Override public String name() { return net.minecraft.client.MinecraftClient.getInstance().getSession().getUsername(); }
+        @Override public void joinServer(java.util.UUID id, String accessToken, String serverId) throws Exception {
+            net.minecraft.client.MinecraftClient.getInstance().getSessionService().joinServer(id, accessToken, serverId);
+        }
+        //?}
+    };
+
+    @Override public kfc.udp.core.auth.McSession session() { return SESSION; }
+    @Override public void hideChat(String uuid, boolean hide) { ChatHideSync.apply(uuid, hide); }
+    @Override public void onLatestVersionHint(String latest) { kfc.udp.client.update.UpdateNotifier.hintVersion(latest); }
     @Override public String clientInfo() { return info(); }
     @Override public HostHooks hostHooks() { return HOOKS; }
     @Override public PublicRoomEnv publicRoom() { return PUBLIC; }
 
-    @Override public void onSessionStart() { kfc.udp.client.room.Roles.refreshAsync(); }
+    @Override public void onSessionStart() { kfc.udp.core.room.Roles.refreshAsync(); }
     @Override public void onRoomBusyWait(int waitSec, int maxSec) { KfcudpClient.onRoomBusyWait(waitSec, maxSec); }
     @Override public void onReject(String code) {
         if (code.startsWith("need-consent-")) { // 이 PC 의 기록을 지워, 두 화면에 들어갈 때 동의서가 다시 뜬다

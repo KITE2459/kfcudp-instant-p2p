@@ -1,7 +1,7 @@
 package kfc.udp.client.gui.update;
 
 import kfc.udp.client.gui.room.RoomWizardScreen;
-import kfc.udp.client.update.ModUpdater;
+import kfc.udp.core.update.ModUpdater;
 
 //? if >=26.1 {
 /*import net.minecraft.client.Minecraft;

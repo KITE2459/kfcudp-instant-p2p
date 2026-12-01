@@ -1,5 +1,6 @@
 package kfc.udp.client.chatguard;
 
+import kfc.udp.core.chatguard.ChatShield;
 import kfc.udp.client.moderation.AdmitGate;
 import kfc.udp.client.moderation.P2PBanManager;
 import kfc.udp.client.moderation.ReportClient;

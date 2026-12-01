@@ -62,6 +62,10 @@ Repo root is a **Stonecutter** controller; `src/` is the editable source for the
 - There are **no unit tests** in the mod; test by `runClient` and a real connection, or headless with `quic/QuicProbe`.
 - Bundling kwik deps must read `runtimeClasspath` (not `compileClasspath`); keep both build files in sync. kwik is LGPL-3.0, the mod MIT.
 
+## Layers (what goes where)
+
+`core/` (platform-free) holds everything that does not need Minecraft/loader APIs: transport, signaling, config (`core.config.P2PConfig`), auth (`core.signaling.MojangAuth` over `CoreEnv.session()`), update check/apply, room list/roles, ban + whitelist **data** (`core.moderation.BanList`/`WhiteList`), streamer links, server-adapter console (`core.server.P2pConsole`). A platform tells core what it needs only through `CoreEnv` (default methods: `session`, `ownJar`, `runOnGameThread`, `tellLocal`, `toast`, `hideChat`, `onLatestVersionHint`). Loader/game glue stays in the layer for that platform: Fabric+NeoForge client (`src/client`, NeoForge through the `src/neoforge` compat shim: mixins, gui, command registration, networking payloads, `P2PBanManager`/`P2PWhitelistManager`/`ExpelManager`/`AdmitGate` = commands and kicks on the server object), Fabric server (`src/main`), `paper/`, `velocity/`. New logic that does not touch Minecraft goes in `core/` first.
+
 ## Source layout
 
 - `build.gradle.kts` uses `loom.splitEnvironmentSourceSets()`. `src/main/` (the common/server side) has **no Java code** (the

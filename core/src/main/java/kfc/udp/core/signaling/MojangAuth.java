@@ -1,8 +1,8 @@
-package kfc.udp.client.signaling;
+package kfc.udp.core.signaling;
 
 import kfc.udp.core.auth.McSession;
 import kfc.udp.core.auth.SessionAuth;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.config.P2PConfig;
 
 
 import java.util.UUID;
@@ -29,13 +29,13 @@ import java.util.UUID;
  */
 public final class MojangAuth {
 
-    /** 플레이어의 게임 세션 — 계정 확인 흐름 자체는 코어({@link SessionAuth})로 옮겼고, 여기엔 마크 버전마다 갈리는 세션 접근만 남는다. */
+    /** 플레이어의 게임 세션 — 마크 버전마다 갈리는 접근은 클라이언트({@code ClientCoreEnv.session()})에 있다. */
     private static final McSession SESSION = new McSession() {
-        @Override public UUID uuid() { return sessionUuid(); }
-        @Override public String accessToken() { return sessionAccessToken(); }
-        @Override public String name() { return sessionName(); }
+        @Override public UUID uuid() { return kfc.udp.core.Core.env().session().uuid(); }
+        @Override public String accessToken() { return kfc.udp.core.Core.env().session().accessToken(); }
+        @Override public String name() { return kfc.udp.core.Core.env().session().name(); }
         @Override public void joinServer(UUID id, String accessToken, String serverId) throws Exception {
-            MojangAuth.joinServer(id, accessToken, serverId);
+            kfc.udp.core.Core.env().session().joinServer(id, accessToken, serverId);
         }
     };
 
@@ -70,69 +70,10 @@ public final class MojangAuth {
     /** 지금 로그인한 계정의 UUID(없으면 null) — 동의 기록을 계정별로 구분하는 데 쓴다. */
     public static String currentUuidOrNull() {
         try {
-            UUID u = sessionUuid();
+            UUID u = kfc.udp.core.Core.env().session().uuid();
             return u == null ? null : u.toString();
         } catch (Throwable t) {
             return null;
         }
     }
-
-    // ── 버전별로 갈리는 것만 아래로 모은다 ──────────────────────────────────
-
-    //? if >=26.1 {
-    /*private static UUID sessionUuid() {
-        return net.minecraft.client.Minecraft.getInstance().getUser().getProfileId();
-    }
-
-    private static String sessionAccessToken() {
-        return net.minecraft.client.Minecraft.getInstance().getUser().getAccessToken();
-    }
-
-    private static String sessionName() {
-        return net.minecraft.client.Minecraft.getInstance().getUser().getName();
-    }
-
-    private static void joinServer(UUID id, String accessToken, String challenge) throws Exception {
-        net.minecraft.client.Minecraft.getInstance().services().sessionService()
-                .joinServer(id, accessToken, challenge);
-    }
-    *///?}
-    //? if >=1.21.9 <26.1 {
-    /*private static UUID sessionUuid() {
-        return net.minecraft.client.MinecraftClient.getInstance().getSession().getUuidOrNull();
-    }
-
-    private static String sessionAccessToken() {
-        return net.minecraft.client.MinecraftClient.getInstance().getSession().getAccessToken();
-    }
-
-    private static String sessionName() {
-        return net.minecraft.client.MinecraftClient.getInstance().getSession().getUsername();
-    }
-
-    // getSessionService()가 1.21.9에서 getApiServices().sessionService()로 옮겨갔다
-    // (BlockedPlayersScreen.fetchProfileAsync 와 같은 경계).
-    private static void joinServer(UUID id, String accessToken, String challenge) throws Exception {
-        net.minecraft.client.MinecraftClient.getInstance().getApiServices().sessionService()
-                .joinServer(id, accessToken, challenge);
-    }
-    *///?}
-    //? if <1.21.9 {
-    private static UUID sessionUuid() {
-        return net.minecraft.client.MinecraftClient.getInstance().getSession().getUuidOrNull();
-    }
-
-    private static String sessionAccessToken() {
-        return net.minecraft.client.MinecraftClient.getInstance().getSession().getAccessToken();
-    }
-
-    private static String sessionName() {
-        return net.minecraft.client.MinecraftClient.getInstance().getSession().getUsername();
-    }
-
-    private static void joinServer(UUID id, String accessToken, String challenge) throws Exception {
-        net.minecraft.client.MinecraftClient.getInstance().getSessionService()
-                .joinServer(id, accessToken, challenge);
-    }
-    //?}
 }

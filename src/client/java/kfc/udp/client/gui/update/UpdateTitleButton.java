@@ -1,7 +1,7 @@
 package kfc.udp.client.gui.update;
 
-import kfc.udp.client.signaling.ModVersionCheck;
-import kfc.udp.client.update.UpdateManifest;
+import kfc.udp.core.signaling.ModVersionCheck;
+import kfc.udp.core.update.UpdateManifest;
 
 //? if >=26.1 {
 /*import net.fabricmc.fabric.api.client.screen.v1.Screens;

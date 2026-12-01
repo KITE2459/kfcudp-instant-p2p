@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.gui.ConfirmPopup;
 import kfc.udp.client.gui.OfficialDiscordButton;
@@ -6,7 +7,7 @@ import kfc.udp.client.gui.consent.TermsScreen;
 import kfc.udp.client.gui.safety.SafetyWarningScreen;
 
 import kfc.udp.client.KfcudpClient;
-import kfc.udp.client.room.PublicRoomBrowser;
+import kfc.udp.core.room.PublicRoomBrowser;
 //? if >=26.1 {
 /*import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -91,7 +92,7 @@ public class RoomListScreen extends Screen {
 
     /** 방송 필터 값의 번역 키 접미사 — enum 이름을 그대로 안 쓰는 이유는 lang 키를 소문자·스네이크케이스 관례로
      * 맞추기 위함. 필터 창(FilterPopup)도 쓴다. */
-    static String broadcastFilterKey(kfc.udp.client.util.P2PConfig.BroadcastFilter f) {
+    static String broadcastFilterKey(kfc.udp.core.config.P2PConfig.BroadcastFilter f) {
         return switch (f) {
             case ALL -> "all";
             case ALLOWED_ONLY -> "allowed_only";
@@ -297,11 +298,11 @@ public class RoomListScreen extends Screen {
         super(TITLE_TEXT);
         this.parent = parent;
         // 방송 표시 툴팁이 허용 스트리머의 인증 여부를 서명된 방송인 목록과 대조한다 — 화면을 열 때 한 번 받아 온다.
-        kfc.udp.client.room.Roles.refreshAsync();
+        kfc.udp.core.room.Roles.refreshAsync();
         // "디스코드 인증자만" 방을 누를 때 기다리지 않고 판단하도록 내 연동 상태를 미리 받아 둔다(DiscordLink.cached).
-        kfc.udp.client.streamer.DiscordLink.refreshAsync();
+        kfc.udp.core.streamer.DiscordLink.refreshAsync();
         // 구버전이면 목록 맨 위에 업데이트 배너 — 초대 코드를 넣는 화면이라 접속 전에 반드시 지나간다. 답은 tick 이 본다.
-        kfc.udp.client.signaling.ModVersionCheck.checkAsync(() -> { });
+        kfc.udp.core.signaling.ModVersionCheck.checkAsync(() -> { });
     }
 
     /** 방 칸이 시작하는 높이 — 업데이트 배너가 있으면 그 아래다. */
@@ -359,15 +360,15 @@ public class RoomListScreen extends Screen {
         // 구버전이면 찾기 줄 바로 아래(목록 맨 위)에 업데이트 배너 — 그만큼 방 칸이 내려간다(listY). 서명된 자동 업데이트가 있으면
         // 눌러서 릴리스 노트·[업데이트] 화면을 열고, 받아 두었으면 "다시 시작하면 적용" 글자만. 그게 없고 서버가 받을 주소(url)를
         // 주면 눌러서 바닐라 링크 확인 창을 열고, 없으면 글자만 띄운다. 추가 안내(notice)는 툴팁으로.
-        this.updateBannerShown = kfc.udp.client.signaling.ModVersionCheck.isOutdated();
+        this.updateBannerShown = kfc.udp.core.signaling.ModVersionCheck.isOutdated();
         if (this.updateBannerShown) {
-            String url = kfc.udp.client.signaling.ModVersionCheck.downloadUrl();
-            kfc.udp.client.update.UpdateManifest update = kfc.udp.client.signaling.ModVersionCheck.update();
-            boolean ready = kfc.udp.client.update.ModUpdater.phase() == kfc.udp.client.update.ModUpdater.Phase.READY;
-            Component label = ready ? Component.translatable("instant-p2p.room_list.update_banner_ready", kfc.udp.client.update.ModUpdater.readyVersion())
+            String url = kfc.udp.core.signaling.ModVersionCheck.downloadUrl();
+            kfc.udp.core.update.UpdateManifest update = kfc.udp.core.signaling.ModVersionCheck.update();
+            boolean ready = kfc.udp.core.update.ModUpdater.phase() == kfc.udp.core.update.ModUpdater.Phase.READY;
+            Component label = ready ? Component.translatable("instant-p2p.room_list.update_banner_ready", kfc.udp.core.update.ModUpdater.readyVersion())
                     : update != null ? Component.translatable("instant-p2p.room_list.update_banner_install", update.version())
                     : Component.translatable(url.isEmpty() ? "instant-p2p.room_list.update_banner" : "instant-p2p.room_list.update_banner_link",
-                    kfc.udp.client.signaling.ModVersionCheck.latestVersion());
+                    kfc.udp.core.signaling.ModVersionCheck.latestVersion());
             net.minecraft.client.gui.components.AbstractWidget banner;
             if (ready || (update == null && url.isEmpty())) {
                 StringWidget text = new StringWidget(label, this.font);
@@ -381,7 +382,7 @@ public class RoomListScreen extends Screen {
                 banner = Button.builder(label, b -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(url)))
                         .bounds(cx - 155, LIST_Y, 310, 20).build();
             }
-            String notice = kfc.udp.client.signaling.ModVersionCheck.notice();
+            String notice = kfc.udp.core.signaling.ModVersionCheck.notice();
             if (!notice.isBlank()) banner.setTooltip(Tooltip.create(Component.literal(notice)));
             this.addRenderableWidget(banner);
         }
@@ -453,8 +454,8 @@ public class RoomListScreen extends Screen {
         // build() 뒤에 Checkbox.setTooltip을 직접 불러야 라벨 길이와 무관하게 항상 붙는다.
         var forceRelayCheckbox = Checkbox.builder(FORCE_RELAY_TEXT, this.font)
                 .pos(cx - 155 + 2 * (SETTINGS_BTN_W + 4), this.bottomRowY + CHECKBOX_DY)
-                .selected(kfc.udp.client.util.P2PConfig.isRelayOnly())
-                .onValueChange((cb, value) -> kfc.udp.client.util.P2PConfig.setRelayOnly(value))
+                .selected(kfc.udp.core.config.P2PConfig.isRelayOnly())
+                .onValueChange((cb, value) -> kfc.udp.core.config.P2PConfig.setRelayOnly(value))
                 .build();
         forceRelayCheckbox.setTooltip(net.minecraft.client.gui.components.Tooltip.create(FORCE_RELAY_TOOLTIP_TEXT));
         this.addRenderableWidget(forceRelayCheckbox);
@@ -507,15 +508,15 @@ public class RoomListScreen extends Screen {
         this.addDrawableChild(this.filterButton);
 
         // 업데이트 배너 — 26.1 분기 주석 참고.
-        this.updateBannerShown = kfc.udp.client.signaling.ModVersionCheck.isOutdated();
+        this.updateBannerShown = kfc.udp.core.signaling.ModVersionCheck.isOutdated();
         if (this.updateBannerShown) {
-            String url = kfc.udp.client.signaling.ModVersionCheck.downloadUrl();
-            kfc.udp.client.update.UpdateManifest update = kfc.udp.client.signaling.ModVersionCheck.update();
-            boolean ready = kfc.udp.client.update.ModUpdater.phase() == kfc.udp.client.update.ModUpdater.Phase.READY;
-            Text label = ready ? Text.translatable("instant-p2p.room_list.update_banner_ready", kfc.udp.client.update.ModUpdater.readyVersion())
+            String url = kfc.udp.core.signaling.ModVersionCheck.downloadUrl();
+            kfc.udp.core.update.UpdateManifest update = kfc.udp.core.signaling.ModVersionCheck.update();
+            boolean ready = kfc.udp.core.update.ModUpdater.phase() == kfc.udp.core.update.ModUpdater.Phase.READY;
+            Text label = ready ? Text.translatable("instant-p2p.room_list.update_banner_ready", kfc.udp.core.update.ModUpdater.readyVersion())
                     : update != null ? Text.translatable("instant-p2p.room_list.update_banner_install", update.version())
                     : Text.translatable(url.isEmpty() ? "instant-p2p.room_list.update_banner" : "instant-p2p.room_list.update_banner_link",
-                    kfc.udp.client.signaling.ModVersionCheck.latestVersion());
+                    kfc.udp.core.signaling.ModVersionCheck.latestVersion());
             net.minecraft.client.gui.widget.ClickableWidget banner;
             if (ready || (update == null && url.isEmpty())) {
                 TextWidget text = new TextWidget(label, this.textRenderer);
@@ -529,7 +530,7 @@ public class RoomListScreen extends Screen {
                 banner = ButtonWidget.builder(label, b -> net.minecraft.client.gui.screen.ConfirmLinkScreen.open(this, java.net.URI.create(url)))
                         .dimensions(cx - 155, LIST_Y, 310, 20).build();
             }
-            String notice = kfc.udp.client.signaling.ModVersionCheck.notice();
+            String notice = kfc.udp.core.signaling.ModVersionCheck.notice();
             if (!notice.isBlank()) banner.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(notice)));
             this.addDrawableChild(banner);
         }
@@ -591,9 +592,9 @@ public class RoomListScreen extends Screen {
         );
         this.addDrawableChild(CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer)
                 .pos(cx - 155 + 2 * (SETTINGS_BTN_W + 4), this.bottomRowY + CHECKBOX_DY)
-                .checked(kfc.udp.client.util.P2PConfig.isRelayOnly())
+                .checked(kfc.udp.core.config.P2PConfig.isRelayOnly())
                 .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(FORCE_RELAY_TOOLTIP_TEXT))
-                .callback((cb, value) -> kfc.udp.client.util.P2PConfig.setRelayOnly(value))
+                .callback((cb, value) -> kfc.udp.core.config.P2PConfig.setRelayOnly(value))
                 .build());
         // [규칙·약관] — 아래 줄 오른쪽 끝의 아이콘 버튼(책 그림은 render 가 얹는다). 누르면 약관 화면.
         this.termsBtnX = (cx + 155) - TERMS_BTN_W;
@@ -618,7 +619,7 @@ public class RoomListScreen extends Screen {
     public void tick() {
         super.tick();
         // 버전 확인 답이 화면을 연 뒤에 오면(또는 바뀌면) 배너 자리를 넣거나 빼려고 위젯을 다시 짠다(칸 수가 바뀐다).
-        if (kfc.udp.client.signaling.ModVersionCheck.isOutdated() != this.updateBannerShown) {
+        if (kfc.udp.core.signaling.ModVersionCheck.isOutdated() != this.updateBannerShown) {
             //? if >=26.1 {
             /*this.rebuildWidgets();
             *///?} else {
@@ -840,7 +841,7 @@ public class RoomListScreen extends Screen {
     private void refreshRooms() {
         // 검색어·질문이 바뀌는 설정은 서버가 가려 준다(방 목록은 서버 색인에서 처음 30개, 그 뒤 70개씩 온다) — PublicRoomBrowser 클래스 주석.
         this.browser.setSearch(this.searchQuery);
-        String filterKey = kfc.udp.client.util.P2PConfig.isHideOtherVersions() + "#" + kfc.udp.client.util.P2PConfig.getBroadcastFilter();
+        String filterKey = kfc.udp.core.config.P2PConfig.isHideOtherVersions() + "#" + kfc.udp.core.config.P2PConfig.getBroadcastFilter();
         if (!filterKey.equals(this.browserFilterKey)) {
             boolean first = this.browserFilterKey == null;
             this.browserFilterKey = filterKey;
@@ -851,31 +852,31 @@ public class RoomListScreen extends Screen {
         // all/searchQuery/banVersion이 그대로라 재계산을 건너뛰어서, 체크박스를 눌러도 화면을
         // 나갔다 들어와야(다른 값이 바뀌어 캐시가 깨져야) 반영되는 것처럼 보인다 — 방송 필터가
         // 실제로 이 버그였다.
-        String channel = kfc.udp.client.util.P2PConfig.getChannelKey()
-                + (kfc.udp.client.util.P2PConfig.isHideOtherVersions() ? "#v" : "")
-                + "#b" + kfc.udp.client.util.P2PConfig.getBroadcastFilter();
-        int banVersion = kfc.udp.client.moderation.P2PBanManager.banListVersion();
+        String channel = kfc.udp.core.config.P2PConfig.getChannelKey()
+                + (kfc.udp.core.config.P2PConfig.isHideOtherVersions() ? "#v" : "")
+                + "#b" + kfc.udp.core.config.P2PConfig.getBroadcastFilter();
+        int banVersion = kfc.udp.core.moderation.BanList.banListVersion();
         if (all != this.filterSource || !channel.equals(this.filterChannel)
                 || !this.searchQuery.equals(this.filterQuery) || banVersion != this.filterBanVersion) {
             String myUuid = this.myUuid();
             String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
-            List<String> mine = kfc.udp.client.util.P2PConfig.getChannels();
-            boolean mineAnd = kfc.udp.client.util.P2PConfig.isChannelAnd();
-            boolean seesAll = kfc.udp.client.util.P2PConfig.seesAllRooms(); // 기본 채널뿐 = 태그 없음 → 모든 태그의 방
-            List<String> myStreamer = kfc.udp.client.util.P2PConfig.getStreamerChannels();
-            boolean hideOtherVersions = kfc.udp.client.util.P2PConfig.isHideOtherVersions();
-            kfc.udp.client.util.P2PConfig.BroadcastFilter broadcastFilter = kfc.udp.client.util.P2PConfig.getBroadcastFilter();
+            List<String> mine = kfc.udp.core.config.P2PConfig.getChannels();
+            boolean mineAnd = kfc.udp.core.config.P2PConfig.isChannelAnd();
+            boolean seesAll = kfc.udp.core.config.P2PConfig.seesAllRooms(); // 기본 채널뿐 = 태그 없음 → 모든 태그의 방
+            List<String> myStreamer = kfc.udp.core.config.P2PConfig.getStreamerChannels();
+            boolean hideOtherVersions = kfc.udp.core.config.P2PConfig.isHideOtherVersions();
+            kfc.udp.core.config.P2PConfig.BroadcastFilter broadcastFilter = kfc.udp.core.config.P2PConfig.getBroadcastFilter();
             this.filteredRooms = all.stream()
-                    .filter(r -> seesAll || kfc.udp.client.util.P2PConfig.roomVisible(
+                    .filter(r -> seesAll || kfc.udp.core.config.P2PConfig.roomVisible(
                             r.channel(), r.channelAnd(), mine, mineAnd, myStreamer))
                     .filter(r -> !hideOtherVersions || r.sameVersion())
                     .filter(r -> switch (broadcastFilter) {
                         case ALL -> true;
-                        case ALLOWED_ONLY -> kfc.udp.client.util.P2PConfig.isBroadcastTagged(r.channel());
-                        case DISALLOWED_ONLY -> !kfc.udp.client.util.P2PConfig.isBroadcastTagged(r.channel());
+                        case ALLOWED_ONLY -> kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel());
+                        case DISALLOWED_ONLY -> !kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel());
                     })
-                    .filter(r -> !kfc.udp.client.moderation.P2PBanManager.isPlayerBanned(r.hostUuid()))
-                    .filter(r -> !kfc.udp.client.moderation.P2PBanManager.isBannedIn(r.bannedHashes(), r.code(), myUuid))
+                    .filter(r -> !kfc.udp.core.moderation.BanList.isPlayerBanned(r.hostUuid()))
+                    .filter(r -> !kfc.udp.core.moderation.BanList.isBannedIn(r.bannedHashes(), r.code(), myUuid))
                     .filter(r -> q.isEmpty()
                             || r.title().toLowerCase(Locale.ROOT).contains(q)
                             || r.hostNickname().toLowerCase(Locale.ROOT).contains(q))
@@ -955,12 +956,12 @@ public class RoomListScreen extends Screen {
     /** "디스코드 인증자만" 방인데 내가 미인증으로 확인돼 있으면 접속하지 않고 연동 화면을 이유와 함께 연다. 상태를 모르면(아직 못 받았거나
      * 조회 실패) 그냥 진행한다 — 실제로 막는 건 서버(discord-required)이고, 여기는 접속 화면을 거쳐 거절당하는 수고를 줄이는 안내일 뿐이다. */
     private void confirmDiscordThenJoin(PublicRoomBrowser.RoomEntry r) {
-        kfc.udp.client.streamer.DiscordLink.Status s = kfc.udp.client.streamer.DiscordLink.cached();
+        kfc.udp.core.streamer.DiscordLink.Status s = kfc.udp.core.streamer.DiscordLink.cached();
         // 방송인 권한이 있으면 연동 없이 들어간다 — 서버(rendezvous.go isStreamer)도 같은 규칙으로 통과시킨다. 권한은 서명된 역할 응답(Roles)에서 온 값이다.
         boolean streamer = false;
         try {
-            String me = kfc.udp.client.signaling.MojangAuth.currentUuidOrNull();
-            streamer = me != null && kfc.udp.client.room.Roles.isStreamer(java.util.UUID.fromString(me));
+            String me = kfc.udp.core.signaling.MojangAuth.currentUuidOrNull();
+            streamer = me != null && kfc.udp.core.room.Roles.isStreamer(java.util.UUID.fromString(me));
         } catch (IllegalArgumentException ignored) {
             // UUID 모양이 아니면 방송인으로 보지 않는다
         }
@@ -989,7 +990,7 @@ public class RoomListScreen extends Screen {
         //?}
         boolean full = r.maxPlayers() > 0 && r.currentPlayers() >= r.maxPlayers();
         if (!full || me == null || !kfc.udp.client.DevBadge.hasPerk(me)
-                || kfc.udp.client.util.P2PConfig.isCapacityBypassWarningDismissed()) {
+                || kfc.udp.core.config.P2PConfig.isCapacityBypassWarningDismissed()) {
             this.confirmBroadcastThenJoin(r);
             return;
         }
@@ -997,13 +998,13 @@ public class RoomListScreen extends Screen {
         /*assert this.minecraft != null;
         this.minecraft.setScreenAndShow(new SafetyWarningScreen(this,
                 "instant-p2p.join_capacity_warning.heading", "instant-p2p.join_capacity_warning.message",
-                0xFFFFFF55, 0xFF1A1A00, kfc.udp.client.util.P2PConfig::setCapacityBypassWarningDismissed,
+                0xFFFFFF55, 0xFF1A1A00, kfc.udp.core.config.P2PConfig::setCapacityBypassWarningDismissed,
                 () -> this.confirmBroadcastThenJoin(r)));
         *///?} else {
         assert this.client != null;
         this.client.setScreen(new SafetyWarningScreen(this,
                 "instant-p2p.join_capacity_warning.heading", "instant-p2p.join_capacity_warning.message",
-                0xFFFFFF55, 0xFF1A1A00, kfc.udp.client.util.P2PConfig::setCapacityBypassWarningDismissed,
+                0xFFFFFF55, 0xFF1A1A00, kfc.udp.core.config.P2PConfig::setCapacityBypassWarningDismissed,
                 () -> this.confirmBroadcastThenJoin(r)));
         //?}
     }
@@ -1012,8 +1013,8 @@ public class RoomListScreen extends Screen {
      * — 접속 전에 노란 확인 팝업을 한 번 띄운다. 방송 중인 사람이 실수로 그런 방에 들어가는 걸
      * 막고, 방송 필터로 걸러 쓰라고 안내하기 위함(SafetyWarningScreen 클래스 주석 참고). */
     private void confirmBroadcastThenJoin(PublicRoomBrowser.RoomEntry r) {
-        if (kfc.udp.client.util.P2PConfig.isBroadcastTagged(r.channel())
-                || kfc.udp.client.util.P2PConfig.isBroadcastJoinWarningDismissed()) {
+        if (kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel())
+                || kfc.udp.core.config.P2PConfig.isBroadcastJoinWarningDismissed()) {
             this.joinRoom(r.code());
             return;
         }
@@ -1022,13 +1023,13 @@ public class RoomListScreen extends Screen {
         /*assert this.minecraft != null;
         this.minecraft.setScreenAndShow(new SafetyWarningScreen(this,
                 "instant-p2p.join_broadcast_warning.heading", "instant-p2p.join_broadcast_warning.message",
-                0xFFFFFF55, 0xFF1A1A00, kfc.udp.client.util.P2PConfig::setBroadcastJoinWarningDismissed,
+                0xFFFFFF55, 0xFF1A1A00, kfc.udp.core.config.P2PConfig::setBroadcastJoinWarningDismissed,
                 () -> this.joinRoom(code)));
         *///?} else {
         assert this.client != null;
         this.client.setScreen(new SafetyWarningScreen(this,
                 "instant-p2p.join_broadcast_warning.heading", "instant-p2p.join_broadcast_warning.message",
-                0xFFFFFF55, 0xFF1A1A00, kfc.udp.client.util.P2PConfig::setBroadcastJoinWarningDismissed,
+                0xFFFFFF55, 0xFF1A1A00, kfc.udp.core.config.P2PConfig::setBroadcastJoinWarningDismissed,
                 () -> this.joinRoom(code)));
         //?}
     }
@@ -1123,18 +1124,18 @@ public class RoomListScreen extends Screen {
 
     /** [필터] 버튼에 붙는 켜 둔 조건 수 — 태그·채널(기본 채널이 아니면), 방송 필터(전체가 아니면), 다른 버전 숨기기. */
     private static int filterCount() {
-        return (kfc.udp.client.util.P2PConfig.seesAllRooms() ? 0 : 1)
-                + (kfc.udp.client.util.P2PConfig.getBroadcastFilter()
-                        != kfc.udp.client.util.P2PConfig.BroadcastFilter.ALL ? 1 : 0)
-                + (kfc.udp.client.util.P2PConfig.isHideOtherVersions() ? 1 : 0);
+        return (kfc.udp.core.config.P2PConfig.seesAllRooms() ? 0 : 1)
+                + (kfc.udp.core.config.P2PConfig.getBroadcastFilter()
+                        != kfc.udp.core.config.P2PConfig.BroadcastFilter.ALL ? 1 : 0)
+                + (kfc.udp.core.config.P2PConfig.isHideOtherVersions() ? 1 : 0);
     }
 
     /** [조건 초기화]로 풀 수 있는 조건이 걸려 있는지 — 검색어, 방송 필터, 다른 버전 숨기기. 태그·채널은 다른 사람과
      * 맞춰 둔 내 설정이라 여기서 풀지 않는다. */
     private boolean resettableFilterActive() {
         return !this.searchQuery.isBlank()
-                || kfc.udp.client.util.P2PConfig.getBroadcastFilter() != kfc.udp.client.util.P2PConfig.BroadcastFilter.ALL
-                || kfc.udp.client.util.P2PConfig.isHideOtherVersions();
+                || kfc.udp.core.config.P2PConfig.getBroadcastFilter() != kfc.udp.core.config.P2PConfig.BroadcastFilter.ALL
+                || kfc.udp.core.config.P2PConfig.isHideOtherVersions();
     }
 
     /** [필터] — 보는 조건 창을 연다. 바꾼 값은 바로 저장되고 뒤의 목록이 그 자리에서 다시 걸러진다. */
@@ -1177,8 +1178,8 @@ public class RoomListScreen extends Screen {
     }
 
     private void resetFilters() {
-        kfc.udp.client.util.P2PConfig.setBroadcastFilter(kfc.udp.client.util.P2PConfig.BroadcastFilter.ALL);
-        kfc.udp.client.util.P2PConfig.setHideOtherVersions(false);
+        kfc.udp.core.config.P2PConfig.setBroadcastFilter(kfc.udp.core.config.P2PConfig.BroadcastFilter.ALL);
+        kfc.udp.core.config.P2PConfig.setHideOtherVersions(false);
         if (this.searchField != null) this.searchField.setValue("");
         this.searchQuery = "";
         this.scrollRow = 0;
@@ -1211,8 +1212,8 @@ public class RoomListScreen extends Screen {
     }
 
     private void resetFilters() {
-        kfc.udp.client.util.P2PConfig.setBroadcastFilter(kfc.udp.client.util.P2PConfig.BroadcastFilter.ALL);
-        kfc.udp.client.util.P2PConfig.setHideOtherVersions(false);
+        kfc.udp.core.config.P2PConfig.setBroadcastFilter(kfc.udp.core.config.P2PConfig.BroadcastFilter.ALL);
+        kfc.udp.core.config.P2PConfig.setHideOtherVersions(false);
         if (this.searchField != null) this.searchField.setText("");
         this.searchQuery = "";
         this.scrollRow = 0;
@@ -1622,7 +1623,7 @@ public class RoomListScreen extends Screen {
             int countX = right - this.font.width(count);
             int limit = closed ? right : countX - COUNT_GAP; // 닫힌 방은 오른쪽 묶음(인원·아이콘)이 없다
             int bcX = -1, dcX = -1;
-            if (!closed && kfc.udp.client.util.P2PConfig.isBroadcastTagged(r.channel())) { bcX = limit - BADGE_W; limit = bcX - COUNT_GAP; }
+            if (!closed && kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel())) { bcX = limit - BADGE_W; limit = bcX - COUNT_GAP; }
             if (!closed && r.discordOnly()) { dcX = limit - BADGE_W; limit = dcX - COUNT_GAP; } // 디스코드 인증자만 입장
             // Maker — 둘째 줄 오른쪽 끝에 둔다. 인증자·방송허용·인원수가 있으면 그 폭만큼 왼쪽으로 밀린다(없는 닫힌 방은 맨 오른쪽 끝).
             int makerX = -1;
@@ -1729,7 +1730,7 @@ public class RoomListScreen extends Screen {
             int countX = right - this.textRenderer.getWidth(count);
             int limit = closed ? right : countX - COUNT_GAP; // 닫힌 방은 오른쪽 묶음(인원·아이콘)이 없다
             int bcX = -1, dcX = -1;
-            if (!closed && kfc.udp.client.util.P2PConfig.isBroadcastTagged(r.channel())) { bcX = limit - BADGE_W; limit = bcX - COUNT_GAP; }
+            if (!closed && kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel())) { bcX = limit - BADGE_W; limit = bcX - COUNT_GAP; }
             if (!closed && r.discordOnly()) { dcX = limit - BADGE_W; limit = dcX - COUNT_GAP; } // 디스코드 인증자만 입장
             // Maker — 둘째 줄 오른쪽 끝에 둔다. 인증자·방송허용·인원수가 있으면 그 폭만큼 왼쪽으로 밀린다(없는 닫힌 방은 맨 오른쪽 끝).
             int makerX = -1;
@@ -1836,7 +1837,7 @@ public class RoomListScreen extends Screen {
             int countX = right - this.textRenderer.getWidth(count);
             int limit = closed ? right : countX - COUNT_GAP; // 닫힌 방은 오른쪽 묶음(인원·아이콘)이 없다
             int bcX = -1, dcX = -1;
-            if (!closed && kfc.udp.client.util.P2PConfig.isBroadcastTagged(r.channel())) { bcX = limit - BADGE_W; limit = bcX - COUNT_GAP; }
+            if (!closed && kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel())) { bcX = limit - BADGE_W; limit = bcX - COUNT_GAP; }
             if (!closed && r.discordOnly()) { dcX = limit - BADGE_W; limit = dcX - COUNT_GAP; } // 디스코드 인증자만 입장
             // Maker — 둘째 줄 오른쪽 끝에 둔다. 인증자·방송허용·인원수가 있으면 그 폭만큼 왼쪽으로 밀린다(없는 닫힌 방은 맨 오른쪽 끝).
             int makerX = -1;
@@ -2030,17 +2031,17 @@ public class RoomListScreen extends Screen {
         List<Component> lines = new java.util.ArrayList<>();
         lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.title"));
         lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.body").withStyle(ChatFormatting.GRAY));
-        List<String> streamers = kfc.udp.client.util.P2PConfig.streamerTagsOf(r.channel());
+        List<String> streamers = kfc.udp.core.config.P2PConfig.streamerTagsOf(r.channel());
         if (streamers.isEmpty()) {
             lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.streamers_none"));
             return lines;
         }
         lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.streamers"));
-        boolean known = kfc.udp.client.room.Roles.isLoaded();
+        boolean known = kfc.udp.core.room.Roles.isLoaded();
         for (String name : streamers) {
             var line = Component.literal(" · " + name);
             if (known) {
-                boolean linked = kfc.udp.client.room.Roles.isLinkedStreamerChannel(name);
+                boolean linked = kfc.udp.core.room.Roles.isLinkedStreamerChannel(name);
                 line.append("  ").append(Component.translatable(linked
                                 ? "instant-p2p.room_list.broadcast_tip.verified" : "instant-p2p.room_list.broadcast_tip.unverified")
                         .withStyle(linked ? ChatFormatting.GREEN : ChatFormatting.GRAY));
@@ -2066,17 +2067,17 @@ public class RoomListScreen extends Screen {
         List<Text> lines = new java.util.ArrayList<>();
         lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.title"));
         lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.body").formatted(net.minecraft.util.Formatting.GRAY));
-        List<String> streamers = kfc.udp.client.util.P2PConfig.streamerTagsOf(r.channel());
+        List<String> streamers = kfc.udp.core.config.P2PConfig.streamerTagsOf(r.channel());
         if (streamers.isEmpty()) {
             lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.streamers_none"));
             return lines;
         }
         lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.streamers"));
-        boolean known = kfc.udp.client.room.Roles.isLoaded();
+        boolean known = kfc.udp.core.room.Roles.isLoaded();
         for (String name : streamers) {
             var line = Text.literal(" · " + name);
             if (known) {
-                boolean linked = kfc.udp.client.room.Roles.isLinkedStreamerChannel(name);
+                boolean linked = kfc.udp.core.room.Roles.isLinkedStreamerChannel(name);
                 line.append("  ").append(Text.translatable(linked
                                 ? "instant-p2p.room_list.broadcast_tip.verified" : "instant-p2p.room_list.broadcast_tip.unverified")
                         .formatted(linked ? net.minecraft.util.Formatting.GREEN : net.minecraft.util.Formatting.GRAY));

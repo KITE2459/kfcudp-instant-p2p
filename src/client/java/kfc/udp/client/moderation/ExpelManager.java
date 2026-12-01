@@ -1,10 +1,11 @@
 package kfc.udp.client.moderation;
+import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.room.P2PNet;
-import kfc.udp.client.room.Roles;
+import kfc.udp.core.room.Roles;
 import kfc.udp.client.room.RoomRoles;
-import kfc.udp.client.util.JsonFiles;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.util.JsonFiles;
+import kfc.udp.core.config.P2PConfig;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -41,7 +42,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 개발자·서포터·방송인이 인게임에서 "차단"(BlockedPlayersScreen의 ❌ 버튼, 곧 P2PBanManager.banPlayer)한
+ * 개발자·서포터·방송인이 인게임에서 "차단"(BlockedPlayersScreen의 ❌ 버튼, 곧 BanList.banPlayer)한
  * 상대를, 차단자가 그 방에 있는 동안 강제로 추방(즉시 킥 + 재입장 거부)한다. 투표도, 단계적 제재도
  * 없다 — 등급이 충분하면 1명의 판단만으로 즉시 무력화된다(요구사항: "가해자가 즉시 그곳에서
  * 쫓겨나는게 최선").
@@ -240,7 +241,7 @@ public final class ExpelManager {
     /**
      * 방장이면 내 서버에서 바로 처리하고, 접속자면 {@link P2PNet.Moderation} 패킷으로 방장에게 보낸다.
      * <p>
-     * <b>방장의 추방(EXPEL)은 보내지 않는다</b> — 방장의 차단은 이미 P2PBanManager.banPlayer(영구)
+     * <b>방장의 추방(EXPEL)은 보내지 않는다</b> — 방장의 차단은 이미 BanList.banPlayer(영구)
      * + KfcudpClient.kickBlockedPlayer로 임시밴보다 강하게 처리되고, 그쪽이 내보내는 것과 holders
      * 등록이 겹치면 "온라인이 아닌데 holders에만 남는" 유령 추방이 생긴다. 강퇴(KICK)는 방장도
      * 최상위 권한으로 쓸 수 있어야 하므로 그대로 실행한다.

@@ -1,8 +1,9 @@
 package kfc.udp.client.room;
+import kfc.udp.core.room.Roles;
 
 import kfc.udp.client.moderation.ExpelManager;
 import kfc.udp.client.moderation.P2PBanManager;
-import kfc.udp.client.util.P2PConfig;
+import kfc.udp.core.config.P2PConfig;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import org.slf4j.Logger;
@@ -168,7 +169,7 @@ public final class RoomRoles {
     //? if >=26.1 {
     /*public static void broadcastUpdateHint(MinecraftServer server) {
         if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
-        String latest = kfc.udp.client.signaling.ModVersionCheck.latestVersion();
+        String latest = kfc.udp.core.signaling.ModVersionCheck.latestVersion();
         if (latest.isEmpty()) return;
         P2PNet.UpdateHint hint = new P2PNet.UpdateHint(latest);
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
@@ -195,7 +196,7 @@ public final class RoomRoles {
     *///?} else {
     public static void broadcastUpdateHint(MinecraftServer server) {
         if (!kfc.udp.client.KfcudpClient.isRoomActive()) return;
-        String latest = kfc.udp.client.signaling.ModVersionCheck.latestVersion();
+        String latest = kfc.udp.core.signaling.ModVersionCheck.latestVersion();
         if (latest.isEmpty()) return;
         P2PNet.UpdateHint hint = new P2PNet.UpdateHint(latest);
         for (ServerPlayerEntity sp : server.getPlayerManager().getPlayerList()) {
