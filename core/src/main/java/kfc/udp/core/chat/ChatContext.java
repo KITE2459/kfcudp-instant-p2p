@@ -1,13 +1,10 @@
-package kfc.udp.client.chatguard;
+package kfc.udp.core.chat;
 
-import kfc.udp.client.moderation.P2PBanManager;
-import kfc.udp.client.moderation.ReportClient;
+import kfc.udp.core.moderation.ReportClient;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -32,46 +29,29 @@ import java.util.Set;
 public final class ChatContext {
 
     /** uuid·proof 는 플레이어 채팅일 때만 있다 — proof 는 마인크래프트 서명 증거(ChatProof), 서명 없는 채팅이면 null. */
-    public record Line(long t, String from, String text, String room, String uuid, ChatProof.Proof proof) {}
+    public record Line(long t, String from, String text, String room, String uuid, Proof proof) {}
 
     private static final long KEEP_MS = 3L * 24 * 3600 * 1000;
     private static final int MAX_LINES = 600;
     private static final int MAX_TEXT = 256;
     /** 서명 증거는 줄마다 6KB 안팎이라 가장 최근 줄에만 둔다 — 파일이 수 MB 로 불지 않게. */
     private static final int MAX_PROOF_LINES = 150;
-    private static final int SAVE_EVERY_TICKS = 600; // 30초
+    public static final int SAVE_EVERY_TICKS = 600; // 30초(게임 틱)
     private static final Path FILE = Path.of("config", "instant-p2p", "recent_chat.json");
 
     private static final ArrayDeque<Line> buf = new ArrayDeque<>();
     private static boolean loaded, dirty;
-    private static int cooldown;
-
+    
     private ChatContext() {}
 
-    public static void register() {
-        ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) ->
-                add(sender == null ? "" : P2PBanManager.profileName(sender), message.getString(),
-                        sender == null ? null : P2PBanManager.profileId(sender).toString(), ChatProof.capture(signedMessage, sender)));
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (!overlay) add("", message.getString(), null, null); // 액션바(overlay)는 채팅이 아니다
-        });
-        ClientTickEvents.END_CLIENT_TICK.register(c -> {
-            if (--cooldown <= 0) {
-                cooldown = SAVE_EVERY_TICKS;
-                saveNow();
-            }
-        });
-        Runtime.getRuntime().addShutdownHook(new Thread(ChatContext::saveNow, "instant-p2p-chat-save"));
-    }
-
-    private static synchronized void add(String from, String text, String uuid, ChatProof.Proof proof) {
-        String room = ReportClient.roomCode();
+    /** 게임 이벤트(채팅 수신)를 받는 쪽이 부른다 — 이 모드의 방에 있을 때만 담는다. */
+    public static synchronized void add(String from, String text, String uuid, Proof proof) {        String room = ReportClient.roomCode();
         if (room == null) return; // 이 모드의 방에 있을 때만 — 다른 서버·싱글플레이 채팅은 담지 않는다
         load();
         long now = System.currentTimeMillis();
         if (text.length() > MAX_TEXT) text = text.substring(0, MAX_TEXT);
         if (from.length() > 32) from = from.substring(0, 32);
-        boolean unsigned = proof == ChatProof.UNSIGNED;
+        boolean unsigned = proof == Proof.UNSIGNED;
         buf.addLast(new Line(now, from, text, room, uuid, unsigned ? null : proof));
         dirty = true;
         if (unsigned) ReportClient.observeUnsigned(room); // 방장 서버가 서명 없는 플레이어 채팅을 내보낸다 — 서버에 신호(자동 조치 없음)
@@ -80,14 +60,14 @@ public final class ChatContext {
         }
     }
 
-    private static ChatProof.Proof readProof(JsonObject o) {
+    private static Proof readProof(JsonObject o) {
         if (!o.has("p")) return null;
         JsonObject p = o.getAsJsonObject("p");
-        return new ChatProof.Proof(p.get("s").getAsString(), p.get("g").getAsString(), p.get("k").getAsString(),
+        return new Proof(p.get("s").getAsString(), p.get("g").getAsString(), p.get("k").getAsString(),
                 p.get("ks").getAsString(), p.get("e").getAsLong());
     }
 
-    private static void writeProof(JsonObject o, ChatProof.Proof pr) {
+    private static void writeProof(JsonObject o, Proof pr) {
         JsonObject p = new JsonObject();
         p.addProperty("s", pr.signed());
         p.addProperty("g", pr.sig());
@@ -134,7 +114,8 @@ public final class ChatContext {
         }
     }
 
-    private static synchronized void saveNow() {
+    /** 30초마다·종료할 때 부른다. */
+    public static synchronized void saveNow() {
         if (!loaded || !dirty) return;
         dirty = false;
         try {

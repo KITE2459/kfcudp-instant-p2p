@@ -124,7 +124,7 @@ public final class DevBadge {
 
     public static boolean isP2pSessionActive() {
         return kfc.udp.client.KfcudpClient.isRoomActive()
-                || kfc.udp.client.quic.QuicBridge.getActiveConnectionUsesRelay() != null;
+                || kfc.udp.core.quic.QuicBridge.getActiveConnectionUsesRelay() != null;
     }
 
     //? if >=26.1 {

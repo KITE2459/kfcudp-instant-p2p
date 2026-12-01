@@ -80,4 +80,22 @@ public interface CoreEnv {
 
     /** 서버·방장이 알려 준 최신 모드 버전 문자열 — 내 것보다 높으면 서명된 매니페스트를 확인해 알린다(클라이언트). 값은 확인의 계기로만 쓴다. */
     default void onLatestVersionHint(String latest) {}
+
+    // ---- 클라이언트의 방·채팅·세계 정보(게임이 채운다) ----
+    /** 내가 방장으로 연 방의 코드. 방장이 아니면 null. */
+    default String activeRoomCode() { return null; }
+
+    /** 채팅 한 줄의 서명 증거를 뽑는다(게임 스레드). 서명이 없는 플레이어 채팅이면 {@code Proof.UNSIGNED}, 증거가 없으면 null. */
+    default kfc.udp.core.chat.Proof captureChatProof(Object message, Object profile) { return null; }
+
+    /** 지금 보이는 월드의 표지판·책 스냅샷(신고 증거) — 월드가 없으면 빈 배열. */
+    default com.google.gson.JsonArray captureSigns() { return new com.google.gson.JsonArray(); }
+
+    default com.google.gson.JsonArray captureBooks() { return new com.google.gson.JsonArray(); }
+
+    /** 접속 세션 식별용 — 참조가 바뀌면 새 접속이다. 접속 중이 아니면 null. */
+    default Object currentSession() { return null; }
+
+    /** 같은 월드의 다른 플레이어(나 제외), 이름순. */
+    default java.util.List<kfc.udp.core.moderation.BanList.BannedEntry> onlinePlayers() { return java.util.List.of(); }
 }

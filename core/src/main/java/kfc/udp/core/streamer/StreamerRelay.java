@@ -1,18 +1,10 @@
-package kfc.udp.client.streamer;
+package kfc.udp.core.streamer;
 
 import kfc.udp.core.room.Roles;
 import kfc.udp.core.signaling.MojangAuth;
 import kfc.udp.core.config.P2PConfig;
 
-//? if >=26.1 {
-/*import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.SystemToast;
-import net.minecraft.network.chat.Component;
-*///?} else {
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.toast.SystemToast;
-import net.minecraft.text.Text;
-//?}
+import kfc.udp.core.Core;
 
 import java.util.UUID;
 
@@ -42,29 +34,11 @@ public final class StreamerRelay {
     }
 
     private static void runOnClient(Runnable r) {
-        //? if >=26.1 {
-        /*Minecraft.getInstance().execute(r);
-        *///?} else {
-        MinecraftClient.getInstance().execute(r);
-        //?}
+        Core.env().runOnGameThread(r);
     }
 
     /** 마인크래프트 알림(토스트) 한 줄 — 번역 키 두 개(제목·본문). 클라이언트 스레드에서 부른다. */
     public static void toast(String titleKey, String bodyKey, Object... bodyArgs) {
-        //? if >=26.2 {
-        /*Minecraft mc = Minecraft.getInstance();
-        SystemToast.add(mc.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                Component.translatable(titleKey), Component.translatable(bodyKey, bodyArgs));
-        *///?}
-        //? if >=26.1 <26.2 {
-        /*Minecraft mc = Minecraft.getInstance();
-        SystemToast.add(mc.getToastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                Component.translatable(titleKey), Component.translatable(bodyKey, bodyArgs));
-        *///?}
-        //? if <26.1 {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        SystemToast.add(mc.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION,
-                Text.translatable(titleKey), Text.translatable(bodyKey, bodyArgs));
-        //?}
+        Core.env().toast(titleKey, bodyKey, bodyArgs);
     }
 }

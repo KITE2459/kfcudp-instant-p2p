@@ -1,4 +1,4 @@
-package kfc.udp.client.quic;
+package kfc.udp.core.quic;
 
 import kfc.udp.core.Core;
 import kfc.udp.core.HostBridge;
@@ -102,10 +102,10 @@ public final class QuicBridge {
 
     /** 신고 교차 확인 — 서버가 물은 시간대의 채팅(최근 150줄, 한 줄 200자까지 — 서버의 메시지 한도 안에 들게). */
     public static String chatWindowJson(long fromMs, long toMs, String room) {
-        java.util.List<kfc.udp.client.chatguard.ChatContext.Line> lines = kfc.udp.client.chatguard.ChatContext.window(fromMs, toMs, room);
+        java.util.List<kfc.udp.core.chat.ChatContext.Line> lines = kfc.udp.core.chat.ChatContext.window(fromMs, toMs, room);
         if (lines.size() > 150) lines = lines.subList(lines.size() - 150, lines.size());
         com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
-        for (kfc.udp.client.chatguard.ChatContext.Line l : lines) {
+        for (kfc.udp.core.chat.ChatContext.Line l : lines) {
             com.google.gson.JsonObject o = new com.google.gson.JsonObject();
             o.addProperty("t", l.t());
             o.addProperty("from", l.from());

@@ -1,11 +1,12 @@
 package kfc.udp.client;
+import kfc.udp.core.moderation.AdmitList;
 import kfc.udp.core.moderation.WhiteList;
 import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.gui.room.CustomRoomScreen;
 import kfc.udp.client.moderation.P2PBanManager;
 import kfc.udp.client.moderation.P2PWhitelistManager;
-import kfc.udp.client.quic.QuicBridge;
+import kfc.udp.core.quic.QuicBridge;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -829,7 +830,7 @@ public class KfcudpClient implements ClientModInitializer {
         JreGuard.check(); // 취약한 Java 에서는 여기서 멈춘다
         kfc.udp.core.Core.install(new ClientCoreEnv());
         kfc.udp.core.hostlog.HostEventLog.setActive(KfcudpClient::isRoomActive); // 방장 기록은 이 모드로 연 방에서만
-        kfc.udp.client.streamer.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
+        kfc.udp.core.streamer.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
         LOG.debug("[instant-p2p] QUIC transport initialized");
         LOG.info("[instant-p2p] signaling={}", kfc.udp.core.config.P2PConfig.SIGNALING_URL);
         kfc.udp.client.room.P2PNet.registerTypes();
@@ -839,8 +840,8 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.server.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
         kfc.udp.core.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.room.RoomRoles.register();
-        kfc.udp.client.room.SessionRoster.register();
-        kfc.udp.client.chatguard.ChatContext.register();
+        kfc.udp.client.room.SessionRosterEvents.register();
+        kfc.udp.client.chatguard.ChatContextEvents.register();
         kfc.udp.client.update.UpdateNotifier.register(); // 새 버전 알림: 채팅 [업데이트] 명령·10분 주기 확인
         DevAuto.register(); // 개발 환경에서만, -Dkfcudp.dev.auto=host 일 때만 일한다
 
@@ -999,7 +1000,7 @@ public class KfcudpClient implements ClientModInitializer {
         // (DISCONNECT 시점에 읽어서 pendingRoomListRedirect 세팅용).
         // 내가 낸 신고의 결과 알림 — 게임을 켠 뒤 처음 월드에 들어갔을 때 한 번(ReportClient.checkResultsOnce).
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
-                kfc.udp.client.moderation.ReportClient.checkResultsOnce((acted, dismissed) ->
+                kfc.udp.core.moderation.ReportClient.checkResultsOnce((acted, dismissed) ->
                         client.execute(() -> kfcudp$tell(client, Component.translatable("instant-p2p.msg.report_results", acted, dismissed)))));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             Boolean relay = QuicBridge.getActiveConnectionUsesRelay();
@@ -1099,7 +1100,7 @@ public class KfcudpClient implements ClientModInitializer {
         JreGuard.check(); // 취약한 Java 에서는 여기서 멈춘다
         kfc.udp.core.Core.install(new ClientCoreEnv());
         kfc.udp.core.hostlog.HostEventLog.setActive(KfcudpClient::isRoomActive); // 방장 기록은 이 모드로 연 방에서만
-        kfc.udp.client.streamer.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
+        kfc.udp.core.streamer.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
         LOG.debug("[instant-p2p] QUIC transport initialized");
         LOG.info("[instant-p2p] signaling={}", kfc.udp.core.config.P2PConfig.SIGNALING_URL);
         kfc.udp.client.room.P2PNet.registerTypes();
@@ -1109,8 +1110,8 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.server.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
         kfc.udp.core.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.room.RoomRoles.register();
-        kfc.udp.client.room.SessionRoster.register();
-        kfc.udp.client.chatguard.ChatContext.register();
+        kfc.udp.client.room.SessionRosterEvents.register();
+        kfc.udp.client.chatguard.ChatContextEvents.register();
         kfc.udp.client.update.UpdateNotifier.register(); // 새 버전 알림: 채팅 [업데이트] 명령·10분 주기 확인
         DevAuto.register(); // 개발 환경에서만, -Dkfcudp.dev.auto=host 일 때만 일한다
 
@@ -1255,7 +1256,7 @@ public class KfcudpClient implements ClientModInitializer {
         // (DISCONNECT 시점에 읽어서 pendingRoomListRedirect 세팅용).
         // 내가 낸 신고의 결과 알림 — 게임을 켠 뒤 처음 월드에 들어갔을 때 한 번(ReportClient.checkResultsOnce).
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
-                kfc.udp.client.moderation.ReportClient.checkResultsOnce((acted, dismissed) ->
+                kfc.udp.core.moderation.ReportClient.checkResultsOnce((acted, dismissed) ->
                         client.execute(() -> kfcudp$tell(client, Text.translatable("instant-p2p.msg.report_results", acted, dismissed)))));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             Boolean relay = QuicBridge.getActiveConnectionUsesRelay();
@@ -1578,7 +1579,7 @@ public class KfcudpClient implements ClientModInitializer {
                 // 중인 게스트는 따로 즉시 바꿔줘야 한다. 방장 본인은 건드리지 않는다
                 // (호스트는 자기 세이브의 원래 게임모드를 그대로 유지).
                 // 관전 대기 중인 사람은 건드리지 않는다(허용할 때 방 모드가 된다) — 안 그러면 설정을 적용하는 순간 대기자가 관전에서 풀린다
-                if (!P2PBanManager.isHost(server, sp) && !kfc.udp.client.moderation.AdmitGate.isPending(P2PBanManager.profileId(sp.getGameProfile()))) {
+                if (!P2PBanManager.isHost(server, sp) && !kfc.udp.core.moderation.AdmitList.isPending(P2PBanManager.profileId(sp.getGameProfile()))) {
                     sp.setGameMode(gameMode);
                 }
             }
@@ -1707,7 +1708,7 @@ public class KfcudpClient implements ClientModInitializer {
                 // 중인 게스트는 따로 즉시 바꿔줘야 한다. 방장 본인은 건드리지 않는다
                 // (호스트는 자기 세이브의 원래 게임모드를 그대로 유지).
                 // 관전 대기 중인 사람은 건드리지 않는다(허용할 때 방 모드가 된다) — 안 그러면 설정을 적용하는 순간 대기자가 관전에서 풀린다
-                if (!P2PBanManager.isHost(server, sp) && !kfc.udp.client.moderation.AdmitGate.isPending(P2PBanManager.profileId(sp.getGameProfile()))) {
+                if (!P2PBanManager.isHost(server, sp) && !kfc.udp.core.moderation.AdmitList.isPending(P2PBanManager.profileId(sp.getGameProfile()))) {
                     sp.changeGameMode(gameMode);
                 }
             }

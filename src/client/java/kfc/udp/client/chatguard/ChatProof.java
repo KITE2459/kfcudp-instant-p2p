@@ -1,5 +1,7 @@
 package kfc.udp.client.chatguard;
 
+import kfc.udp.core.chat.Proof;
+
 import kfc.udp.client.moderation.P2PBanManager;
 
 import java.io.ByteArrayOutputStream;
@@ -15,11 +17,8 @@ import java.util.Base64;
  */
 public final class ChatProof {
 
-    /** 서버로 보내는 값 — 전부 base64, 만료는 epoch ms. */
-    public record Proof(String signed, String sig, String key, String ksig, long kexp) {}
-
-    /** 서명이 있어야 할 플레이어 채팅인데 서명이 없다. */
-    public static final Proof UNSIGNED = new Proof(null, null, null, null, 0);
+    /** 서명 없는 플레이어 채팅의 표시 — 코어의 {@link Proof#UNSIGNED}. */
+    public static final Proof UNSIGNED = Proof.UNSIGNED;
 
     private ChatProof() {}
 

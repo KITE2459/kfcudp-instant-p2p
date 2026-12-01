@@ -139,7 +139,7 @@ public final class PublicConsent {
                     write("join");
                     afterAgree.run();
                 } else {
-                    kfc.udp.client.streamer.StreamerRelay.toast("instant-p2p.consent.save_failed.title", "instant-p2p.consent.save_failed.body");
+                    kfc.udp.core.streamer.StreamerRelay.toast("instant-p2p.consent.save_failed.title", "instant-p2p.consent.save_failed.body");
                 }
             });
         }, "instant-p2p-consent");

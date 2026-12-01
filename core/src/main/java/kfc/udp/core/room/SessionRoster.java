@@ -1,14 +1,13 @@
-package kfc.udp.client.room;
+package kfc.udp.core.room;
 import kfc.udp.core.moderation.BanList;
 
-import kfc.udp.client.chatguard.ChatContext;
-import kfc.udp.client.moderation.P2PBanManager;
-import kfc.udp.client.moderation.ReportClient;
+import kfc.udp.core.Core;
+import kfc.udp.core.chat.ChatContext;
+import kfc.udp.core.moderation.ReportClient;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,8 +34,6 @@ public final class SessionRoster {
     /** 마지막으로 본 시각(epoch ms)과 그때의 방 코드 — 신고가 어느 방·언제 일인지 알려 주는 데 쓴다. */
     public record Recent(String uuid, String name, long lastSeen, String room) {}
 
-    /** 1초마다 본다 — 탭 목록을 매 틱 읽을 이유가 없다. */
-    private static final int INTERVAL_TICKS = 20;
     private static final int MAX_ENTRIES = 200;
     private static final long KEEP_MS = 7L * 24 * 3600 * 1000;
     private static final long SAVE_EVERY_MS = 30_000;
@@ -46,18 +43,8 @@ public final class SessionRoster {
     private static boolean loaded, dirty;
     private static long lastSave;
     private static Object session; // 접속 세션 식별용 — 참조가 바뀌면 새 접속이다
-    private static int cooldown;
 
     private SessionRoster() {}
-
-    public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(c -> {
-            if (--cooldown > 0) return;
-            cooldown = INTERVAL_TICKS;
-            update();
-        });
-        Runtime.getRuntime().addShutdownHook(new Thread(SessionRoster::saveNow, "instant-p2p-roster-save"));
-    }
 
     /** 지금 접속 중인 사람(나 제외)을 명단에 더하거나 마지막으로 본 시각을 새로 한다. */
     public static synchronized void update() {
@@ -123,6 +110,9 @@ public final class SessionRoster {
         saveNow();
     }
 
+    /** 종료할 때 부른다. */
+    public static void flush() { saveNow(); }
+
     private static void load() {
         if (loaded) return;
         loaded = true;
@@ -168,39 +158,15 @@ public final class SessionRoster {
         }
     }
 
-    //? if >=26.1 {
-    /*private static Object currentSession() {
-        return net.minecraft.client.Minecraft.getInstance().getConnection();
-    }
-
-    // 같은 월드의 다른 플레이어(나 제외), 이름순. 방장이면 자기 서버, 접속자면 방장 서버의 탭 목록 그대로.
-    public static List<BanList.BannedEntry> online() {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.getConnection() == null || mc.player == null) return List.of();
-        java.util.UUID me = mc.player.getUUID();
-        return mc.getConnection().getOnlinePlayers().stream()
-                .map(info -> info.getProfile())
-                .filter(p -> !P2PBanManager.profileId(p).equals(me))
-                .map(p -> new BanList.BannedEntry(P2PBanManager.profileId(p).toString(), P2PBanManager.profileName(p)))
-                .sorted(Comparator.comparing(BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
-                .toList();
-    }
-    *///?} else {
     private static Object currentSession() {
-        return net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler();
+        return Core.env().currentSession();
     }
 
-    // 같은 월드의 다른 플레이어(나 제외), 이름순. 방장이면 자기 서버, 접속자면 방장 서버의 탭 목록 그대로.
+    /** 같은 월드의 다른 플레이어(나 제외), 이름순. 방장이면 자기 서버, 접속자면 방장 서버의 탭 목록 그대로. */
     public static List<BanList.BannedEntry> online() {
-        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-        if (mc.getNetworkHandler() == null || mc.player == null) return List.of();
-        java.util.UUID me = mc.player.getUuid();
-        return mc.getNetworkHandler().getPlayerList().stream()
-                .map(entry -> entry.getProfile())
-                .filter(p -> !P2PBanManager.profileId(p).equals(me))
-                .map(p -> new BanList.BannedEntry(P2PBanManager.profileId(p).toString(), P2PBanManager.profileName(p)))
-                .sorted(Comparator.comparing(BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
-                .toList();
+        return Core.env().onlinePlayers();
     }
-    //?}
+
+    /** 1초마다 게임 틱 이벤트가 부른다. */
+    public static final int INTERVAL_TICKS = 20;
 }

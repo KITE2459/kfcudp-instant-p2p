@@ -1,4 +1,5 @@
 package kfc.udp.client.moderation;
+import kfc.udp.core.moderation.OpList;
 import kfc.udp.core.moderation.WhiteList;
 
 import kfc.udp.client.chatguard.ChatGuard;
@@ -10,6 +11,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import kfc.udp.client.KfcudpClient;
 import net.minecraft.server.MinecraftServer;
+import static kfc.udp.core.moderation.AdmitList.*;
+import kfc.udp.core.moderation.AdmitList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,75 +54,8 @@ import java.util.regex.Pattern;
 public final class AdmitGate {
 
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p");
-    private static final Path FILE = Path.of("config", "instant-p2p", "admitted.json");
-    private static final Pattern NAME = Pattern.compile("^[A-Za-z0-9_]{1,16}$");
-
-    /** 입장을 기다리는 사람 — 들어온 자리(새로 온 사람이면 월드 스폰)와 보는 방향을 기억해 두었다가 허용하면 그대로 돌려준다. */
-    private record Pending(String name, double x, double y, double z, float yaw, float pitch, long at) {}
-
-    /** 대기 시간 상한 — 방장이 자리를 비워도 대기자가 방 정원을 영원히 차지하지 못하게 한다(내보낼 뿐이라 다시 들어오면 된다). */
-    private static final long PENDING_TTL_MS = 10 * 60_000L;
-
-    private static final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
-    /** 허용한 사람 — uuid(소문자) → 이름. 파일에 남는다. */
-    private static final Map<String, String> trusted = new LinkedHashMap<>();
-
     private AdmitGate() {}
 
-    /** 마지막으로 읽거나 쓴 admitted.json 의 수정 시각(없으면 -1) — 접속 때마다 비교해, 파일을 지우거나 고치면 게임을 다시 켜지 않아도 반영한다. */
-    private static long loadedStamp = Long.MIN_VALUE;
-
-    private static long stamp() {
-        try {
-            return Files.getLastModifiedTime(FILE).toMillis();
-        } catch (IOException e) {
-            return -1;
-        }
-    }
-
-    public static synchronized void load() {
-        trusted.clear();
-        loadedStamp = stamp();
-        JsonArray arr = JsonFiles.readArray(FILE);
-        if (arr == null) return;
-        for (JsonElement e : arr) {
-            try {
-                JsonObject o = e.getAsJsonObject();
-                String uuid = o.get("uuid").getAsString().toLowerCase(Locale.ROOT);
-                UUID.fromString(uuid);
-                trusted.put(uuid, o.has("name") ? o.get("name").getAsString() : "?");
-            } catch (Exception ex) {
-                LOG.warn("[instant-p2p] skipped a bad admitted.json entry");
-            }
-        }
-    }
-
-    private static synchronized void save() {
-        JsonArray arr = new JsonArray();
-        trusted.forEach((u, n) -> {
-            JsonObject o = new JsonObject();
-            o.addProperty("uuid", u);
-            o.addProperty("name", n);
-            arr.add(o);
-        });
-        JsonFiles.writeAtomic(FILE, arr);
-        loadedStamp = stamp();
-    }
-
-    private static synchronized boolean isTrusted(UUID id) {
-        if (stamp() != loadedStamp) load(); // 파일이 바뀌었으면(지웠으면) 다시 읽는다
-        return trusted.containsKey(id.toString().toLowerCase(Locale.ROOT));
-    }
-
-    public static boolean isPending(UUID id) {
-        return pending.containsKey(id);
-    }
-
-    public static List<String> pendingNames() {
-        List<String> out = new ArrayList<>();
-        pending.values().forEach(p -> out.add(p.name()));
-        return out;
-    }
 
     /**
      * 방이 닫히면 대기자의 게임 모드를 되돌리고 기록을 지운다(허용 목록은 남는다). 되돌리지 않으면 관전 모드가 방장 월드의 그 사람 데이터에 저장돼,
@@ -296,16 +232,6 @@ public final class AdmitGate {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(AdmitGate::tick);
     }
 
-    /** 두 각도의 차(도, 0~180). */
-    private static float angleDiff(float a, float b) {
-        return Math.abs(((a - b + 540f) % 360f) - 180f);
-    }
-
-    private static boolean drifted(double x, double y, double z, float yaw, float pitch, Pending p) {
-        double dx = x - p.x(), dy = y - p.y(), dz = z - p.z();
-        return dx * dx + dy * dy + dz * dz > 0.0004 || angleDiff(yaw, p.yaw()) > 0.5f || Math.abs(pitch - p.pitch()) > 0.5f;
-    }
-
     // 매 서버 틱 — 관전 모드는 자유비행이라, 대기 중인 사람은 들어온 자리·시점으로 되돌리고 관전 모드와 카메라(다른 개체 따라보기)도 원래대로 둔다.
     // 틱마다 화면을 닫지는 않는다(ESC·채팅창까지 닫혀 버린다). 명령어는 ChatGuard.allowCommand 가 막는다(/gamemode 로 빠져나가지 못하게).
     //? if >=26.1 {
@@ -346,7 +272,7 @@ public final class AdmitGate {
     public static boolean shouldHold(MinecraftServer server, UUID id, String name) {
         if (!KfcudpClient.isRoomActive() || !P2PConfig.isApprovalGate()) return false;
         if (id.equals(KfcudpClient.currentHostUuid())) return false;
-        return !(isTrusted(id) || P2POpManager.contains(id.toString())
+        return !(isTrusted(id) || OpList.contains(id.toString())
                 || WhiteList.isWhitelisted(id.toString())
                 || P2PBanManager.isOpProfile(server, new P2PBanManager.ProfileLookup(id, name)));
     }
@@ -415,13 +341,6 @@ public final class AdmitGate {
 
     // ── 방장의 결정 ──────────────────────────────────────────────────────────────
 
-    private static UUID findPending(String name) {
-        for (Map.Entry<UUID, Pending> e : pending.entrySet()) {
-            if (e.getValue().name().equalsIgnoreCase(name)) return e.getKey();
-        }
-        return null;
-    }
-
     /** 허용 — 허용 목록에 올리고 방의 게임 모드로 바꿔 들어온 자리로 보낸다. 대기 중인 사람이 없으면 0. */
     public static int admit(MinecraftServer server, String name) {
         UUID id = findPending(name);
@@ -430,7 +349,7 @@ public final class AdmitGate {
         setHidden(server, id, false);
         reveal(server, id); // 탭리스트에 나타난다
         broadcastHeldJoin(server, id);
-        synchronized (AdmitGate.class) {
+        synchronized (AdmitList.class) {
             trusted.put(id.toString().toLowerCase(Locale.ROOT), p.name());
         }
         save();
@@ -451,21 +370,4 @@ public final class AdmitGate {
         return 1;
     }
 
-    /** 허용 목록에서 뺀다(다음에 들어오면 다시 묻는다). 없으면 0. */
-    public static int untrust(String name) {
-        String hit = null;
-        synchronized (AdmitGate.class) {
-            for (Map.Entry<String, String> e : trusted.entrySet()) {
-                if (e.getValue().equalsIgnoreCase(name)) { hit = e.getKey(); break; }
-            }
-            if (hit != null) trusted.remove(hit);
-        }
-        if (hit == null) return 0;
-        save();
-        return 1;
-    }
-
-    public static synchronized List<String> trustedNames() {
-        return new ArrayList<>(trusted.values());
-    }
 }

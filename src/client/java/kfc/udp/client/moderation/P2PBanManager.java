@@ -1,4 +1,7 @@
 package kfc.udp.client.moderation;
+import kfc.udp.core.moderation.ExpelList;
+import kfc.udp.core.moderation.OpList;
+import kfc.udp.core.moderation.AdmitList;
 import kfc.udp.core.moderation.WhiteList;
 
 import kfc.udp.core.room.PublicRoomAnnouncer;
@@ -6,7 +9,7 @@ import kfc.udp.core.room.RoomMembersProbe;
 import kfc.udp.client.room.RoomRoles;
 import kfc.udp.core.util.JsonFiles;
 
-import kfc.udp.client.quic.QuicBridge;
+import kfc.udp.core.quic.QuicBridge;
 import com.google.gson.*;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -495,7 +498,7 @@ public class P2PBanManager {
         List<String> names = new ArrayList<>();
         for (var sp : onlinePlayers(server)) {
             if (isHost(server, sp.getGameProfile()) || isOp(server, sp.getGameProfile())
-                    || P2POpManager.contains(profileId(sp.getGameProfile()).toString())) continue;
+                    || OpList.contains(profileId(sp.getGameProfile()).toString())) continue;
             names.add(profileName(sp.getGameProfile()));
         }
         return names;
@@ -524,13 +527,13 @@ public class P2PBanManager {
             (ctx, b) -> SharedSuggestionProvider.suggest(unbannedOnlineNames(ctx.getSource().getServer()), b);
     // 현재 OP인 플레이어 이름 자동완성 (deop 용)
     private static final SuggestionProvider<CommandSourceStack> PENDING_NAMES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(AdmitGate.pendingNames(), b);
+            (ctx, b) -> SharedSuggestionProvider.suggest(AdmitList.pendingNames(), b);
     private static final SuggestionProvider<CommandSourceStack> ADMITTED_NAMES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(AdmitGate.trustedNames(), b);
+            (ctx, b) -> SharedSuggestionProvider.suggest(AdmitList.trustedNames(), b);
     private static final SuggestionProvider<CommandSourceStack> OP_NAMES =
             (ctx, b) -> {
                 java.util.Set<String> all = new java.util.LinkedHashSet<>(java.util.Arrays.asList(ctx.getSource().getServer().getPlayerList().getOpNames()));
-                all.addAll(P2POpManager.names());
+                all.addAll(OpList.names());
                 return SharedSuggestionProvider.suggest(all, b);
             };
     *///?} else {
@@ -546,13 +549,13 @@ public class P2PBanManager {
             (ctx, b) -> CommandSource.suggestMatching(unbannedOnlineNames(ctx.getSource().getServer()), b);
     // 현재 OP인 플레이어 이름 자동완성 (deop 용)
     private static final SuggestionProvider<ServerCommandSource> PENDING_NAMES =
-            (ctx, b) -> CommandSource.suggestMatching(AdmitGate.pendingNames(), b);
+            (ctx, b) -> CommandSource.suggestMatching(AdmitList.pendingNames(), b);
     private static final SuggestionProvider<ServerCommandSource> ADMITTED_NAMES =
-            (ctx, b) -> CommandSource.suggestMatching(AdmitGate.trustedNames(), b);
+            (ctx, b) -> CommandSource.suggestMatching(AdmitList.trustedNames(), b);
     private static final SuggestionProvider<ServerCommandSource> OP_NAMES =
             (ctx, b) -> {
                 java.util.Set<String> all = new java.util.LinkedHashSet<>(java.util.Arrays.asList(ctx.getSource().getServer().getPlayerManager().getOpNames()));
-                all.addAll(P2POpManager.names());
+                all.addAll(OpList.names());
                 return CommandSource.suggestMatching(all, b);
             };
     //?}
@@ -600,7 +603,7 @@ public class P2PBanManager {
         // 등급자에게 추방당한 상태라면 그 추방을 건 사람들이 전부 나가거나 풀어줄 때까지 재입장
         // 자체를 막는다(ExpelManager 클래스 주석 참고) — 방장은 이 지점에 오기 전에 이미 위에서
         // 통과됐으니 방장이 여기서 걸릴 일은 없다.
-        if (ExpelManager.isExpelled(profileId(profile))) {
+        if (ExpelList.isExpelled(profileId(profile))) {
             LOG.info("[instant-p2p] login refused (expelled): {}", profileName(profile));
             return msgKey("instant-p2p.msg.still_expelled");
         }
@@ -766,8 +769,8 @@ public class P2PBanManager {
 
     public static void registerCommands() {
         load();
-        P2POpManager.load(); // config/instant-p2p/ops.json — 방을 열 때 다시 읽는다
-        AdmitGate.load();    // config/instant-p2p/admitted.json — 관전 대기에서 허용했던 사람들
+        OpList.load(); // config/instant-p2p/ops.json — 방을 열 때 다시 읽는다
+        AdmitList.load();    // config/instant-p2p/admitted.json — 관전 대기에서 허용했던 사람들
         AdmitGate.registerTick(); // 대기자를 들어온 자리·시점에 고정
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 registerBanCommands(dispatcher));
@@ -948,14 +951,14 @@ public class P2PBanManager {
 
         // OP 의 기준은 파일(ops.json) — 월드 OP 목록에만 있는 사람은 파일에 올려 준다. 둘 다 있으면 "바뀐 것 없음".
         boolean inWorld = isOp(server, new GameProfile(lookup.id(), lookup.name()));
-        boolean inFile = P2POpManager.contains(lookup.id().toString());
+        boolean inFile = OpList.contains(lookup.id().toString());
         if (inWorld && inFile) {
             feedbackFb(src, "cmd.op_already", "§cNothing changed. The player already is an operator");
             return 0;
         }
         grantOpAtLevel(server, lookup, 2); // 통합 서버 기본 레벨 — ban·kick 은 우리 명령이 OP 목록 소속으로 판단하므로 레벨이 더 높을 필요가 없다
-        P2POpManager.noteGranted(lookup.id().toString()); // 방을 닫을 때 월드 OP 목록에서 내린다(파일에는 남는다)
-        P2POpManager.add(lookup.id().toString(), lookup.name());
+        OpList.noteGranted(lookup.id().toString()); // 방을 닫을 때 월드 OP 목록에서 내린다(파일에는 남는다)
+        OpList.add(lookup.id().toString(), lookup.name());
         feedbackFb(src, "cmd.opped", "§aMade %s a server operator", lookup.name());
         return 1;
     }
@@ -971,7 +974,7 @@ public class P2PBanManager {
             feedbackFb(src, "cmd.not_hosting", "§cOnly available while hosting a room.");
             return 0;
         }
-        int r = mode == 0 ? AdmitGate.admit(server, name) : mode == 1 ? AdmitGate.deny(server, name) : AdmitGate.untrust(name);
+        int r = mode == 0 ? AdmitGate.admit(server, name) : mode == 1 ? AdmitGate.deny(server, name) : AdmitList.untrust(name);
         if (r == 0) {
             if (mode == 2) feedbackFb(src, "cmd.unadmit_none", "§cNothing changed. %s is not on the admitted list", name);
             else feedbackFb(src, "cmd.admit_none", "§cNobody named %s is waiting to be admitted", name);
@@ -996,13 +999,13 @@ public class P2PBanManager {
         }
 
         boolean inWorld = isOp(server, new GameProfile(lookup.id(), lookup.name()));
-        boolean inFile = P2POpManager.contains(lookup.id().toString());
+        boolean inFile = OpList.contains(lookup.id().toString());
         if (!inWorld && !inFile) {
             feedbackFb(src, "cmd.deop_none", "§cNothing changed. The player is not an operator");
             return 0;
         }
         if (inWorld) revokeOp(server, lookup);
-        P2POpManager.remove(lookup.id().toString()); // 파일에서도 뺀다 — 다음 방부터 OP 가 되지 않는다
+        OpList.remove(lookup.id().toString()); // 파일에서도 뺀다 — 다음 방부터 OP 가 되지 않는다
         feedbackFb(src, "cmd.deopped", "§aMade %s no longer a server operator", lookup.name());
         return 1;
     }

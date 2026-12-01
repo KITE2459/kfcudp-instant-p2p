@@ -1,9 +1,10 @@
 package kfc.udp.client.chatguard;
+import kfc.udp.core.moderation.AdmitList;
 
 import kfc.udp.core.chatguard.ChatShield;
 import kfc.udp.client.moderation.AdmitGate;
 import kfc.udp.client.moderation.P2PBanManager;
-import kfc.udp.client.moderation.ReportClient;
+import kfc.udp.core.moderation.ReportClient;
 
 import kfc.udp.client.KfcudpClient;
 
@@ -93,7 +94,7 @@ public final class ChatGuard {
 
     /** 실시간 보호 규칙(ChatShield)에 걸리는 말이면 그 분류, 아니면 null — 방장·대기 중인 사람(어차피 채팅 불가)·이 모드의 방이 아닌 곳은 보지 않는다. */
     static String shieldHit(UUID id, String text) {
-        return applies(id) && !AdmitGate.isPending(id) ? ChatShield.check(text) : null;
+        return applies(id) && !AdmitList.isPending(id) ? ChatShield.check(text) : null;
     }
 
     /** 이 방(이 모드로 연 방)에서 검사할 대상인가 — 방장은 제외. */
@@ -113,7 +114,7 @@ public final class ChatGuard {
 
     // 채팅을 다른 사람에게 전달해도 되는가(공개 방 속도 제한). 안 되면 보낸 사람에게만 안내한다.
     public static boolean allowCommand(ServerPlayer p, String command) {
-        if (AdmitGate.isPending(p.getUUID())) { // 대기 중에는 명령어를 쓸 수 없다(/gamemode 로 관전을 풀지 못하게)
+        if (AdmitList.isPending(p.getUUID())) { // 대기 중에는 명령어를 쓸 수 없다(/gamemode 로 관전을 풀지 못하게)
             P2PBanManager.overlayFb(p, "msg.cmd_pending", "§eYou can use commands once the host admits you.");
             return false;
         }
@@ -155,7 +156,7 @@ public final class ChatGuard {
 
     public static boolean allowDelivery(ServerPlayer p) {
         UUID id = p.getUUID();
-        if (AdmitGate.isPending(id)) { // 방장이 허용하기 전에는 채팅할 수 없다
+        if (AdmitList.isPending(id)) { // 방장이 허용하기 전에는 채팅할 수 없다
             P2PBanManager.overlayFb(p, "msg.chat_pending", "§eYou can chat once the host admits you.");
             return false;
         }
@@ -175,7 +176,7 @@ public final class ChatGuard {
 
     /** 채팅을 다른 사람에게 전달해도 되는가(공개 방 속도 제한). 안 되면 보낸 사람에게만 안내한다. */
     public static boolean allowCommand(ServerPlayerEntity p, String command) {
-        if (AdmitGate.isPending(p.getUuid())) { // 대기 중에는 명령어를 쓸 수 없다(/gamemode 로 관전을 풀지 못하게)
+        if (AdmitList.isPending(p.getUuid())) { // 대기 중에는 명령어를 쓸 수 없다(/gamemode 로 관전을 풀지 못하게)
             P2PBanManager.overlayFb(p, "msg.cmd_pending", "§eYou can use commands once the host admits you.");
             return false;
         }
@@ -217,7 +218,7 @@ public final class ChatGuard {
 
     public static boolean allowDelivery(ServerPlayerEntity p) {
         UUID id = p.getUuid();
-        if (AdmitGate.isPending(id)) { // 방장이 허용하기 전에는 채팅할 수 없다
+        if (AdmitList.isPending(id)) { // 방장이 허용하기 전에는 채팅할 수 없다
             P2PBanManager.overlayFb(p, "msg.chat_pending", "§eYou can chat once the host admits you.");
             return false;
         }

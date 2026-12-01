@@ -2,7 +2,7 @@ package kfc.udp.client.gui.safety;
 
 import kfc.udp.client.gui.room.BlockedPlayersScreen;
 
-import kfc.udp.client.moderation.ReportClient;
+import kfc.udp.core.moderation.ReportClient;
 //? if >=26.1 {
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;

@@ -194,7 +194,7 @@ public class BlockedPlayersScreen extends Screen {
         if (this.online) {
             this.addRenderableWidget(
                     Button.builder(Component.translatable("instant-p2p.online_players.refresh"),
-                                    b -> kfc.udp.client.room.SessionRoster.clearOffline())
+                                    b -> kfc.udp.core.room.SessionRoster.clearOffline())
                             .bounds(this.width / 2 - 155, CHANNEL_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H)
                             .build());
         }
@@ -222,7 +222,7 @@ public class BlockedPlayersScreen extends Screen {
         if (this.online) {
             this.addDrawableChild(
                     ButtonWidget.builder(Text.translatable("instant-p2p.online_players.refresh"),
-                                    b -> kfc.udp.client.room.SessionRoster.clearOffline())
+                                    b -> kfc.udp.core.room.SessionRoster.clearOffline())
                             .dimensions(this.width / 2 - 155, CHANNEL_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H)
                             .build());
         }
@@ -292,7 +292,7 @@ public class BlockedPlayersScreen extends Screen {
             this.onlineUuids = liveUuids;
             this.showKickColumn = myPriority() > 0;
             // 이 접속 동안 같이 있었다가 나간 사람도 남긴다(SessionRoster) — 신고·차단할 수 있게.
-            List<BanList.BannedEntry> offlineSeen = kfc.udp.client.room.SessionRoster.offline(liveUuids);
+            List<BanList.BannedEntry> offlineSeen = kfc.udp.core.room.SessionRoster.offline(liveUuids);
             java.util.Set<String> shown = java.util.stream.Stream.concat(live.stream(), offlineSeen.stream())
                     .map(BanList.BannedEntry::uuid).collect(java.util.stream.Collectors.toSet());
             List<BanList.BannedEntry> offlineBanned = BanList.listBannedPlayers().stream()
@@ -305,7 +305,7 @@ public class BlockedPlayersScreen extends Screen {
             List<BanList.BannedEntry> banned = BanList.listBannedPlayers();
             java.util.Set<String> bannedUuids = banned.stream().map(BanList.BannedEntry::uuid).collect(java.util.stream.Collectors.toSet());
             this.allEntries = java.util.stream.Stream.concat(banned.stream(),
-                    kfc.udp.client.room.SessionRoster.offline(bannedUuids).stream()).toList();
+                    kfc.udp.core.room.SessionRoster.offline(bannedUuids).stream()).toList();
             this.onlineUuids = java.util.Set.of();
             this.showKickColumn = false;
         }
@@ -500,8 +500,8 @@ public class BlockedPlayersScreen extends Screen {
         if (reportSlot >= 0) {
             playClick();
             BanList.BannedEntry re = this.cellEntry[reportSlot];
-            if (!kfc.udp.client.moderation.ReportClient.canReport(re.uuid())) { // 최근에 같이 플레이한 기록(방 코드)이 없다
-                kfc.udp.client.moderation.ReportClient.tellNoRoom();
+            if (!kfc.udp.core.moderation.ReportClient.canReport(re.uuid())) { // 최근에 같이 플레이한 기록(방 코드)이 없다
+                kfc.udp.core.moderation.ReportClient.tellNoRoom();
                 return true;
             }
             ReportScreen.open(this, re.uuid(), re.name());
@@ -545,7 +545,7 @@ public class BlockedPlayersScreen extends Screen {
 
     /** 같은 월드의 다른 플레이어(나 제외), 이름순 — 읽는 곳은 SessionRoster 하나다(버전별 분기도 거기 있다). */
     private List<BanList.BannedEntry> onlinePlayers() {
-        return kfc.udp.client.room.SessionRoster.online();
+        return kfc.udp.core.room.SessionRoster.online();
     }
 
     /** UUID → 세션 서버에서 가져온(실패하면 이름만 채운 대체) 프로필 — 지금 접속해 있지 않은

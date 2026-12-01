@@ -1085,7 +1085,7 @@ public class CustomRoomScreen extends Screen {
         kfc.udp.core.config.P2PConfig.setApprovalGate(this.approvalGate);
         kfc.udp.core.config.P2PConfig.setDiscordOnly(this.discordOnly);
         // 서버 로그에 바뀐 중계 강제 값을 알린다(같은 값이면 서버가 무시) — acl(밴·허용 목록·디스코드 인증자만)도 이어서 다시 보낸다(QuicHost.pushRoomInfo)
-        kfc.udp.client.quic.QuicBridge.roomInfoChanged();
+        kfc.udp.core.quic.QuicBridge.roomInfoChanged();
         *///?} else {
         assert this.client != null;
         String title = this.publicRoom ? this.titleField.getText().trim() : null;
@@ -1106,7 +1106,7 @@ public class CustomRoomScreen extends Screen {
         kfc.udp.core.config.P2PConfig.setApprovalGate(this.approvalGate);
         kfc.udp.core.config.P2PConfig.setDiscordOnly(this.discordOnly);
         // 서버 로그에 바뀐 중계 강제 값을 알린다(같은 값이면 서버가 무시) — acl(밴·허용 목록·디스코드 인증자만)도 이어서 다시 보낸다(QuicHost.pushRoomInfo)
-        kfc.udp.client.quic.QuicBridge.roomInfoChanged();
+        kfc.udp.core.quic.QuicBridge.roomInfoChanged();
         //?}
         // 적용 결과는 채팅으로 알리고, 초대코드 재생성처럼 곧장 게임 화면으로 돌아간다.
         // 방 전원에게 바뀐 설정을 알렸으면(applyRoomSettings) 방장에게 "적용 완료"를 또 띄우지 않는다.

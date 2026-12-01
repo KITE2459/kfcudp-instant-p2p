@@ -2,7 +2,7 @@ package kfc.udp.client;
 import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.moderation.P2PBanManager;
-import kfc.udp.client.quic.QuicBridge;
+import kfc.udp.core.quic.QuicBridge;
 import kfc.udp.core.signaling.BuildProof;
 import kfc.udp.core.signaling.MojangAuth;
 import kfc.udp.core.util.L10n;
@@ -119,6 +119,82 @@ public final class ClientCoreEnv implements CoreEnv {
 
     @Override public kfc.udp.core.auth.McSession session() { return SESSION; }
     @Override public void hideChat(String uuid, boolean hide) { ChatHideSync.apply(uuid, hide); }
+    @Override public String activeRoomCode() { return KfcudpClient.activeRoomCode(); }
+    @Override public kfc.udp.core.chat.Proof captureChatProof(Object message, Object profile) { return kfc.udp.client.chatguard.ChatProof.capture(message, profile); }
+    @Override public com.google.gson.JsonArray captureSigns() { return kfc.udp.client.hostlog.SignSnapshot.capture(); }
+    @Override public com.google.gson.JsonArray captureBooks() { return kfc.udp.client.hostlog.BookSnapshot.capture(); }
+
+    // ── 게임 스레드·채팅창·접속 세션·접속자 목록 — 버전마다 갈리는 접근은 여기에만 둔다 ──
+    //? if >=26.2 {
+    /*@Override public void toast(String titleKey, String bodyKey, Object... bodyArgs) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        net.minecraft.client.gui.components.toasts.SystemToast.add(mc.gui.toastManager(), net.minecraft.client.gui.components.toasts.SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                net.minecraft.network.chat.Component.translatable(titleKey), net.minecraft.network.chat.Component.translatable(bodyKey, bodyArgs));
+    }
+    *///?}
+    //? if >=26.1 <26.2 {
+    /*@Override public void toast(String titleKey, String bodyKey, Object... bodyArgs) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        net.minecraft.client.gui.components.toasts.SystemToast.add(mc.getToastManager(), net.minecraft.client.gui.components.toasts.SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                net.minecraft.network.chat.Component.translatable(titleKey), net.minecraft.network.chat.Component.translatable(bodyKey, bodyArgs));
+    }
+    *///?}
+    //? if <26.1 {
+    @Override public void toast(String titleKey, String bodyKey, Object... bodyArgs) {
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+        net.minecraft.client.toast.SystemToast.add(mc.getToastManager(), net.minecraft.client.toast.SystemToast.Type.PERIODIC_NOTIFICATION,
+                net.minecraft.text.Text.translatable(titleKey), net.minecraft.text.Text.translatable(bodyKey, bodyArgs));
+    }
+    //?}
+
+    //? if >=26.1 {
+    /*@Override public void runOnGameThread(Runnable r) { net.minecraft.client.Minecraft.getInstance().execute(r); }
+
+    @Override public void tellLocal(String key, Object... args) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        mc.execute(() -> {
+            if (mc.player != null) mc.player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(key, args));
+        });
+    }
+
+    @Override public Object currentSession() { return net.minecraft.client.Minecraft.getInstance().getConnection(); }
+
+    @Override public java.util.List<kfc.udp.core.moderation.BanList.BannedEntry> onlinePlayers() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.getConnection() == null || mc.player == null) return java.util.List.of();
+        java.util.UUID me = mc.player.getUUID();
+        return mc.getConnection().getOnlinePlayers().stream()
+                .map(info -> info.getProfile())
+                .filter(p -> !P2PBanManager.profileId(p).equals(me))
+                .map(p -> new kfc.udp.core.moderation.BanList.BannedEntry(P2PBanManager.profileId(p).toString(), P2PBanManager.profileName(p)))
+                .sorted(java.util.Comparator.comparing(kfc.udp.core.moderation.BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+    *///?} else {
+    @Override public void runOnGameThread(Runnable r) { net.minecraft.client.MinecraftClient.getInstance().execute(r); }
+
+    @Override public void tellLocal(String key, Object... args) {
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+        mc.execute(() -> {
+            if (mc.player != null) mc.player.sendMessage(net.minecraft.text.Text.translatable(key, args), false);
+        });
+    }
+
+    @Override public Object currentSession() { return net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler(); }
+
+    @Override public java.util.List<kfc.udp.core.moderation.BanList.BannedEntry> onlinePlayers() {
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+        if (mc.getNetworkHandler() == null || mc.player == null) return java.util.List.of();
+        java.util.UUID me = mc.player.getUuid();
+        return mc.getNetworkHandler().getPlayerList().stream()
+                .map(entry -> entry.getProfile())
+                .filter(p -> !P2PBanManager.profileId(p).equals(me))
+                .map(p -> new kfc.udp.core.moderation.BanList.BannedEntry(P2PBanManager.profileId(p).toString(), P2PBanManager.profileName(p)))
+                .sorted(java.util.Comparator.comparing(kfc.udp.core.moderation.BanList.BannedEntry::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+    //?}
+
     @Override public void onLatestVersionHint(String latest) { kfc.udp.client.update.UpdateNotifier.hintVersion(latest); }
     @Override public String clientInfo() { return info(); }
     @Override public HostHooks hostHooks() { return HOOKS; }

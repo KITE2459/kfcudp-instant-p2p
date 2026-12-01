@@ -1,19 +1,16 @@
-package kfc.udp.client.moderation;
+package kfc.udp.core.moderation;
 
-import kfc.udp.client.chatguard.ChatContext;
-import kfc.udp.client.chatguard.ChatProof;
+import kfc.udp.core.chat.ChatContext;
+import kfc.udp.core.Core;
 import kfc.udp.core.chatguard.ChatShield;
-import kfc.udp.client.hostlog.BookSnapshot;
-import kfc.udp.client.hostlog.SignSnapshot;
-import kfc.udp.client.room.SessionRoster;
+import kfc.udp.core.room.SessionRoster;
 import kfc.udp.core.signaling.MojangAuth;
 import kfc.udp.core.util.JsonFiles;
 import kfc.udp.core.config.P2PConfig;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import kfc.udp.client.KfcudpClient;
-import kfc.udp.client.quic.QuicBridge;
+import kfc.udp.core.quic.QuicBridge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -119,9 +116,9 @@ public final class ReportClient {
         o.addProperty("at", now);
         o.addProperty("past", false);
         o.add("chat", new JsonArray());
-        JsonArray roomSigns = SignSnapshot.capture(); // 방 목록 화면이면 월드가 없어 비어 있다
+        JsonArray roomSigns = Core.env().captureSigns(); // 방 목록 화면이면 월드가 없어 비어 있다
         if (roomSigns.size() > 0) o.add("signs", roomSigns);
-        JsonArray roomBooks = BookSnapshot.capture();
+        JsonArray roomBooks = Core.env().captureBooks();
         if (roomBooks.size() > 0) o.add("books", roomBooks);
         tell("instant-p2p.report.msg.sending_past");
         POOL.execute(() -> {
@@ -145,7 +142,7 @@ public final class ReportClient {
      * 방장은 보내지 않는다(자기 서버이므로).
      */
     public static void observeUnsigned(String room) {
-        if (room == null || KfcudpClient.activeRoomCode() != null || QuicBridge.joinedRoomCode() == null) return;
+        if (room == null || Core.env().activeRoomCode() != null || QuicBridge.joinedRoomCode() == null) return;
         if (observed.size() > 64) observed.clear();
         if (!observed.add(room)) return;
         POOL.execute(() -> {
@@ -172,13 +169,13 @@ public final class ReportClient {
      * 같은 사람은 1분에 한 번만(막힌 줄을 계속 다시 보내도 신고가 쌓이지 않게).
      */
     public static void submitShield(java.util.UUID target, Object message, Object profile) {
-        String code = KfcudpClient.activeRoomCode();
+        String code = Core.env().activeRoomCode();
         if (message == null || code == null) return;
         long now = System.currentTimeMillis();
         shieldSent.values().removeIf(t -> now - t > 60_000L);
         if (shieldSent.putIfAbsent(target.toString(), now) != null) return;
         Runnable capture = () -> { // 증거는 게임(클라이언트) 스레드에서 뽑는다
-            ChatProof.Proof pr = ChatProof.capture(message, profile);
+            kfc.udp.core.chat.Proof pr = Core.env().captureChatProof(message, profile);
             if (pr == null || pr.signed() == null) return;
             POOL.execute(() -> {
                 try {
@@ -212,11 +209,7 @@ public final class ReportClient {
                 }
             });
         };
-        //? if >=26.1 {
-        /*net.minecraft.client.Minecraft.getInstance().execute(capture);
-        *///?} else {
-        net.minecraft.client.MinecraftClient.getInstance().execute(capture);
-        //?}
+        Core.env().runOnGameThread(capture);
     }
 
     private static final java.nio.file.Path RESULTS_SEEN = java.nio.file.Path.of("config", "instant-p2p", "report_results_seen.txt");
@@ -257,7 +250,7 @@ public final class ReportClient {
 
     /** 지금 있는 방의 코드 — 내가 방장이면 내 방, 접속자면 접속한 방. 방에 없으면 null. */
     public static String roomCode() {
-        String c = KfcudpClient.activeRoomCode();
+        String c = Core.env().activeRoomCode();
         return c != null ? c : QuicBridge.joinedRoomCode();
     }
 
@@ -289,8 +282,8 @@ public final class ReportClient {
         String body = text == null ? "" : text.trim();
         if (live) {
             Pending p = new Pending(targetUuid, code, category, body, now, ChatContext.window(now - BEFORE_MS, now, code));
-            p.signs = SignSnapshot.capture();
-            p.books = BookSnapshot.capture();
+            p.signs = Core.env().captureSigns();
+            p.books = Core.env().captureBooks();
             synchronized (pending) { pending.add(p); }
             p.timer = POOL.schedule(() -> { p.freeze(); p.post(); }, AFTER_MS, TimeUnit.MILLISECONDS);
             tell("instant-p2p.report.msg.queued");
@@ -298,8 +291,8 @@ public final class ReportClient {
             long at = rec.lastSeen();
             Pending p = new Pending(targetUuid, code, category, body, at, ChatContext.window(at - PAST_BEFORE_MS, at + PAST_AFTER_MS, code));
             p.past = true;
-            p.signs = SignSnapshot.capture();
-            p.books = BookSnapshot.capture();
+            p.signs = Core.env().captureSigns();
+            p.books = Core.env().captureBooks();
             p.after = List.of();
             synchronized (pending) { pending.add(p); }
             POOL.execute(p::post);
@@ -387,19 +380,7 @@ public final class ReportClient {
     }
 
     // 화면(클라이언트 스레드)에서 한 줄 알린다 — 워커 스레드에서 불러도 된다.
-    //? if >=26.1 {
-    /*private static void tell(String key, Object... args) {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        mc.execute(() -> {
-            if (mc.player != null) mc.player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(key, args));
-        });
-    }
-    *///?} else {
     private static void tell(String key, Object... args) {
-        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-        mc.execute(() -> {
-            if (mc.player != null) mc.player.sendMessage(net.minecraft.text.Text.translatable(key, args), false);
-        });
+        Core.env().tellLocal(key, args);
     }
-    //?}
 }

@@ -365,7 +365,7 @@ public class ChzzkLinkScreen extends Screen {
             // 연동됨 — 아이콘이 들어갈 자리만큼 텍스트를 오른쪽으로 밀고, 그 앞자리에 플랫폼
             // 아이콘을 그린다(render/extractRenderState의 this.linked 분기).
             this.linked = true;
-            kfc.udp.client.streamer.StreamerRelay.refreshAndCheck(); // 연동으로 방송인 권한이 생겼으면 중계 통신 강제를 한 번 켠다
+            kfc.udp.core.streamer.StreamerRelay.refreshAndCheck(); // 연동으로 방송인 권한이 생겼으면 중계 통신 강제를 한 번 켠다
             this.unlinkButton.visible = true;
             this.statusText.setX(this.panelX() + STATUS_ICON_SIZE + STATUS_ICON_GAP);
             //? if >=26.1 {

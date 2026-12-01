@@ -6,7 +6,7 @@ import kfc.udp.client.gui.room.RoomListScreen;
 import kfc.udp.client.gui.update.ReleaseNotesScreen;
 import kfc.udp.client.gui.update.UpdateTitleButton;
 import kfc.udp.core.signaling.ModVersionCheck;
-import kfc.udp.client.streamer.StreamerRelay;
+import kfc.udp.core.streamer.StreamerRelay;
 import kfc.udp.core.config.P2PConfig;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;

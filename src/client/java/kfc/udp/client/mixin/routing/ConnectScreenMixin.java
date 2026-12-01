@@ -1,6 +1,6 @@
 package kfc.udp.client.mixin.routing;
 
-import kfc.udp.client.quic.QuicBridge;
+import kfc.udp.core.quic.QuicBridge;
 //? if >=26.1 {
 /*import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
