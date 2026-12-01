@@ -317,11 +317,24 @@ public class MergeJars {
 
     static String neoGroupKey(Variant v) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
+        // 클래스는 jar 에 실제로 들어갈 모양(묶음 이름을 자리표시자로 옮긴 것)으로 해시한다 — 원본 바이트는 노드마다 상수 풀 순서 같은 컴파일 흔적이 달라서
+        // 내용이 같은 노드(예: 1.21 과 1.21.1)도 다른 묶음이 됐다. ASM 으로 한 번 다시 쓰면 그 흔적이 사라진다.
+        Remapper same = new Remapper() {
+            @Override public String map(String name) { return relocateNeo(name, "n@"); }
+        };
         for (var e : new TreeMap<>(v.entries()).entrySet()) {
             String k = e.getKey();
             if (!neoOurs(k) && !(k.startsWith("instant-p2p.") && k.endsWith(".mixins.json")) && !k.endsWith("refmap.json")) continue;
-            md.update(k.getBytes(StandardCharsets.UTF_8));
-            md.update(e.getValue());
+            if (k.endsWith(".class") && neoOurs(k)) {
+                md.update(k.getBytes(StandardCharsets.UTF_8));
+                ClassWriter cw = new ClassWriter(0);
+                new ClassReader(e.getValue()).accept(new ClassRemapper(cw, same), 0);
+                md.update(cw.toByteArray());
+            } else {
+                // 믹스인 설정·refmap 은 이름과 내용에 마크 버전이 들어 있다(client-instant-p2p-1.21-refmap.json) — 버전만 가리고 비교해야 내용이 같은 노드가 한 묶음이 된다
+                md.update(k.replace(v.mc(), "@MC").getBytes(StandardCharsets.UTF_8));
+                md.update(new String(e.getValue(), StandardCharsets.UTF_8).replace(v.mc(), "@MC").getBytes(StandardCharsets.UTF_8));
+            }
         }
         return HexFormat.of().formatHex(md.digest());
     }
