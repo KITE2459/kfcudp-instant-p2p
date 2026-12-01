@@ -62,3 +62,7 @@ wireshark/
 
 # 협업자 브랜치 검토용 복제본 — 이 저장소와 별개의 git 이 들어 있다
 branches/
+
+# minor/ 로 옮긴 소스 — 위 *.md · gradle.* 규칙에 걸리지만 올려야 하는 파일
+!/README.md
+!/gradle.properties
