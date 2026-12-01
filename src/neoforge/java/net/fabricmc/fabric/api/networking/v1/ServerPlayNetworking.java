@@ -18,7 +18,8 @@ public final class ServerPlayNetworking {
     }
 
     public static void send(ServerPlayer player, CustomPacketPayload payload) {
-        PacketDistributor.sendToPlayer(player, payload);
+        // 상대(바닐라·Fabric 접속자)가 이 채널을 모르면 보내지 않는다 — NeoForge 1.21.0 은 모르는 채널로 보내면 예외(Payload may not be sent to the client)를 던진다.
+        if (player.connection.hasChannel(payload.type().id())) PacketDistributor.sendToPlayer(player, payload);
     }
 
     public static boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
