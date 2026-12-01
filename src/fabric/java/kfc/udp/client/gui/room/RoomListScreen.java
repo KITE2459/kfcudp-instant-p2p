@@ -109,15 +109,13 @@ public class RoomListScreen extends Screen {
     /** 아래 구분선부터 화면 끝까지 — 초대코드 줄과 내 설정 줄(버튼 두 줄, 4px 간격)과 위아래 여백. */
     private static final int BOTTOM_H = 56;
     static final int ROW_H        = 26;
-    /** 방 칸 — 크기는 고정, 열·행 수는 화면(GUI 크기·해상도)에 맞춰 init()에서 정한다. 줄 우선으로
+    /** 방 칸 — 크기는 고정, 열은 2개로 고정, 칸 폭과 행 수는 화면(GUI 크기·해상도)에 맞춰 init()에서 정한다. 줄 우선으로
      * 채우고(1줄의 왼쪽→오른쪽, 그다음 2줄…) 휠 한 칸에 한 줄씩 아래로 넘긴다. */
     static final int CELL_GAP = 4;
     static final int CELL_W = 340;
-    /** 가로 칸 수 상한 — 한 줄에 방 하나씩 넓게 보여 줘야 제목·방장·버전이 잘리지 않는다(2026-11-21). 남는 폭은 양옆 여백이 된다.
-     * 차단 목록 화면도 이 CELL_W를 같이 쓴다. 방 목록 화면의 실제 칸 폭은 열 수에 따라 달라서 {@link #cellW}를 쓴다(2열이면 더 좁다). */
-    private static final int MAX_COLS = 2;
-    /** 칸 최소 폭 — 이보다 좁아지면 열을 줄인다(layoutCols). */
-    private static final int CELL_W_MIN = 200;
+    /** 가로 칸 수 — 해상도·GUI 크기와 상관없이 항상 2열(2026-12-02). 좁은 화면에서는 칸 폭이 줄고(최소 GUI 폭 320 에서 약 145), 넓은 화면에서는 CELL_W 를 넘지 않고
+     * 남는 폭이 양옆 여백이 된다. 차단 목록 화면도 CELL_W 를 같이 쓴다. 방 목록의 실제 칸 폭은 {@link #cellW}. */
+    private static final int COLS = 2;
     /** 목록과 그 오른쪽 세로 스크롤바 사이 간격. */
     private static final int VBAR_GAP = 4;
     /** 방 목록 좌우 최소 여백 — 세로 스크롤바 자리까지 넣고도 480 폭(1080p 기본 배율)에 3칸이 들어가게 LIST_MARGIN보다 좁다. */
@@ -245,11 +243,9 @@ public class RoomListScreen extends Screen {
     private int scrollRow = 0;
     /** 열마다의 행 수 — 화면 높이(GUI 크기·해상도)에 따라 init()에서 정한다. */
     private int rows = 1;
-    /** 한 화면에 보이는 열 수 — 화면 폭에 맞춰 init()에서 정한다(최대 MAX_COLS). */
-    private int cols = 1;
     /** 이 화면의 방 칸 폭 — layoutCols 가 화면 폭과 열 수로 정한다. */
-    private int cellW = this.cellW;
-    /** 칸(slot)별로 지금 보이는 방과 좌상단 좌표. slot = 화면상 줄 * cols + 칸. */
+    private int cellW = CELL_W;
+    /** 칸(slot)별로 지금 보이는 방과 좌상단 좌표. slot = 화면상 줄 * COLS + 칸. */
     private PublicRoomBrowser.RoomEntry[] rowRoom = new PublicRoomBrowser.RoomEntry[0];
     /** 칸별로 "삭제됨"(방장이 닫았거나 끊긴 방)인지 — 회색 표시·선택 막기용. 정리 버튼·스크롤 전까지 자리에 남는다. */
     private boolean[] rowRemoved = new boolean[0];
@@ -387,11 +383,11 @@ public class RoomListScreen extends Screen {
             this.addRenderableWidget(banner);
         }
 
-        // 열 수 = 좌우 여백과 세로 스크롤바 자리를 뺀 폭에 칸이 들어가는 만큼(최대 MAX_COLS). 행 수 = 위 구분선(LIST_Y는
+        // 칸 폭 = 두 칸이 나눠 쓴다(layoutCols). 행 수 = 위 구분선(LIST_Y는
         // 그 6px 아래)부터 아래 구분선 2px 위까지 칸이 겹치지 않고 들어가는 만큼.
         this.layoutCols();
         this.layoutRows();
-        int slots = this.cols * this.rows;
+        int slots = COLS * this.rows;
         this.rowRoom = new PublicRoomBrowser.RoomEntry[slots];
         this.rowRemoved = new boolean[slots];
         this.rowX = new int[slots];
@@ -537,7 +533,7 @@ public class RoomListScreen extends Screen {
 
         this.layoutCols();
         this.layoutRows();
-        int slots = this.cols * this.rows;
+        int slots = COLS * this.rows;
         this.rowRoom = new PublicRoomBrowser.RoomEntry[slots];
         this.rowRemoved = new boolean[slots];
         this.rowX = new int[slots];
@@ -723,8 +719,8 @@ public class RoomListScreen extends Screen {
         // 줄 우선 배치 — 화면 1줄에 scrollRow번째 줄의 방들(왼쪽→오른쪽), 2줄에 그다음 줄의 방들.
         int listX = this.listX();
         for (int i = 0; i < this.rowRoom.length; i++) {
-            int row = i / this.cols, col = i % this.cols;
-            int idx = (this.scrollRow + row) * this.cols + col;
+            int row = i / COLS, col = i % COLS;
+            int idx = (this.scrollRow + row) * COLS + col;
             var btn = this.rowButtons.get(i);
             this.rowX[i] = listX + col * (this.cellW + CELL_GAP);
             this.rowY[i] = this.listTop + row * this.rowStep;
@@ -1115,21 +1111,21 @@ public class RoomListScreen extends Screen {
 
     /** 방 목록 전체의 줄 수(줄마다 cols개씩). */
     private int totalRows() {
-        return (this.filteredRooms.size() + this.cols - 1) / this.cols;
+        return (this.filteredRooms.size() + COLS - 1) / COLS;
     }
 
-    /** 열 수(최대 MAX_COLS)와 칸 폭 — 좌우 여백·세로 스크롤바 자리를 뺀 폭에 CELL_W_MIN 이상의 칸이 들어가는 만큼 열을 두고, 칸은 그 폭을 나눠 쓴다(최대 CELL_W). */
+    /** 칸 폭 — 좌우 여백·세로 스크롤바 자리를 뺀 폭을 두 칸이 나눠 쓴다(최대 CELL_W). */
     private void layoutCols() {
         int avail = this.width - 2 * ROOM_LIST_MARGIN - (SCROLLBAR_W + VBAR_GAP);
-        this.cols = Math.min(MAX_COLS, Math.max(1, (avail + CELL_GAP) / (CELL_W_MIN + CELL_GAP)));
-        this.cellW = Math.max(CELL_W_MIN, Math.min(CELL_W, (avail - (this.cols - 1) * CELL_GAP) / this.cols));
+        this.cellW = Math.min(CELL_W, (avail - (COLS - 1) * CELL_GAP) / COLS);
     }
 
     /** 첫째 줄 오른쪽 닉네임의 글자 위치 — 핑 막대 바로 왼쪽에 붙여 오른쪽 맞춤한다(버전은 둘째 줄 오른쪽으로 옮겼다). */
     private record NickParts(String name, int nameX) {}
 
     private NickParts nickParts(String nickname, int rightEdge) {
-        String name = this.textW(nickname) > NICK_ZONE_MAX ? this.trimW(nickname, NICK_ZONE_MAX) : nickname;
+        int max = Math.min(NICK_ZONE_MAX, this.cellW / 3); // 좁은 칸에서는 닉네임을 줄여 제목 자리를 남긴다
+        String name = this.textW(nickname) > max ? this.trimW(nickname, max) : nickname;
         return new NickParts(name, rightEdge - this.textW(name));
     }
 
@@ -1156,7 +1152,7 @@ public class RoomListScreen extends Screen {
 
     /** 방 칸들이 차지하는 전체 폭. */
     private int listW() {
-        return this.cols * this.cellW + (this.cols - 1) * CELL_GAP;
+        return COLS * this.cellW + (COLS - 1) * CELL_GAP;
     }
 
     /** 목록과 그 오른쪽 세로 스크롤바를 한 덩어리로 화면 가운데에 둔다. */
