@@ -95,3 +95,33 @@ These commands are available to the host (the singleplayer world owner) and are 
 | 서버 위치 / Server Region | 서울, 한국 / Seoul, South Korea |
 | 서버 인프라 / Infrastructure | Oracle Cloud |
 | 서버 구성 / Server Stack | Signaling + STUN + TURN |
+
+---
+
+## 🧭 소스 구조 / Source Layout (개발자용 / for developers)
+
+한 jar 로 Fabric·NeoForge 클라이언트, Fabric 전용 서버, Paper·Velocity 플러그인을 모두 지원합니다. 빌드 끝에 `tools/MergeJars.java` 가 모듈별 결과를 jar 하나로 합칩니다.
+One jar serves Fabric and NeoForge clients, Fabric dedicated servers and Paper/Velocity plugins; `tools/MergeJars.java` merges the per-module outputs at the end of the build.
+
+```
+core/        Minecraft·로더를 모르는 공용 로직 (Gradle 모듈 :core, 패키지 kfc.udp.core)
+             전송(QUIC/ICE/TURN)·시그널링·설정·인증·업데이트·방 목록·차단/허용/OP 데이터·서버 콘솔 …
+             Platform-free logic: transport, signaling, config, auth, updates, room list, ban/whitelist/OP data, server console
+paper/       Paper 플러그인 (:paper) — core 만 사용 / Paper plugin, uses only core
+velocity/    Velocity 플러그인 (:velocity) — core 만 사용 / Velocity plugin, uses only core
+src/         Fabric 기반 소스 — Stonecutter 가 활성 마인크래프트 버전 하나만 편집용으로 보여 준다
+  client/      Fabric 클라이언트: gui·mixin·이벤트 연결·서버 객체를 만지는 관리 명령 (NeoForge 도 이 소스를 그대로 쓴다)
+  main/        Fabric 전용 서버 + 서버·클라이언트 공통 믹스인
+  neoforge/    NeoForge 호환 계층: 같은 이름의 net.fabricmc.* 클래스가 Fabric API 호출을 NeoForge 이벤트로 이어 준다
+versions/    Stonecutter 가 만든 버전별 노드(1.21 … 26.3, *-neoforge)와 최종 jar(versions/all)
+tools/       통합 jar 병합(MergeJars)·NeoForge 리맵(NeoRemap)·시험 도구
+server/      시그널링 서버(Go)·배포 스크립트 (공개 저장소에는 없음 / not in the public repo)
+```
+
+의존 방향 / Dependency direction: `core` ← (`src/client`, `src/main`, `paper`, `velocity`) , `src/neoforge` 는 `src/client` 가 부르는 Fabric API 를 NeoForge 로 이어 주기만 합니다.
+
+- **Minecraft 를 쓰지 않는 로직은 먼저 `core` 에 둡니다.** 플랫폼이 core 에 알려 줘야 하는 것(세션·jar 경로·채팅창·토스트 …)은 `CoreEnv` 의 default 메서드로만 전달합니다.
+- 폴더 이름 `client`/`main` 은 Fabric Loom 의 분리 소스 세트 이름이고 Stonecutter 도 소스 세트 이름으로 `src/<이름>` 을 찾기 때문에 바꿀 수 없습니다. 이름이 직관적이지 않은 이유가 이것이니 위 표를 기준으로 읽으세요.
+  `client`/`main` are Loom's split source-set names and Stonecutter resolves `src/<name>` from them, so they cannot be renamed.
+- 자세한 파일별 지도: `.agents/skills/project-structure/references/features.md` / Per-feature file map: same path.
+
