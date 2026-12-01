@@ -62,3 +62,8 @@ wireshark/
 
 # 협업자 브랜치 검토용 복제본 — 이 저장소와 별개의 git 이 들어 있다
 branches/
+
+# run-matrix.sh 가 버전마다 만드는 파일
+tools/fabric-jar-test/build.gradle.kts
+tools/fabric-jar-test/settings.gradle.kts
+tools/fabric-jar-test/run/
