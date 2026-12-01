@@ -19,9 +19,6 @@ public interface ModerationServer extends GameServer {
     /** 계정 캐시·모장 조회로 이름을 계정으로(서버 스레드에서 블로킹, 바닐라 ban 과 같다). 없으면 empty. */
     Optional<Profile> lookupProfile(String name);
 
-    /** 번역 키 없이 만든 문장으로 내보낸다. */
-    void kickLiteral(GamePlayer p, String text);
-
     /** 번역 키의 인자가 행위자 이름(접속 중이 아니면 "?")인 문장으로 내보낸다. */
     void kickNaming(GamePlayer target, String translationKey, UUID actor);
 

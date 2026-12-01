@@ -134,9 +134,9 @@ The merged jar carries core per version group like the rest of the mod.
   in our file from the world list, because vanilla writes OPs into the game folder's own `ops.json` and they would outlive the room.
   OPs not in our file are never touched; plain LAN/singleplayer is untouched. OPs are granted at level 2; our ban/kick/op commands
   check op-list membership, not level.
-- Vanilla also registers `/kick` on the integrated server, so `P2PBanManager` removes that node (`moderation/CommandNodes`,
-  reflection — NeoForge applies no mixins to brigadier) before registering ours (merging would let
-  vanilla's `<targets>` win). Ours takes one player name, no selectors.
+- `/kick` is the vanilla command (selectors, reason, vanilla protects the owner). We only override its requirement to "host or our OP"
+  (`moderation/CommandNodes`, reflection — NeoForge applies no mixins to brigadier); do not register a `/kick` of our own, it either
+  loses to vanilla's `<targets>` or costs selectors.
 - Slash commands mimic vanilla: suggestions exclude players already in the target state (`/op` skips ops, `/ban` skips banned,
   `/whitelist add` skips whitelisted); a no-op answers `Nothing changed…` (fail).
 - The host is told when the rendezvous connection drops (first failed reconnect → `signaling_unreachable`, `host_restricted` (403),

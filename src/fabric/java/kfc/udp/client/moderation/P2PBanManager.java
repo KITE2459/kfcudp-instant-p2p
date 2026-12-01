@@ -163,9 +163,6 @@ public class P2PBanManager {
         return server.getPlayerList().getPlayerByName(name);
     }
 
-    static void disconnect(ServerPlayer player, String reason) {
-        player.connection.disconnect(msg(reason));
-    }
 
     private static void disconnectFb(ServerPlayer player, String key, String fallback, Object... args) {
         player.connection.disconnect(msgFb(key, fallback, args));
@@ -243,9 +240,6 @@ public class P2PBanManager {
         return server.getPlayerManager().getPlayer(name);
     }
 
-    static void disconnect(ServerPlayerEntity player, String reason) {
-        player.networkHandler.disconnect(msg(reason));
-    }
 
     private static void disconnectFb(ServerPlayerEntity player, String key, String fallback, Object... args) {
         player.networkHandler.disconnect(msgFb(key, fallback, args));
@@ -491,9 +485,7 @@ public class P2PBanManager {
 
 
     //? if >=26.1 {
-    /*private static final SuggestionProvider<CommandSourceStack> ONLINE_PLAYERS =
-            (ctx, b) -> SharedSuggestionProvider.suggest(commands(ctx.getSource().getServer()).onlineNames(), b);
-    private static final SuggestionProvider<CommandSourceStack> BANNED_PLAYER_NAMES =
+    /*private static final SuggestionProvider<CommandSourceStack> BANNED_PLAYER_NAMES =
             (ctx, b) -> SharedSuggestionProvider.suggest(bannedNames(), b);
     private static final SuggestionProvider<CommandSourceStack> BANNED_IPS_LIST =
             (ctx, b) -> SharedSuggestionProvider.suggest(bannedIpList(), b);
@@ -513,8 +505,6 @@ public class P2PBanManager {
                 return SharedSuggestionProvider.suggest(all, b);
             };
     *///?} else {
-    private static final SuggestionProvider<ServerCommandSource> ONLINE_PLAYERS =
-            (ctx, b) -> CommandSource.suggestMatching(commands(ctx.getSource().getServer()).onlineNames(), b);
     private static final SuggestionProvider<ServerCommandSource> BANNED_PLAYER_NAMES =
             (ctx, b) -> CommandSource.suggestMatching(bannedNames(), b);
     private static final SuggestionProvider<ServerCommandSource> BANNED_IPS_LIST =
@@ -588,9 +578,6 @@ public class P2PBanManager {
     *///?} else {
     private static void registerBanCommands(CommandDispatcher<ServerCommandSource> dispatcher) {
     //?}
-        // 통합 서버에도 바닐라 /kick 이 있다 — 같은 이름으로 등록하면 병합돼 바닐라의 <targets> 가 먼저 먹으므로 바닐라 노드를 빼고 등록한다.
-        CommandNodes.remove(dispatcher.getRoot(), "kick");
-
         // ban <player> [<reason>]
         dispatcher.register(literal("ban")
                 .requires(requireAdminOrHost())
@@ -630,17 +617,7 @@ public class P2PBanManager {
                         .executes(ctx -> executePardonIp(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "ip")))));
 
-        // kick <player> [<reason>]
-        dispatcher.register(literal("kick")
-                .requires(requireAdminOrHost())
-                .then(argument("player", StringArgumentType.word())
-                        .suggests(ONLINE_PLAYERS)
-                        .executes(ctx -> executeKick(ctx.getSource(),
-                                StringArgumentType.getString(ctx, "player"), null))
-                        .then(argument("reason", StringArgumentType.greedyString())
-                                .executes(ctx -> executeKick(ctx.getSource(),
-                                        StringArgumentType.getString(ctx, "player"),
-                                        StringArgumentType.getString(ctx, "reason"))))));
+        // /kick 은 바닐라 것을 쓴다(선택자·사유, 방장은 바닐라가 보호). 바닐라는 권한 레벨 3 을 요구하므로 아래 forceRequirement 로 방장·우리 OP 에게 연다.
 
         // op <player> — 방장 전용(requireHost)
         dispatcher.register(literal("op")
@@ -760,14 +737,6 @@ public class P2PBanManager {
     private static int executePardonIp(ServerCommandSource src, String ip) {
     //?}
         return commands(src.getServer()).pardonAddress(reply(src), ip);
-    }
-
-    //? if >=26.1 {
-    /*private static int executeKick(CommandSourceStack src, String name, String reason) {
-    *///?} else {
-    private static int executeKick(ServerCommandSource src, String name, String reason) {
-    //?}
-        return commands(src.getServer()).kick(reply(src), name, reason);
     }
 
     //? if >=26.1 {

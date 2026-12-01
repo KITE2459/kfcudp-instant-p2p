@@ -10,14 +10,13 @@ import kfc.udp.core.game.GamePlayer;
 import kfc.udp.core.game.ModerationServer;
 
 /**
- * 방장 명령({@code /ban /ban-ip /pardon /pardon-ip /kick /op /deop /admit /deny /unadmit})의 뜻 — 마인크래프트를 모른다.
+ * 방장 명령({@code /ban /ban-ip /pardon /pardon-ip /op /deop /admit /deny /unadmit})의 뜻 — 마인크래프트를 모른다.
  * 명령 등록(브리가디어)·자동완성·권한 확인은 클라이언트의 {@code P2PBanManager} 가 하고, 여기는 서버 포트({@link ModerationServer})만 쓴다.
  * 반환값은 브리가디어 명령 결과(1 = 했음, 0 = 안 함).
  */
 public final class ModerationCommands {
 
     private static final String DEFAULT_BAN_REASON = "Banned by operator.";
-    private static final String DEFAULT_KICK_REASON = "Kicked by an operator.";
 
     private final ModerationServer server;
     private final AdmitFlow admit;
@@ -28,10 +27,6 @@ public final class ModerationCommands {
     }
 
     // ── 자동완성 후보 — 이미 그 상태인 사람은 뺀다(바닐라처럼) ──
-
-    public List<String> onlineNames() {
-        return names(p -> true);
-    }
 
     public List<String> opCandidates() {
         return names(p -> !server.isHost(p.id(), p.name()) && !server.isOperator(p.id(), p.name()) && !OpList.contains(p.id().toString()));
@@ -133,16 +128,6 @@ public final class ModerationCommands {
         if (!isIpBanned(banned)) return no(out, "cmd.pardon_ip_none", "§cNothing changed. That IP is not banned");
         pardonIp(banned);
         out.reply("cmd.ip_unbanned", "§aUnbanned IP: %s", ip); // 사용자가 친 값(표식 또는 IP)만 되돌려 준다
-        return 1;
-    }
-
-    public int kick(Reply out, String name, String reason) {
-        if (!server.hosting()) return notHosting(out);
-        GamePlayer target = server.playerByName(name).orElse(null);
-        if (target == null) return notFound(out, name);
-        if (server.isHost(target.id(), target.name())) return no(out, "cmd.kick_owner", "§cYou cannot kick the room owner.");
-        server.kickLiteral(target, "§c" + (reason != null ? reason : DEFAULT_KICK_REASON));
-        out.reply("cmd.kicked", "§aKicked %s", target.name());
         return 1;
     }
 

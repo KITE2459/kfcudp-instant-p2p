@@ -73,7 +73,6 @@ final class FakeGame implements ModerationServer, RoomContext {
     // ── ModerationServer ──
     boolean hosting = true;
     final Map<String, Profile> accounts = new LinkedHashMap<>(); // 접속 중이 아닌 계정
-    final List<String> literalKicks = new ArrayList<>();
     final List<String> namedKicks = new ArrayList<>();
     final List<String> grants = new ArrayList<>();
 
@@ -93,7 +92,6 @@ final class FakeGame implements ModerationServer, RoomContext {
         if (online.isPresent()) return Optional.of(new Profile(online.get().id(), online.get().name()));
         return Optional.ofNullable(accounts.get(name.toLowerCase()));
     }
-    @Override public void kickLiteral(GamePlayer p, String text) { literalKicks.add(p.name() + ":" + text); }
     @Override public void kickNaming(GamePlayer target, String key, UUID actor) {
         P a = players.get(actor);
         namedKicks.add(target.name() + ":" + key + ":" + (a == null ? "?" : a.name));

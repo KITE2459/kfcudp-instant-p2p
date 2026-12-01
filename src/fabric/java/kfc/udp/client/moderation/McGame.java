@@ -103,7 +103,6 @@ public final class McGame implements ModerationServer, RoomContext {
 
     @Override public void kick(GamePlayer p, String key, String fallback, Object... args) { P2PBanManager.kickFb(((P) p).raw, key, fallback, args); }
 
-    @Override public void kickLiteral(GamePlayer p, String text) { P2PBanManager.disconnect(((P) p).raw, text); }
 
 
     @Override public void kickNaming(GamePlayer target, String translationKey, UUID actor) {
@@ -167,7 +166,6 @@ public final class McGame implements ModerationServer, RoomContext {
 
     @Override public void kick(GamePlayer p, String key, String fallback, Object... args) { P2PBanManager.kickFb(((P) p).raw, key, fallback, args); }
 
-    @Override public void kickLiteral(GamePlayer p, String text) { P2PBanManager.disconnect(((P) p).raw, text); }
 
 
     @Override public void kickNaming(GamePlayer target, String translationKey, UUID actor) {

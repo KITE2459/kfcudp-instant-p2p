@@ -41,10 +41,9 @@ class ModerationCommandsTest {
     void 방을_열지_않았으면_거절() {
         g.hosting = false;
         assertEquals(0, cmd.ban(out, "Alice", null));
-        assertEquals(0, cmd.kick(out, "Alice", null));
         assertEquals(0, cmd.op(out, "Alice"));
         assertEquals(0, cmd.admit(out, "Alice", 0));
-        assertEquals(List.of("cmd.not_hosting", "cmd.not_hosting", "cmd.not_hosting", "cmd.not_hosting"), replies);
+        assertEquals(List.of("cmd.not_hosting", "cmd.not_hosting", "cmd.not_hosting"), replies);
     }
 
     @Test
@@ -116,17 +115,6 @@ class ModerationCommandsTest {
     }
 
     @Test
-    void 강퇴는_이유를_붙여_보낸다() {
-        g.add("Alice", 0, 0, 0);
-        assertEquals(1, cmd.kick(out, "Alice", null));
-        assertEquals(List.of("Alice:§cKicked by an operator."), g.literalKicks);
-        assertEquals(0, cmd.kick(out, "Host", null));
-        assertEquals("cmd.kick_owner", last());
-        assertEquals(0, cmd.kick(out, "Nobody", null));
-        assertEquals("cmd.player_not_found", last());
-    }
-
-    @Test
     void OP는_레벨2로_올리고_파일에도_적는다() {
         FakeGame.P a = g.add("Alice", 0, 0, 0);
         assertEquals(1, cmd.op(out, "Alice"));
@@ -176,6 +164,5 @@ class ModerationCommandsTest {
         g.ops.add(a.id);
         assertEquals(List.of("Bob"), cmd.opCandidates());
         assertEquals(List.of("Alice", "Bob"), cmd.banCandidates());
-        assertEquals(3, cmd.onlineNames().size());
     }
 }
