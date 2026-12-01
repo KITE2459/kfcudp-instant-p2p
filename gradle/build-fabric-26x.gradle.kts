@@ -23,15 +23,22 @@ repositories {
 }
 
 // 언어·텍스처·약관·릴리스 노트 같은 공용 리소스는 src/ 밖 resources/ 에 둔다(모든 버전·로더가 같이 쓴다)
-sourceSets.main { resources.srcDir(rootProject.file("resources")) }
+// Fabric 쪽 소스는 src/fabric/ 하나(클라이언트·전용 서버·공통 믹스인). Stonecutter 는 소스 세트 이름으로 src/<이름> 을 처리한다.
+val fabric: SourceSet by sourceSets.creating {
+    // 소스 위치(src/fabric/)는 Stonecutter 가 소스 세트 이름으로 찾아 버전별로 변환해 준다 — 경로를 직접 지정하지 않는다.
+    resources.srcDir(rootProject.file("resources"))
+}
+fabric.compileClasspath += sourceSets.main.get().compileClasspath
+fabric.runtimeClasspath += sourceSets.main.get().runtimeClasspath
+sourceSets.main { runtimeClasspath += fabric.output } // 개발 실행(runClient·runServer)은 main 의 클래스패스로 돈다
+configurations["fabricImplementation"].extendsFrom(configurations.implementation.get())
+configurations["fabricCompileOnly"].extendsFrom(configurations.compileOnly.get())
+configurations["fabricAnnotationProcessor"].extendsFrom(configurations.annotationProcessor.get())
 
 loom {
-    splitEnvironmentSourceSets()
-
     mods {
         create("instant-p2p") {
-            sourceSet(sourceSets["main"])
-            sourceSet(sourceSets["client"])
+            sourceSet(fabric)
         }
     }
 
@@ -65,7 +72,7 @@ dependencies {
     implementation(project(":core"))
 }
 
-tasks.processResources {
+tasks.named<ProcessResources>("processFabricResources") {
     val modVersion = project.version
     val loaderDepends = ">=${project.property("loader_version_26x")}"
     // jar마다 자기 버전에만 설치되게 고정 — 범위로 두면 다른 버전용 jar가 로드돼 믹스인/API 불일치로 튕긴다.
@@ -99,6 +106,7 @@ tasks.jar {
     inputs.property("projectName", projectName)
 
     // 코어(core/)의 클래스를 jar 에 번들링 — 모든 마크 버전이 같은 바이트를 넣는다
+    from(fabric.output)
     val coreJar = project(":core").tasks.named<Jar>("jar")
     dependsOn(coreJar)
     from(zipTree(coreJar.flatMap { it.archiveFile })) {

@@ -37,7 +37,9 @@ stonecutter {
 
 rootProject.name = "kfcudp-instant-p2p"
 
-// 코어 — 마크·Fabric 에 의존하지 않는 순수 Java(core/). 모든 마크 버전이 같은 코어를 쓴다.
-include("core")
-include("velocity")
-include("paper")
+// 코어 — 마크·Fabric 에 의존하지 않는 순수 Java(src/core/). 모든 마크 버전이 같은 코어를 쓴다.
+// 모듈은 src/<이름>/ 아래에 둔다(core·paper·velocity — 폴더 이름이 곧 역할).
+for (m in listOf("core", "velocity", "paper")) {
+    include(m)
+    project(":$m").projectDir = file("src/$m")
+}

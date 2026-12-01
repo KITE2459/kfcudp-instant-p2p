@@ -10,7 +10,7 @@ Look a feature up in `references/features.md` before changing it: it lists the m
 
 ## Rules
 
-1. **Mod code goes into its feature package** under `src/client/java/kfc/udp/client/`:
+1. **Mod code goes into its feature package** under `src/fabric/java/kfc/udp/client/`:
 
    | Package | Holds |
    |---|---|
@@ -31,7 +31,7 @@ Look a feature up in `references/features.md` before changing it: it lists the m
    | package root | entry point and top-level wiring: `KfcudpClient`, `DevBadge`, `JreGuard`, `ChatHideSync` |
 
 2. **Mixins live only in `kfc.udp.client.mixin.<area>`** — `routing` (connection routing), `host` (integrated server, player manager),
-   `hostlog` (logging hooks), `chat`, `ui` — and are listed in `src/client/resources/instant-p2p.client.mixins.json` as `"<area>.<Name>"`.
+   `hostlog` (logging hooks), `chat`, `ui` — and are listed in `src/fabric/resources/instant-p2p.client.mixins.json` as `"<area>.<Name>"`.
    Never put a mixin anywhere else: the merged jar (`tools/MergeJars.java`) relocates only the `kfc/udp/client/mixin/` prefix.
    A mixin missing from the JSON never runs (`mixin/hostlog/BlockPlaceLogMixin` is in that state today).
 3. **Never move** `kfc.udp.merged` (runtime group selector, a single copy in the merged jar) or

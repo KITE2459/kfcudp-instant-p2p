@@ -3,7 +3,7 @@ name: signaling-client
 description: "Use when changing the mod-side signaling/room code (rendezvous, P2PConfig, MojangAuth tokens, public room list and channels, the streamer channel tag and in-room streamer powers, Candidate.parse trust boundary, ModVersionCheck, Roles, ExpelManager)."
 ---
 
-# Signaling & room services (`signaling/`, `room/`, `streamer/`, `moderation/`, `util/` under `src/client/java/kfc/udp/client/`)
+# Signaling & room services (`signaling/`, `room/`, `streamer/`, `moderation/`, `util/` under `src/fabric/java/kfc/udp/client/`)
 
 - **Invite-code rooms use a server-mediated rendezvous** (`/rv/{code}/host?key=…` and `/rv/{code}/join`,
   server `rendezvous.go`). The host holds one connection per room code, guarded by a random key so nobody can

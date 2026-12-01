@@ -26,18 +26,17 @@ repositories {
 
 // 소스 세트 — main(공통·서버) / neoforge(Fabric API 호환 계층·진입점, main 이 이걸 쓴다) / client(클라이언트, main·neoforge 를 쓴다). Stonecutter 는 소스 세트 이름으로 src/<이름> 을 처리한다.
 val neoforge: SourceSet by sourceSets.creating
-val client: SourceSet by sourceSets.creating
-// 통합 jar 의 Fabric 전용 진입점(merged)은 이 노드에서 뺀다(통합 포장은 tools/MergeJars.java 가 따로 한다)
-sourceSets.main {
+// src/fabric — Fabric 와 공유하는 소스 전부(클라이언트·서버·공통 믹스인). Stonecutter 가 소스 세트 이름으로 찾아 버전별로 변환한다.
+val fabric: SourceSet by sourceSets.creating {
     resources.srcDir(rootProject.file("resources")) // 공용 리소스(언어·텍스처·약관·릴리스 노트)는 src/ 밖
+    // 통합 jar 의 Fabric 전용 진입점(merged)은 이 노드에서 뺀다(통합 포장은 tools/MergeJars.java 가 따로 한다)
     if (legacy) java.exclude("**") else java.exclude("kfc/udp/merged/**")
+    compileClasspath += neoforge.output + sourceSets.main.get().compileClasspath
+    runtimeClasspath += neoforge.output + sourceSets.main.get().runtimeClasspath
+}
+sourceSets.main {
     compileClasspath += neoforge.output
     runtimeClasspath += neoforge.output
-}
-client.apply {
-    if (legacy) java.exclude("**") else java.exclude("kfc/udp/merged/**")
-    compileClasspath += sourceSets.main.get().output + neoforge.output + sourceSets.main.get().compileClasspath
-    runtimeClasspath += sourceSets.main.get().output + neoforge.output + sourceSets.main.get().runtimeClasspath
 }
 
 neoForge {
@@ -65,25 +64,24 @@ neoForge {
 
     mods {
         create("instant_p2p") {
-            sourceSet(sourceSets.main.get())
             sourceSet(neoforge)
-            sourceSet(client)
+            sourceSet(fabric)
         }
     }
 }
 
 // 모딩 의존성(NeoForge·마인크래프트)을 추가 소스 세트에도 건다
 neoForge.addModdingDependenciesTo(neoforge)
-neoForge.addModdingDependenciesTo(client)
+neoForge.addModdingDependenciesTo(fabric)
 
 dependencies {
     // 코어 — QUIC 터널·ICE·TURN·시그널링 전송(순수 Java). kwik 은 코어의 api 의존이라 같이 따라온다.
     implementation(project(":core"))
     "neoforgeImplementation"(project(":core"))
-    "clientImplementation"(project(":core"))
+    "fabricImplementation"(project(":core"))
 }
 
-tasks.processResources {
+tasks.named<ProcessResources>("processFabricResources") {
     exclude("fabric.mod.json") // Fabric 설명 파일은 이 jar 에 넣지 않는다
 }
 // 설명 파일(neoforge.mods.toml)은 neoforge 소스 세트의 리소스에 있다
@@ -109,7 +107,7 @@ java {
 
 tasks.jar {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    from(neoforge.output, client.output) // 기본은 main 만 담는다
+    from(neoforge.output, fabric.output) // 기본은 main 만 담는다
 
     // 코어(core/)와 kwik(QUIC)을 jar 에 번들링 — Fabric 노드와 같은 방식(순수 자바, 네이티브 없음)
     val coreJar = project(":core").tasks.named<Jar>("jar")

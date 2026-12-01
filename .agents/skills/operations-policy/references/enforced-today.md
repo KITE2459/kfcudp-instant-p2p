@@ -1,7 +1,7 @@
 # What the code enforces today (verified 2026-11-03, updated for 1.5.2 on 2026-11-04)
 
 Paths: `S/` = `server/mc-signaling/cmd/server/` (the only server source; the separate production copy `server/prod/` was
-removed on 2026-11-20 — production runs whichever commit the server-deploy workflow last installed there), `M/` = `src/client/java/kfc/udp/client/`.
+removed on 2026-11-20 — production runs whichever commit the server-deploy workflow last installed there), `M/` = `src/fabric/java/kfc/udp/client/`.
 Keep these behaviours unless a recorded decision changes them. Implementation details are in the `signaling-server`
 and `signaling-client` skills.
 

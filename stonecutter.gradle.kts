@@ -138,6 +138,29 @@ val neoAssemble by tasks.registering {
     }
 }
 
+/**
+ * 클라이언트/서버 분리 검사 — 예전에는 Loom 의 분리 소스 세트(client/main)가 컴파일 단계에서 막아 주던 것이다. 소스를 src/fabric 하나로 합치면서 그 보호가 없어져,
+ * 전용 서버에서도 로드되는 파일(server/, mixin/common/, merged 의 서버 쪽 진입점)이 클라이언트 클래스를 쓰면 서버에서 NoClassDefFoundError 가 나므로 여기서 막는다.
+ */
+val verifyEnvSplit by tasks.registering {
+    group = "verification"
+    val root = rootProject.layout.projectDirectory.asFile
+    doLast {
+        val base = root.resolve("src/fabric/java/kfc/udp")
+        val serverSide = listOf("server", "client/mixin/common").flatMap { d -> base.resolve(d).walkTopDown().filter { it.extension == "java" }.toList() } +
+                listOf("ServerEntry", "Variants", "MixinSelectCommon").map { base.resolve("merged/$it.java") }
+        val bad = Regex("""net\.minecraft\.client|com\.mojang\.blaze3d|fabric\.api\.client|kfc\.udp\.client\.(gui|KfcudpClient|DevAuto|DevBadge|ClientCoreEnv|chatguard|room|moderation|update|hostlog)""")
+        val hits = serverSide.flatMap { f ->
+            f.readLines().mapIndexedNotNull { i, l ->
+                val t = l.trim()
+                if (bad.containsMatchIn(l) && !t.startsWith("//") && !t.startsWith("*") && !t.startsWith("/*")) "${f.relativeTo(root)}:${i + 1}: $t" else null
+            }
+        }
+        if (hits.isNotEmpty()) throw GradleException("전용 서버에서도 로드되는 소스가 클라이언트 클래스를 쓴다:" + System.lineSeparator() + hits.joinToString(System.lineSeparator()))
+    }
+}
+tasks.matching { it.name == "build" || it.name == "mergeJars" }.configureEach { dependsOn(verifyEnvSplit) }
+
 val mergeJars by tasks.registering {
     group = "build"
     dependsOn(collectAllVersionJars, neoAssemble, ":paper:jar", ":velocity:jar") // Paper·Velocity 플러그인도 같은 jar 에 담는다(NeoForge 노드 jar 는 collectAllVersionJars 가 모은다)
@@ -154,7 +177,7 @@ val mergeJars by tasks.registering {
         val out = root.resolve("versions/all/instant-p2p-$modVersion.jar")
         val inputs = versions.map { v -> "$v=" + perVersion.get().asFile.resolve("instant-p2p-$v-$modVersion.jar").absolutePath } +
                 neoMcVersions.map { v -> "neo:$v=" + perVersion.get().asFile.resolve("instant-p2p-neoforge-$v-$modVersion.jar").absolutePath } +
-                listOf("paper", "velocity").map { m -> "+" + root.resolve("$m/build/libs/instant-p2p-$m.jar").absolutePath }
+                listOf("paper", "velocity").map { m -> "+" + root.resolve("src/$m/build/libs/instant-p2p-$m.jar").absolutePath }
         val p = ProcessBuilder(listOf(java, "-cp", toolCp.resolve().joinToString(File.pathSeparator),
                 root.resolve("tools/MergeJars.java").absolutePath, out.absolutePath) + inputs)
             .inheritIO().start()

@@ -2,7 +2,7 @@ package kfc.udp.client.quic;
 
 /**
  * FloodGuard 가 의도대로 거르는지 확인한다 — 게임 없이 돈다(같은 패키지라 package-private 에 닿는다).
- * 실행(저장소 루트에서, 경로는 슬래시): javac -encoding UTF-8 -d $TMP/fg src/client/java/kfc/udp/client/quic/FloodGuard.java tools/FloodGuardCheck.java && java -cp $TMP/fg kfc.udp.client.quic.FloodGuardCheck
+ * 실행(저장소 루트에서, 경로는 슬래시): javac -encoding UTF-8 -d $TMP/fg src/fabric/java/kfc/udp/client/quic/FloodGuard.java tools/FloodGuardCheck.java && java -cp $TMP/fg kfc.udp.client.quic.FloodGuardCheck
  */
 public class FloodGuardCheck {
     static int fail = 0;
