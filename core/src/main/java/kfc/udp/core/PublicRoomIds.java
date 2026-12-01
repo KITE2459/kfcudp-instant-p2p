@@ -27,7 +27,13 @@ public final class PublicRoomIds {
 
     /** 모드 버전의 SHA-256 앞 8바이트 — 방 목록 질문에 실리는 값(마인크래프트 버전은 일부러 안 섞는다). */
     public static String versionTag(String modVersion) {
-        return sha256Prefix8(modVersion);
+        return sha256Prefix8(compatVersion(modVersion));
+    }
+
+    /** 공방이 서로 보이는 기준 — 앞 세 자리만("1.7.4.1" → "1.7.4"). 네 번째 자리는 호환이 같은 마이너 패치다. */
+    public static String compatVersion(String v) {
+        String[] p = v.split("\\.");
+        return p.length <= 3 ? v : String.join(".", java.util.Arrays.copyOf(p, 3));
     }
 
     private static String sha256Prefix8(String s) {

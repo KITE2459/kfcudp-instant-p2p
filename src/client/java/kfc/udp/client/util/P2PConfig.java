@@ -769,7 +769,7 @@ public final class P2PConfig {
     /** MOD_VERSION의 SHA-256 앞 8바이트 — publicRoomsLobbyId 주석 참고. 마인크래프트 버전은
      * 일부러 안 섞는다(같은 주석). */
     private static String versionTag() {
-        return sha256Prefix8(MOD_VERSION);
+        return kfc.udp.core.PublicRoomIds.versionTag(MOD_VERSION);
     }
 
     private static String sha256Prefix8(String s) {
