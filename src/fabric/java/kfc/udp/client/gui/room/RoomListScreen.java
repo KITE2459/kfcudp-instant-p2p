@@ -61,8 +61,8 @@ import java.util.Objects;
 public class RoomListScreen extends Screen {
 
     /** 넓은 칸(초대코드 입력란, 찾기 줄은 검색창+[새로고침]) 폭 — 오른쪽 좁은 칸([필터]·[코드로 접속], CHANNEL_FIELD_W)과 4px를 띄우면 합이
-     * 310(화면 가운데 ±155)이 된다. 바닐라 멀티플레이 화면 아래 버튼 줄과 같은 폭이다. */
-    private static final int WIDE_FIELD_W = 206;
+     * 308(화면 가운데 ±154)이 된다. 바닐라 멀티플레이 화면 아래 버튼 줄과 같은 폭·같은 좌우 끝이다(뒤로 버튼 cx+80~cx+154). */
+    private static final int WIDE_FIELD_W = 204;
     /** 찾기 줄의 [새로 고침] 아이콘 버튼(정사각형) 폭과 그만큼 줄인 검색창 폭 — 검색창·[새로 고침]을 4px 띄워 합이 WIDE_FIELD_W로 그대로다. */
     private static final int REFRESH_BUTTON_W = 20;
     /** [새로 고침] 아이콘 — 게임 글꼴(유니폰트)에서 ↻·⟳보다 굵게 나와 다른 아이콘 버튼(❌·♻·📶)과 무게가 맞는다. 이름은 툴팁으로 알린다. */
@@ -88,8 +88,8 @@ public class RoomListScreen extends Screen {
     private static final int CHECKBOX_DY = 2;
 
     /** 아래 둘째 줄(내 설정 줄) — [차단 목록][스트리머 보호 설정]을 100에서 96으로 줄여 끝에 [규칙·약관] 아이콘 버튼(20×20) 자리를 냈고(약관 화면 시안 v1, 2026-11-15),
-     * 2026-11-22 에 84로 더 줄여 그 왼쪽에 [디스코드 연동] 아이콘 버튼(같은 20×20) 자리를 냈다. */
-    private static final int SETTINGS_BTN_W = 84, TERMS_BTN_W = 20;
+     * 2026-11-22 에 84로 더 줄여 그 왼쪽에 [디스코드 연동] 아이콘 버튼(같은 20×20) 자리를 냈다. 아이콘들을 윗줄로 올리고 [뒤로]를 넣으며(맨 아래 줄 오른쪽 끝) 다시 113 으로 넓혔다. */
+    private static final int SETTINGS_BTN_W = 113, TERMS_BTN_W = 20;
     /** [규칙·약관] 버튼에 얹는 바닐라 책 아이템 그림(16×16). */
     private static final String BOOK_ICON = "textures/item/book.png";
 
@@ -107,10 +107,8 @@ public class RoomListScreen extends Screen {
      * ({@link #renderRows}에서 실제로 그림). */
     static final int DIVIDER1_Y = TOOLBAR_Y + CHANNEL_FIELD_H + 6;
     static final int LIST_Y = DIVIDER1_Y + 6;
-    /** 구버전 업데이트 배너(높이 20) + 아래 여백 — 배너가 있으면 방 칸이 이만큼 내려간다(listY). */
-    private static final int UPDATE_BANNER_H = 24;
-    /** 아래 구분선부터 화면 끝까지 — 초대코드 줄과 내 설정 줄(버튼 두 줄, 4px 간격)과 위아래 여백. */
-    private static final int BOTTOM_H = 56;
+    /** 아래 구분선부터 화면 끝까지 — 초대코드 줄·아이콘 줄·내 설정 줄(버튼 세 줄, 4px 간격)과 위아래 여백. */
+    private static final int BOTTOM_H = 82;
     static final int ROW_H        = 26;
     /** 방 칸 — 크기는 고정, 열은 2개로 고정, 칸 폭과 행 수는 화면(GUI 크기·해상도)에 맞춰 init()에서 정한다. 줄 우선으로
      * 채우고(1줄의 왼쪽→오른쪽, 그다음 2줄…) 휠 한 칸에 한 줄씩 아래로 넘긴다. */
@@ -125,8 +123,8 @@ public class RoomListScreen extends Screen {
     private static final int ROOM_LIST_MARGIN = 8;
     /** 목록 좌우 최소 여백(차단 목록 화면). */
     static final int LIST_MARGIN = 10;
-    /** 방 칸 안쪽 여백 — 글자가 테두리에 붙어 답답해 보이지 않게(2026-11-21, 좌우 5·위아래 6). */
-    private static final int CELL_PAD_X = 5, CELL_PAD_Y = 6;
+    /** 방 칸 안쪽 여백 — 글자가 테두리에 붙어 답답해 보이지 않게(2026-11-21 좌우 5·위아래 6, 4줄을 넣으려고 위아래 5로 줄임). */
+    private static final int CELL_PAD_X = 5, CELL_PAD_Y = 5;
     /** 둘째 줄(닉네임·버전·인원)의 세로 위치 — 첫째 줄(9px 글자) 바로 아래 2px. */
     private static final int LINE2_Y = CELL_PAD_Y + 11;
     private static final int CELL_H = LINE2_Y + 9 + CELL_PAD_Y;
@@ -176,7 +174,7 @@ public class RoomListScreen extends Screen {
      * — {@link #init()}에서 {@code this.height} 기준으로 계산해 인스턴스 필드에 채운다.
      * divider2Y도 여기 종속시켜서(리스트 쪽 고정값이 아니라) 작은 화면에서 리스트/구분선이
      * 하단 섹션을 침범하지 않게 한다. */
-    private int codeRowY, bottomRowY, divider2Y;
+    private int codeRowY, iconRowY, bottomRowY, divider2Y;
     /** 아래 줄 [규칙·약관] 아이콘 버튼의 자리 — render 가 그 위에 책 그림을 그린다. */
     private int termsBtnX, termsBtnY;
     /** [디스코드 연동] 아이콘 버튼 x — y 는 termsBtnY 와 같다(공식 인증 체크 그림은 render 가 얹는다). */
@@ -304,9 +302,9 @@ public class RoomListScreen extends Screen {
         kfc.udp.core.signaling.ModVersionCheck.checkAsync(() -> { });
     }
 
-    /** 방 칸이 시작하는 높이 — 업데이트 배너가 있으면 그 아래다. */
+    /** 방 칸이 시작하는 높이 — 업데이트 배너는 아래 아이콘 줄에 있어 목록 높이를 빼앗지 않는다. */
     private int listY() {
-        return LIST_Y + (this.updateBannerShown ? UPDATE_BANNER_H : 0);
+        return LIST_Y;
     }
 
     // 칸 줄 간격 — 고정이면 GUI 배율·해상도에 따라 목록 아래에 줄 하나 미만의 빈 공간이 버려진다. 줄 간격을 살짝 좁혀(최소 ROW_MIN) 줄을 하나 더 넣거나 늘려서(최대 ROW_MAX)
@@ -326,9 +324,10 @@ public class RoomListScreen extends Screen {
     protected void init() {
         KfcudpClient.onRoomListShown();
         int cx = this.width / 2;
-        // 아래는 바닐라 멀티플레이 화면처럼 두 줄 — 초대코드 줄, 그 아래 내 설정 줄(차단 목록·스트리머 보호 설정·중계 통신 강제).
-        this.bottomRowY = this.height - 26;
-        this.codeRowY = this.bottomRowY - 24;
+        // 아래는 세 줄 — 초대코드 줄, 중계 통신 강제·아이콘 줄, 맨 아래 줄(차단 목록·스트리머 보호 설정과 바닐라 멀티플레이 화면과 같은 자리의 [뒤로]).
+        this.bottomRowY = this.height - 28; // 바닐라 멀티플레이 화면의 맨 아래 줄(편집·삭제·새로 고침·뒤로)과 같은 높이
+        this.iconRowY = this.bottomRowY - 24;
+        this.codeRowY = this.bottomRowY - 48;
         this.divider2Y = this.height - BOTTOM_H;
 
         // 맨 위 탭 줄 — 이 화면이 '커스텀 방' 탭이고, '서버 목록'은 부모(바닐라 멀티플레이 화면)로 돌아간다. ESC 는 메인 메뉴로 간다(onClose).
@@ -337,7 +336,7 @@ public class RoomListScreen extends Screen {
         // 찾기 줄 — 검색창(왼쪽)·[새로고침]·[필터](오른쪽). [새로고침]은 목록을 처음부터 새로 받는다(onRefresh).
         // 어떤 방을 볼지(태그·채널, 방송 필터, 다른 버전 숨기기)는 전부 필터 창
         // (FilterPopup) 한 곳에서 바꾸고, 버튼에는 켜 둔 조건 수가 붙는다. 창 크기가 바뀌어 init이 다시 불려도 검색어는 남긴다.
-        this.searchField = new EditBox(this.font, cx - 155, TOOLBAR_Y, SEARCH_FIELD_W, 20, SEARCH_LABEL_TEXT);
+        this.searchField = new EditBox(this.font, cx - 154, TOOLBAR_Y, SEARCH_FIELD_W, 20, SEARCH_LABEL_TEXT);
         this.searchField.setMaxLength(32);
         this.searchField.setHint(Component.translatable("instant-p2p.room_list.search_placeholder").withStyle(ChatFormatting.DARK_GRAY));
         this.searchField.setValue(this.searchQuery);
@@ -348,43 +347,13 @@ public class RoomListScreen extends Screen {
         });
         this.addRenderableWidget(this.searchField);
         this.refreshButton = Button.builder(Component.literal(REFRESH_ICON), b -> this.onRefresh())
-                .bounds(cx - 155 + SEARCH_FIELD_W + 4, TOOLBAR_Y, REFRESH_BUTTON_W, CHANNEL_FIELD_H)
+                .bounds(cx - 154 + SEARCH_FIELD_W + 4, TOOLBAR_Y, REFRESH_BUTTON_W, CHANNEL_FIELD_H)
                 .tooltip(Tooltip.create(REFRESH_TEXT)).build();
         this.refreshButton.active = System.currentTimeMillis() >= this.refreshReadyAt;
         this.addRenderableWidget(this.refreshButton);
         this.filterButton = Button.builder(this.filterLabel(), b -> this.openFilterPopup())
-                .bounds((cx + 155) - CHANNEL_FIELD_W, TOOLBAR_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H).build();
+                .bounds((cx + 154) - CHANNEL_FIELD_W, TOOLBAR_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H).build();
         this.addRenderableWidget(this.filterButton);
-
-        // 구버전이면 찾기 줄 바로 아래(목록 맨 위)에 업데이트 배너 — 그만큼 방 칸이 내려간다(listY). 서명된 자동 업데이트가 있으면
-        // 눌러서 릴리스 노트·[업데이트] 화면을 열고, 받아 두었으면 "다시 시작하면 적용" 글자만. 그게 없고 서버가 받을 주소(url)를
-        // 주면 눌러서 바닐라 링크 확인 창을 열고, 없으면 글자만 띄운다. 추가 안내(notice)는 툴팁으로.
-        this.updateBannerShown = kfc.udp.core.signaling.ModVersionCheck.isOutdated();
-        if (this.updateBannerShown) {
-            String url = kfc.udp.core.signaling.ModVersionCheck.downloadUrl();
-            kfc.udp.core.update.UpdateManifest update = kfc.udp.core.signaling.ModVersionCheck.update();
-            boolean ready = kfc.udp.core.update.ModUpdater.phase() == kfc.udp.core.update.ModUpdater.Phase.READY;
-            Component label = ready ? Component.translatable("instant-p2p.room_list.update_banner_ready", kfc.udp.core.update.ModUpdater.readyVersion())
-                    : update != null ? Component.translatable("instant-p2p.room_list.update_banner_install", update.version())
-                    : Component.translatable(url.isEmpty() ? "instant-p2p.room_list.update_banner" : "instant-p2p.room_list.update_banner_link",
-                    kfc.udp.core.signaling.ModVersionCheck.latestVersion());
-            net.minecraft.client.gui.components.AbstractWidget banner;
-            if (ready || (update == null && url.isEmpty())) {
-                StringWidget text = new StringWidget(label, this.font);
-                text.setX(cx - text.getWidth() / 2);
-                text.setY(LIST_Y + 6);
-                banner = text;
-            } else if (update != null) {
-                banner = Button.builder(label, b -> kfc.udp.client.gui.update.ReleaseNotesScreen.openOffer(this, update))
-                        .bounds(cx - 155, LIST_Y, 310, 20).build();
-            } else {
-                banner = Button.builder(label, b -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(url)))
-                        .bounds(cx - 155, LIST_Y, 310, 20).build();
-            }
-            String notice = kfc.udp.core.signaling.ModVersionCheck.notice();
-            if (!notice.isBlank()) banner.setTooltip(Tooltip.create(Component.literal(notice)));
-            this.addRenderableWidget(banner);
-        }
 
         // 칸 폭 = 두 칸이 나눠 쓴다(layoutCols). 행 수 = 위 구분선(LIST_Y는
         // 그 6px 아래)부터 아래 구분선 2px 위까지 칸이 겹치지 않고 들어가는 만큼.
@@ -424,43 +393,43 @@ public class RoomListScreen extends Screen {
         this.addRenderableWidget(this.resetFiltersButton);
 
         // 초대코드 줄 — 입력란(왼쪽)과 [코드로 접속](오른쪽, 입력이 있을 때만 눌린다).
-        this.codeField = new EditBox(this.font, cx - 155, this.codeRowY, WIDE_FIELD_W, 20, CODE_LABEL_TEXT);
+        this.codeField = new EditBox(this.font, cx - 154, this.codeRowY, WIDE_FIELD_W, 20, CODE_LABEL_TEXT);
         this.codeField.setMaxLength(20);
         this.codeField.setHint(Component.translatable("instant-p2p.join_room.code_placeholder").withStyle(ChatFormatting.DARK_GRAY));
         this.codeField.setResponder(text -> this.joinButton.active = !text.trim().isEmpty());
         this.addRenderableWidget(this.codeField);
         this.joinButton = Button.builder(JOIN_BY_CODE_TEXT, btn -> this.onJoinByCode())
-                .bounds((cx + 155) - CHANNEL_FIELD_W, this.codeRowY, CHANNEL_FIELD_W, 20)
+                .bounds((cx + 154) - CHANNEL_FIELD_W, this.codeRowY, CHANNEL_FIELD_W, 20)
                 .build();
         this.joinButton.active = false;
         this.addRenderableWidget(this.joinButton);
 
-        // 내 설정 줄 — 차단 목록 · 스트리머 보호 설정(치지직 연동) · 중계 통신 강제. 화면에서 나가는 건 탭과 Esc가 맡는다.
+        // 내 설정 줄 — 차단 목록 · 스트리머 보호 설정(치지직 연동), 오른쪽 끝에 [뒤로]. 중계 통신 강제와 아이콘 버튼은 바로 윗줄이다.
         this.addRenderableWidget(
                 Button.builder(BLOCKED_LIST_TEXT, b ->
                         Objects.requireNonNull(this.minecraft).setScreenAndShow(new BlockedPlayersScreen(this)))
-                        .bounds(cx - 155, this.bottomRowY, SETTINGS_BTN_W, 20)
+                        .bounds(cx - 154, this.bottomRowY, SETTINGS_BTN_W, 20)
                         .build()
         );
         this.addRenderableWidget(
                 Button.builder(CHZZK_LINK_TEXT, b ->
                         Objects.requireNonNull(this.minecraft).setScreenAndShow(new ChzzkLinkScreen(this)))
-                        .bounds(cx - 155 + SETTINGS_BTN_W + 4, this.bottomRowY, SETTINGS_BTN_W, 20)
+                        .bounds(cx - 154 + SETTINGS_BTN_W + 4, this.bottomRowY, SETTINGS_BTN_W, 20)
                         .build()
         );
         // Checkbox.Builder.build()의 tooltip()은 라벨이 한 줄을 넘칠 때만(overflowsRowLimit) 실제로
         // setTooltip을 불러준다(바이트코드로 확인) — 우리 라벨은 한 줄이라 빌더로는 절대 안 뜬다.
         // build() 뒤에 Checkbox.setTooltip을 직접 불러야 라벨 길이와 무관하게 항상 붙는다.
         var forceRelayCheckbox = Checkbox.builder(FORCE_RELAY_TEXT, this.font)
-                .pos(cx - 155 + 2 * (SETTINGS_BTN_W + 4), this.bottomRowY + CHECKBOX_DY)
+                .pos(cx - 154, this.iconRowY + CHECKBOX_DY)
                 .selected(kfc.udp.core.config.P2PConfig.isRelayOnly())
                 .onValueChange((cb, value) -> kfc.udp.core.config.P2PConfig.setRelayOnly(value))
                 .build();
         forceRelayCheckbox.setTooltip(net.minecraft.client.gui.components.Tooltip.create(FORCE_RELAY_TOOLTIP_TEXT));
         this.addRenderableWidget(forceRelayCheckbox);
         // [규칙·약관] — 아래 줄 오른쪽 끝의 아이콘 버튼(책 그림은 render 가 얹는다). 누르면 약관 화면.
-        this.termsBtnX = (cx + 155) - TERMS_BTN_W;
-        this.termsBtnY = this.bottomRowY;
+        this.termsBtnX = (cx + 154) - TERMS_BTN_W;
+        this.termsBtnY = this.iconRowY;
         this.addRenderableWidget(Button.builder(Component.empty(), b -> TermsScreen.open(this, false))
                 .bounds(this.termsBtnX, this.termsBtnY, TERMS_BTN_W, 20)
                 .tooltip(Tooltip.create(TERMS_TOOLTIP_TEXT)).build());
@@ -471,6 +440,40 @@ public class RoomListScreen extends Screen {
                 .bounds(this.discordBtnX, this.termsBtnY, TERMS_BTN_W, 20)
                 .tooltip(Tooltip.create(DISCORD_LINK_TOOLTIP_TEXT)).build());
 
+        // 구버전이면 아이콘 줄의 [중계 통신 강제]와 아이콘 버튼 사이 빈 자리에 업데이트 배너 — 목록 높이를 빼앗지 않는다. 서명된 자동 업데이트가
+        // 있으면 눌러서 릴리스 노트·[업데이트] 화면을 열고, 받아 두었으면 "다시 시작하면 적용" 글자만. 그게 없고 서버가 받을 주소(url)를
+        // 주면 눌러서 바닐라 링크 확인 창을 열고, 없으면 글자만 띄운다. 추가 안내(notice)는 툴팁으로. 글자는 그 자리에 들어가게 짧다.
+        this.updateBannerShown = kfc.udp.core.signaling.ModVersionCheck.isOutdated();
+        if (this.updateBannerShown) {
+            String url = kfc.udp.core.signaling.ModVersionCheck.downloadUrl();
+            kfc.udp.core.update.UpdateManifest update = kfc.udp.core.signaling.ModVersionCheck.update();
+            int bx = cx - 154 + forceRelayCheckbox.getWidth() + 6, bw = Math.max(40, this.discordBtnX - 6 - bx); // 체크박스 글자 바로 오른쪽부터 [디스코드] 아이콘 왼쪽까지
+            boolean ready = kfc.udp.core.update.ModUpdater.phase() == kfc.udp.core.update.ModUpdater.Phase.READY;
+            Component label = ready ? Component.translatable("instant-p2p.room_list.update_chip_ready", kfc.udp.core.update.ModUpdater.readyVersion())
+                    : update != null ? Component.translatable("instant-p2p.room_list.update_chip_install", update.version())
+                    : Component.translatable(url.isEmpty() ? "instant-p2p.room_list.update_chip" : "instant-p2p.room_list.update_chip_link",
+                    kfc.udp.core.signaling.ModVersionCheck.latestVersion());
+            net.minecraft.client.gui.components.AbstractWidget banner;
+            if (ready || (update == null && url.isEmpty())) {
+                StringWidget text = new StringWidget(label, this.font);
+                text.setX(bx + (bw - text.getWidth()) / 2);
+                text.setY(this.iconRowY + 6);
+                banner = text;
+            } else if (update != null) {
+                banner = Button.builder(label, b -> kfc.udp.client.gui.update.ReleaseNotesScreen.openOffer(this, update))
+                        .bounds(bx, this.iconRowY, bw, 20).build();
+            } else {
+                banner = Button.builder(label, b -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(url)))
+                        .bounds(bx, this.iconRowY, bw, 20).build();
+            }
+            String notice = kfc.udp.core.signaling.ModVersionCheck.notice();
+            if (!notice.isBlank()) banner.setTooltip(Tooltip.create(Component.literal(notice)));
+            this.addRenderableWidget(banner);
+        }
+
+        // [뒤로] — 바닐라 멀티플레이 화면의 [뒤로]와 같은 자리(맨 아래 줄 오른쪽 끝, 74폭)이고 같은 일(메인 메뉴로)을 한다. ESC 와 같다.
+        this.addRenderableWidget(Button.builder(net.minecraft.network.chat.CommonComponents.GUI_BACK, b -> this.onClose())
+                .bounds(cx + 80, this.bottomRowY, 74, 20).build());
         this.setInitialFocus(this.codeField);
         this.browser.start();
         this.refreshRooms();
@@ -481,13 +484,14 @@ public class RoomListScreen extends Screen {
         KfcudpClient.onRoomListShown();
         int cx = this.width / 2;
         // 아래 두 줄·찾기 줄·칸 배치는 26.1 분기 주석 참고.
-        this.bottomRowY = this.height - 26;
-        this.codeRowY = this.bottomRowY - 24;
+        this.bottomRowY = this.height - 28; // 바닐라 멀티플레이 화면의 맨 아래 줄(편집·삭제·새로 고침·뒤로)과 같은 높이
+        this.iconRowY = this.bottomRowY - 24;
+        this.codeRowY = this.bottomRowY - 48;
         this.divider2Y = this.height - BOTTOM_H;
 
         for (ButtonWidget tab : MultiplayerTabs.buttons(this.width, this::backToServerList, () -> { })) this.addDrawableChild(tab);
 
-        this.searchField = new TextFieldWidget(this.textRenderer, cx - 155, TOOLBAR_Y, SEARCH_FIELD_W, 20, SEARCH_LABEL_TEXT);
+        this.searchField = new TextFieldWidget(this.textRenderer, cx - 154, TOOLBAR_Y, SEARCH_FIELD_W, 20, SEARCH_LABEL_TEXT);
         this.searchField.setMaxLength(32);
         this.searchField.setPlaceholder(Text.translatable("instant-p2p.room_list.search_placeholder").formatted(net.minecraft.util.Formatting.DARK_GRAY));
         this.searchField.setText(this.searchQuery);
@@ -498,41 +502,13 @@ public class RoomListScreen extends Screen {
         });
         this.addDrawableChild(this.searchField);
         this.refreshButton = ButtonWidget.builder(Text.literal(REFRESH_ICON), b -> this.onRefresh())
-                .dimensions(cx - 155 + SEARCH_FIELD_W + 4, TOOLBAR_Y, REFRESH_BUTTON_W, CHANNEL_FIELD_H)
+                .dimensions(cx - 154 + SEARCH_FIELD_W + 4, TOOLBAR_Y, REFRESH_BUTTON_W, CHANNEL_FIELD_H)
                 .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(REFRESH_TEXT)).build();
         this.refreshButton.active = System.currentTimeMillis() >= this.refreshReadyAt;
         this.addDrawableChild(this.refreshButton);
         this.filterButton = ButtonWidget.builder(this.filterLabel(), b -> this.openFilterPopup())
-                .dimensions((cx + 155) - CHANNEL_FIELD_W, TOOLBAR_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H).build();
+                .dimensions((cx + 154) - CHANNEL_FIELD_W, TOOLBAR_Y, CHANNEL_FIELD_W, CHANNEL_FIELD_H).build();
         this.addDrawableChild(this.filterButton);
-
-        // 업데이트 배너 — 26.1 분기 주석 참고.
-        this.updateBannerShown = kfc.udp.core.signaling.ModVersionCheck.isOutdated();
-        if (this.updateBannerShown) {
-            String url = kfc.udp.core.signaling.ModVersionCheck.downloadUrl();
-            kfc.udp.core.update.UpdateManifest update = kfc.udp.core.signaling.ModVersionCheck.update();
-            boolean ready = kfc.udp.core.update.ModUpdater.phase() == kfc.udp.core.update.ModUpdater.Phase.READY;
-            Text label = ready ? Text.translatable("instant-p2p.room_list.update_banner_ready", kfc.udp.core.update.ModUpdater.readyVersion())
-                    : update != null ? Text.translatable("instant-p2p.room_list.update_banner_install", update.version())
-                    : Text.translatable(url.isEmpty() ? "instant-p2p.room_list.update_banner" : "instant-p2p.room_list.update_banner_link",
-                    kfc.udp.core.signaling.ModVersionCheck.latestVersion());
-            net.minecraft.client.gui.widget.ClickableWidget banner;
-            if (ready || (update == null && url.isEmpty())) {
-                TextWidget text = new TextWidget(label, this.textRenderer);
-                text.setX(cx - text.getWidth() / 2);
-                text.setY(LIST_Y + 6);
-                banner = text;
-            } else if (update != null) {
-                banner = ButtonWidget.builder(label, b -> kfc.udp.client.gui.update.ReleaseNotesScreen.openOffer(this, update))
-                        .dimensions(cx - 155, LIST_Y, 310, 20).build();
-            } else {
-                banner = ButtonWidget.builder(label, b -> net.minecraft.client.gui.screen.ConfirmLinkScreen.open(this, java.net.URI.create(url)))
-                        .dimensions(cx - 155, LIST_Y, 310, 20).build();
-            }
-            String notice = kfc.udp.core.signaling.ModVersionCheck.notice();
-            if (!notice.isBlank()) banner.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(notice)));
-            this.addDrawableChild(banner);
-        }
 
         this.layoutCols();
         this.layoutRows();
@@ -566,13 +542,13 @@ public class RoomListScreen extends Screen {
         this.resetFiltersButton.visible = false;
         this.addDrawableChild(this.resetFiltersButton);
 
-        this.codeField = new TextFieldWidget(this.textRenderer, cx - 155, this.codeRowY, WIDE_FIELD_W, 20, CODE_LABEL_TEXT);
+        this.codeField = new TextFieldWidget(this.textRenderer, cx - 154, this.codeRowY, WIDE_FIELD_W, 20, CODE_LABEL_TEXT);
         this.codeField.setMaxLength(20);
         this.codeField.setPlaceholder(Text.translatable("instant-p2p.join_room.code_placeholder").formatted(net.minecraft.util.Formatting.DARK_GRAY));
         this.codeField.setChangedListener(text -> this.joinButton.active = !text.trim().isEmpty());
         this.addDrawableChild(this.codeField);
         this.joinButton = ButtonWidget.builder(JOIN_BY_CODE_TEXT, btn -> this.onJoinByCode())
-                .dimensions((cx + 155) - CHANNEL_FIELD_W, this.codeRowY, CHANNEL_FIELD_W, 20)
+                .dimensions((cx + 154) - CHANNEL_FIELD_W, this.codeRowY, CHANNEL_FIELD_W, 20)
                 .build();
         this.joinButton.active = false;
         this.addDrawableChild(this.joinButton);
@@ -580,24 +556,25 @@ public class RoomListScreen extends Screen {
         this.addDrawableChild(
                 ButtonWidget.builder(BLOCKED_LIST_TEXT, b ->
                         Objects.requireNonNull(this.client).setScreen(new BlockedPlayersScreen(this)))
-                        .dimensions(cx - 155, this.bottomRowY, SETTINGS_BTN_W, 20)
+                        .dimensions(cx - 154, this.bottomRowY, SETTINGS_BTN_W, 20)
                         .build()
         );
         this.addDrawableChild(
                 ButtonWidget.builder(CHZZK_LINK_TEXT, b ->
                         Objects.requireNonNull(this.client).setScreen(new ChzzkLinkScreen(this)))
-                        .dimensions(cx - 155 + SETTINGS_BTN_W + 4, this.bottomRowY, SETTINGS_BTN_W, 20)
+                        .dimensions(cx - 154 + SETTINGS_BTN_W + 4, this.bottomRowY, SETTINGS_BTN_W, 20)
                         .build()
         );
-        this.addDrawableChild(CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer)
-                .pos(cx - 155 + 2 * (SETTINGS_BTN_W + 4), this.bottomRowY + CHECKBOX_DY)
+        var forceRelayCheckbox = CheckboxWidget.builder(FORCE_RELAY_TEXT, this.textRenderer)
+                .pos(cx - 154, this.iconRowY + CHECKBOX_DY)
                 .checked(kfc.udp.core.config.P2PConfig.isRelayOnly())
                 .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(FORCE_RELAY_TOOLTIP_TEXT))
                 .callback((cb, value) -> kfc.udp.core.config.P2PConfig.setRelayOnly(value))
-                .build());
+                .build();
+        this.addDrawableChild(forceRelayCheckbox);
         // [규칙·약관] — 아래 줄 오른쪽 끝의 아이콘 버튼(책 그림은 render 가 얹는다). 누르면 약관 화면.
-        this.termsBtnX = (cx + 155) - TERMS_BTN_W;
-        this.termsBtnY = this.bottomRowY;
+        this.termsBtnX = (cx + 154) - TERMS_BTN_W;
+        this.termsBtnY = this.iconRowY;
         this.addDrawableChild(ButtonWidget.builder(Text.empty(), b -> TermsScreen.open(this, false))
                 .dimensions(this.termsBtnX, this.termsBtnY, TERMS_BTN_W, 20)
                 .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(TERMS_TOOLTIP_TEXT)).build());
@@ -608,6 +585,38 @@ public class RoomListScreen extends Screen {
                 .dimensions(this.discordBtnX, this.termsBtnY, TERMS_BTN_W, 20)
                 .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(DISCORD_LINK_TOOLTIP_TEXT)).build());
 
+        // 업데이트 배너 — 26.1 분기 주석 참고.
+        this.updateBannerShown = kfc.udp.core.signaling.ModVersionCheck.isOutdated();
+        if (this.updateBannerShown) {
+            String url = kfc.udp.core.signaling.ModVersionCheck.downloadUrl();
+            kfc.udp.core.update.UpdateManifest update = kfc.udp.core.signaling.ModVersionCheck.update();
+            int bx = cx - 154 + forceRelayCheckbox.getWidth() + 6, bw = Math.max(40, this.discordBtnX - 6 - bx); // 체크박스 글자 바로 오른쪽부터 [디스코드] 아이콘 왼쪽까지
+            boolean ready = kfc.udp.core.update.ModUpdater.phase() == kfc.udp.core.update.ModUpdater.Phase.READY;
+            Text label = ready ? Text.translatable("instant-p2p.room_list.update_chip_ready", kfc.udp.core.update.ModUpdater.readyVersion())
+                    : update != null ? Text.translatable("instant-p2p.room_list.update_chip_install", update.version())
+                    : Text.translatable(url.isEmpty() ? "instant-p2p.room_list.update_chip" : "instant-p2p.room_list.update_chip_link",
+                    kfc.udp.core.signaling.ModVersionCheck.latestVersion());
+            net.minecraft.client.gui.widget.ClickableWidget banner;
+            if (ready || (update == null && url.isEmpty())) {
+                TextWidget text = new TextWidget(label, this.textRenderer);
+                text.setX(bx + (bw - text.getWidth()) / 2);
+                text.setY(this.iconRowY + 6);
+                banner = text;
+            } else if (update != null) {
+                banner = ButtonWidget.builder(label, b -> kfc.udp.client.gui.update.ReleaseNotesScreen.openOffer(this, update))
+                        .dimensions(bx, this.iconRowY, bw, 20).build();
+            } else {
+                banner = ButtonWidget.builder(label, b -> net.minecraft.client.gui.screen.ConfirmLinkScreen.open(this, java.net.URI.create(url)))
+                        .dimensions(bx, this.iconRowY, bw, 20).build();
+            }
+            String notice = kfc.udp.core.signaling.ModVersionCheck.notice();
+            if (!notice.isBlank()) banner.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(notice)));
+            this.addDrawableChild(banner);
+        }
+
+        // [뒤로] — 바닐라 멀티플레이 화면의 [뒤로]와 같은 자리(맨 아래 줄 오른쪽 끝, 74폭)이고 같은 일(메인 메뉴로)을 한다. ESC 와 같다.
+        this.addDrawableChild(ButtonWidget.builder(net.minecraft.screen.ScreenTexts.BACK, b -> this.close())
+                .dimensions(cx + 80, this.bottomRowY, 74, 20).build());
         this.setInitialFocus(this.codeField);
         this.browser.start();
         this.refreshRooms();
@@ -617,7 +626,7 @@ public class RoomListScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        // 버전 확인 답이 화면을 연 뒤에 오면(또는 바뀌면) 배너 자리를 넣거나 빼려고 위젯을 다시 짠다(칸 수가 바뀐다).
+        // 버전 확인 답이 화면을 연 뒤에 오면(또는 바뀌면) 배너를 넣거나 빼려고 위젯을 다시 짠다.
         if (kfc.udp.core.signaling.ModVersionCheck.isOutdated() != this.updateBannerShown) {
             //? if >=26.1 {
             /*this.rebuildWidgets();

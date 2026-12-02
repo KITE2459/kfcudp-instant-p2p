@@ -11,3 +11,5 @@
 server/admin-web/DESIGN.md      text eol=lf
 server/admin-web/.omd/**        text eol=lf
 
+# 셸 스크립트는 윈도우에서 체크아웃해도 LF 로 둔다(CRLF 면 리눅스·서버에서 깨진다)
+*.sh text eol=lf

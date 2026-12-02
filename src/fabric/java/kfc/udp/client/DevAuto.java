@@ -46,6 +46,7 @@ public final class DevAuto {
     public static void register() {
         if (MODE.isEmpty()) return;
         LOG.info("[dev-auto] 켜짐 — {}", MODE);
+        ClientTickEvents.END_CLIENT_TICK.register(DevAuto::fakeOutdated);
         ClientTickEvents.END_CLIENT_TICK.register(DevAuto::freeMouse); // 시험 클라이언트가 사용자의 마우스 커서를 잡지 않게 — 월드에 들어가 커서가 잡히면 매 틱 풀어 준다
         if (MODE.equals("host")) {
             ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { waitTicks = 100; if (SIM) simTick = 1; });
@@ -151,6 +152,29 @@ public final class DevAuto {
             });
         }
     }
+    private static int outdatedTick;
+
+    /** -Dkfcudp.dev.outdated=1.7.6[:link] — 방 목록 업데이트 배너를 화면으로 볼 때: 켠 지 약 40초 뒤 "내 버전이 낡았다"는 답을 흉내 낸다(서버의 답은 그 전에 한 번 오고 끝난다). :link 면 받을 주소도 있다. */
+    private static void fakeOutdated(Object client) {
+        String v = System.getProperty("kfcudp.dev.outdated", "");
+        if (v.isEmpty() || ++outdatedTick != 800) return;
+        try {
+            boolean link = v.endsWith(":link");
+            Class<?> c = Class.forName("kfc.udp.core.signaling.ModVersionCheck");
+            for (String[] f : new String[][] {{"latest", link ? v.substring(0, v.length() - 5) : v}, {"url", link ? "https://example.com/" : ""}}) {
+                var fld = c.getDeclaredField(f[0]);
+                fld.setAccessible(true);
+                fld.set(null, f[1]);
+            }
+            var o = c.getDeclaredField("outdated");
+            o.setAccessible(true);
+            o.set(null, Boolean.TRUE);
+            LOG.info("[dev-auto] 배너 켬 {}", v);
+        } catch (ReflectiveOperationException e) {
+            LOG.warn("[dev-auto] 배너 켜기 실패: {}", e.toString());
+        }
+    }
+
     private static Object lastScreen;
     private static int watchTick;
 
