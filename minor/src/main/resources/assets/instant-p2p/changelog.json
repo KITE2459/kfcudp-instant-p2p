@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "1.7.4.3",
+      "date": "",
+      "ko": [
+        "**1.7.4 · 1.7.4.1 · 1.7.4.2와 호환됩니다.** 앞 세 자리(1.7.4)가 같은 버전끼리는 같은 공개 방을 보고 함께 들어갈 수 있습니다.",
+        "**방 목록 화면**에 **[뒤로]** 버튼이 생겼습니다. 서버 목록의 [뒤로]와 같은 자리이고, 아래 버튼들의 줄과 끝을 맞췄습니다.",
+        "방 목록에 방이 **한 줄 더** 보입니다(GUI 크기 4, 1080p 기준 4줄). 새 버전 알림은 목록 아래로 옮겨 목록을 밀어내지 않습니다."
+      ],
+      "en": [
+        "**Compatible with 1.7.4, 1.7.4.1 and 1.7.4.2.** Versions whose first three parts match (1.7.4) see and join the same public rooms.",
+        "The **room list** now has a **Back** button, in the same place as the server list's, with the bottom buttons lined up to it.",
+        "The room list shows **one more row** (4 rows at GUI scale 4 on 1080p). The new version notice moved below the list, so it no longer pushes the rooms down."
+      ]
+    },
+    {
       "version": "1.7.4.2",
       "date": "",
       "ko": [
