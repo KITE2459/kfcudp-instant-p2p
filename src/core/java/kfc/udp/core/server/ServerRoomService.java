@@ -32,10 +32,6 @@ public final class ServerRoomService implements P2pService {
         this.configFile = platform.configDir().resolve("p2p-server.json");
     }
 
-    public ServerConfig config() { return cfg; }
-
-    public synchronized boolean isRunning() { return running; }
-
     private volatile boolean backend;
 
     /** 프록시 뒤 백엔드에서 로그인·동의 명령을 쳤을 때 — 계정은 방을 여는 프록시 하나에만 둔다(백엔드는 기록만 프록시로 보낸다). */

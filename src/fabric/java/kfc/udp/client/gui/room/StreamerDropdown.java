@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.client.gui.Gfx;
 import kfc.udp.client.gui.GuiDraw;
 
 import kfc.udp.client.gui.ConfirmPopup;
@@ -212,7 +213,7 @@ final class StreamerDropdown {
      * 입력란 아래 (x, y)에 폭 w 로 그린다 — bottom 아래로는 내려가지 않고, 자리가 없으면 그리지 않는다(그러면 클릭·휠도 가로채지 않는다).
      * 입력란 글자보다 위에 오도록 다른 레이어에 맨 나중에 부른다.
      */
-    void draw(RoomWizardScreen.Gfx g, int x, int y, int w, int bottom, int mx, int my) {
+    void draw(Gfx g, int x, int y, int w, int bottom, int mx, int my) {
         this.rect = null;
         if (!this.open) return;
         int room = bottom - y - 4 - HEAD_H;
@@ -293,7 +294,7 @@ final class StreamerDropdown {
     }
 
     /** 채널 첫 글자 상자 — 목록 줄과 마법사의 스트리머 칩이 같이 쓴다(시안의 썸네일 자리, 실 API 가 썸네일을 주면 그림으로 바꾼다). */
-    static void avatar(RoomWizardScreen.Gfx g, int x, int y, int size, String name, String id) {
+    static void avatar(Gfx g, int x, int y, int size, String name, String id) {
         String key = id != null ? id : name;
         g.fill(x, y, x + size, y + size, AVATAR_COLORS[Math.floorMod(key.hashCode(), AVATAR_COLORS.length)]);
         if (name.isEmpty()) return;
@@ -301,7 +302,7 @@ final class StreamerDropdown {
         g.textFlat(letter, x + (size - g.width(letter) + 1) / 2, y + (size - 8) / 2 + 1, 0xFFFFFFFF);
     }
 
-    private static String ellipsis(RoomWizardScreen.Gfx g, String s, int w) {
+    private static String ellipsis(Gfx g, String s, int w) {
         if (g.width(s) <= w) return s;
         return g.trim(s, w - g.width("…")) + "…";
     }

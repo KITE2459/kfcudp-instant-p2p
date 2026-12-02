@@ -63,7 +63,7 @@ public final class GuiDraw {
     *///?}
 
     // 텍스처 한 장(texW×texH 를 w×h 에 바둑판으로 — 탭 줄의 머리 구분선·메뉴 바탕) — 그리는 API 가 1.21.2·1.21.6·26.x 에서
-    // 바뀌어 넷으로 나눈다(RoomWizardScreen.Gfx 의 구분선 그리기와 같은 호출).
+    // 바뀌어 넷으로 나눈다(Gfx 의 구분선 그리기와 같은 호출).
     //? if >=26.1 {
     /*public static void drawTexture(GuiGraphicsExtractor context, String texture, int x, int y, int w, int h, int texW, int texH) {
         context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,

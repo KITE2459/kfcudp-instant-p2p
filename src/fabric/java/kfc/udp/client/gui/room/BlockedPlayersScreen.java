@@ -1,4 +1,6 @@
 package kfc.udp.client.gui.room;
+
+import static kfc.udp.client.gui.room.BlockedEntries.*;
 import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.gui.ConfirmPopup;
@@ -324,7 +326,7 @@ public class BlockedPlayersScreen extends Screen {
         if (!this.showKickColumn) return -1;
         for (int i = 0; i < this.cellEntry.length; i++) {
             BanList.BannedEntry e = this.cellEntry[i];
-            if (e == null || !this.onlineUuids.contains(e.uuid()) || this.isImmune(e) != immune) continue;
+            if (e == null || !this.onlineUuids.contains(e.uuid()) || isImmune(e) != immune) continue;
             int bx = this.cellX[i] + CELL_W - 9 - 3 * BLOCK_BTN; // 강퇴·면역 표시는 맨 왼쪽(신고·차단이 그 오른쪽)
             int by = this.cellY[i] + (CELL_H - BLOCK_BTN) / 2;
             if (mouseX >= bx && mouseX < bx + BLOCK_BTN && mouseY >= by && mouseY < by + BLOCK_BTN) return i;
@@ -347,73 +349,6 @@ public class BlockedPlayersScreen extends Screen {
         return -1;
     }
 
-    private static java.util.UUID entryUuid(BanList.BannedEntry e) {
-        return java.util.UUID.fromString(e.uuid());
-    }
-
-    private static boolean isHostEntry(BanList.BannedEntry e) {
-        return kfc.udp.client.DevBadge.isHostPlayer(entryUuid(e));
-    }
-
-    /**
-     * 이 대상은 내가 강퇴할 수 없는지 — 방장이거나(방장은 그 방의 서버 자체라 누구도 못 내보낸다),
-     * 상대 등급이 내 등급 이상일 때. 뒤쪽은 서버(방장)의 {@code ExpelManager.handleRequest}가 쓰는
-     * {@code senderPriority <= priority(target)}와 같은 기준이다 — 화면과 실제가 어긋나면 눌러도
-     * 아무 일이 안 일어나는 버튼이 생긴다. 이런 대상엔 강퇴 버튼 대신 이유를 알려주는 표시를 박는다.
-     */
-    private boolean isImmune(BanList.BannedEntry e) {
-        if (!kfc.udp.core.room.Ranks.inP2pSession()) return false; // 면역·역할 표시는 instant-p2p 방에서만
-        return isHostEntry(e)
-                || myPriority() <= kfc.udp.core.room.Ranks.priority(entryUuid(e));
-    }
-
-    /** 면역 표시의 아이콘 — 방장은 📶, 등급자는 이름 뒤에 붙는 것과 같은 배지(DevBadge.decorate). */
-    private static String immuneGlyph(BanList.BannedEntry e) {
-        if (isHostEntry(e)) return "📶";
-        return kfc.udp.core.room.Ranks.emoji(kfc.udp.core.room.Ranks.suffix(entryUuid(e)));
-    }
-
-    /** 면역 표시의 색 — DevBadge.decorate의 역할별 색(초록/하늘/금/빨강)과 똑같이 맞춘다. */
-    private static int immuneColor(BanList.BannedEntry e) {
-        if (isHostEntry(e)) return 0xFF55FF55;
-        return kfc.udp.core.room.Ranks.argb(kfc.udp.core.room.Ranks.suffix(entryUuid(e)));
-    }
-
-    /** 면역 표시 툴팁 — "호스트는/개발자는/… 강퇴할 수 없습니다". */
-    //? if >=26.1 {
-    /*private static java.util.List<Component> immuneTooltip(BanList.BannedEntry e) {
-        if (isHostEntry(e)) return tooltipLines("instant-p2p.online_players.host_tooltip");
-        return tooltipLines("instant-p2p.online_players.immune_tooltip",
-                Component.translatable(roleNameKey(e)));
-    }
-    *///?} else {
-    private static java.util.List<Text> immuneTooltip(BanList.BannedEntry e) {
-        if (isHostEntry(e)) return tooltipLines("instant-p2p.online_players.host_tooltip");
-        return tooltipLines("instant-p2p.online_players.immune_tooltip",
-                Text.translatable(roleNameKey(e)));
-    }
-    //?}
-
-    private static String roleNameKey(BanList.BannedEntry e) {
-        return "instant-p2p.role." + kfc.udp.core.room.Ranks.suffix(entryUuid(e));
-    }
-
-    /** 내 등급 — 0이면(무등급) 강퇴 버튼도, 제목·안내 문구의 "스트리머 보호 활성" 표시도 안 뜬다.
-     * ExpelManager.effectivePriority와 같은 기준이라 <b>방송 비허용 방에 들어간 방송인은 여기서
-     * 0이 되어</b> 화면이 통째로 일반 유저와 똑같아진다(제목 접미사·강퇴 열 전부 사라짐).
-     * static — 생성자의 super() 호출(제목 결정)에서도 써야 한다. */
-    //? if >=26.1 {
-    /*private static int myPriority() {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        return mc.player != null ? kfc.udp.client.moderation.ExpelManager.effectivePriority(mc.player.getUUID()) : 0;
-    }
-    *///?} else {
-    private static int myPriority() {
-        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-        return mc.player != null ? kfc.udp.client.moderation.ExpelManager.effectivePriority(mc.player.getUuid()) : 0;
-    }
-    //?}
-
     /** 온라인 모드에서 등급자면 강퇴·임시밴이 같이 켜진다는 안내 문구로 바꾼다. */
     //? if >=26.1 {
     /*private Component hintText() {
@@ -432,20 +367,6 @@ public class BlockedPlayersScreen extends Screen {
     private String toggleTooltipKey(BanList.BannedEntry e) {
         return this.willUnblock(e) ? "instant-p2p.online_players.unblock_tooltip" : "instant-p2p.online_players.block_tooltip";
     }
-
-    // 손으로 그린 버튼이라 위젯 툴팁이 아니라 직접 그려야 한다 — ConfirmPopup의 "그 외 n명" 호버
-    // 툴팁과 같은 API. "\n"으로 줄바꿈된 번역문을 줄 단위로 쪼개 그대로 넘긴다(자동 줄바꿈 없음).
-    //? if >=26.1 {
-    /*private static java.util.List<Component> tooltipLines(String key, Object... args) {
-        return java.util.Arrays.stream(Component.translatable(key, args).getString().split("\n"))
-                .<Component>map(Component::literal).toList();
-    }
-    *///?} else {
-    private static java.util.List<Text> tooltipLines(String key, Object... args) {
-        return java.util.Arrays.stream(Text.translatable(key, args).getString().split("\n"))
-                .<Text>map(Text::literal).toList();
-    }
-    //?}
 
     /** 왼쪽 클릭이 스크롤바나 x/강퇴 버튼에 걸렸으면 처리하고 true — 마우스 입력 API 3분기가 같이 쓴다. */
     private boolean handleClick(double mouseX, double mouseY) {
@@ -814,7 +735,7 @@ public class BlockedPlayersScreen extends Screen {
             glyphButton(context, this.font, "⚠", this.reportX(x), by, 0xFFFFAA00, hoveredReport == i);
             if (this.showKickColumn && this.onlineUuids.contains(e.uuid())) {
                 int kx = x + CELL_W - 9 - 3 * BLOCK_BTN;
-                if (this.isImmune(e)) {
+                if (isImmune(e)) {
                     // 방장이거나 나보다 등급이 낮지 않아 못 내보내는 대상 — 빈 칸 대신 그 이유를
                     // 드러내는 표시(방장 📶 / 등급 배지)를 박아서 왜 강퇴 버튼이 없는지 바로 보이게 한다.
                     glyphButton(context, this.font, immuneGlyph(e), kx, by, immuneColor(e), false);
@@ -881,7 +802,7 @@ public class BlockedPlayersScreen extends Screen {
             glyphButton(context, this.textRenderer, "⚠", this.reportX(x), by, 0xFFFFAA00, hoveredReport == i);
             if (this.showKickColumn && this.onlineUuids.contains(e.uuid())) {
                 int kx = x + CELL_W - 9 - 3 * BLOCK_BTN;
-                if (this.isImmune(e)) {
+                if (isImmune(e)) {
                     glyphButton(context, this.textRenderer, immuneGlyph(e), kx, by, immuneColor(e), false);
                 } else {
                     glyphButton(context, this.textRenderer, "⚡", kx, by, 0xFFFFFF55, hoveredKick == i);
@@ -944,7 +865,7 @@ public class BlockedPlayersScreen extends Screen {
             glyphButton(context, this.textRenderer, "⚠", this.reportX(x), by, 0xFFFFAA00, hoveredReport == i);
             if (this.showKickColumn && this.onlineUuids.contains(e.uuid())) {
                 int kx = x + CELL_W - 9 - 3 * BLOCK_BTN;
-                if (this.isImmune(e)) {
+                if (isImmune(e)) {
                     glyphButton(context, this.textRenderer, immuneGlyph(e), kx, by, immuneColor(e), false);
                 } else {
                     glyphButton(context, this.textRenderer, "⚡", kx, by, 0xFFFFFF55, hoveredKick == i);

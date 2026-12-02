@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.client.gui.Gfx;
 
 import kfc.udp.client.KfcudpClient;
 import kfc.udp.core.config.P2PConfig;
@@ -380,7 +381,7 @@ public class ChannelScreen extends Screen {
             if (mine == null) context.text(this.font, MINE_LACK_TEXT, x + w - nameW, this.streamerLabelY, 0xFFFFFFFF);
         }
         this.drawChips(context, this.streamerChips(), x, this.streamerChipY);
-        this.drop.draw(new RoomWizardScreen.Gfx(context, this.font, java.util.Objects.requireNonNull(this.minecraft).level != null),
+        this.drop.draw(new Gfx(context, this.font, java.util.Objects.requireNonNull(this.minecraft).level != null),
                 this.panelX(), this.streamerFieldY + 21, this.panelW(), this.height - 4, mouseX, mouseY);
     }
 
@@ -542,7 +543,7 @@ public class ChannelScreen extends Screen {
             if (mine == null) context.drawTextWithShadow(this.textRenderer, MINE_LACK_TEXT, x + w - nameW, this.streamerLabelY, 0xFFFFFFFF);
         }
         this.drawChips(context, this.streamerChips(), x, this.streamerChipY);
-        this.drop.draw(new RoomWizardScreen.Gfx(context, this.textRenderer, java.util.Objects.requireNonNull(this.client).world != null),
+        this.drop.draw(new Gfx(context, this.textRenderer, java.util.Objects.requireNonNull(this.client).world != null),
                 this.panelX(), this.streamerFieldY + 21, this.panelW(), this.height - 4, mouseX, mouseY);
     }
 

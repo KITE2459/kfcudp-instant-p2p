@@ -33,8 +33,6 @@ class UiLogicTest {
         assertEquals(100, b.thumbStart());
         assertEquals(30, b.indexAt(10_000));
         assertEquals(0, b.indexAt(-10_000));
-        assertEquals(1, b.scrolled(-1));
-        assertEquals(0, b.scrolled(1));
         assertEquals(250, new Scrollbar(100, 200, 40, 10, 30).thumbStart());
         assertEquals(0, new Scrollbar(0, 100, 5, 10, 0).indexAt(50), "다 보이면 안 움직인다");
     }

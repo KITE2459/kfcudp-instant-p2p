@@ -29,6 +29,7 @@ public final class DevAuto {
     private static final String SAY = System.getProperty("kfcudp.dev.say", "").replace('+', ' '); // 공백은 + 로 적는다(JVM 인자가 공백으로 갈린다)
     private static final String CMD = System.getProperty("kfcudp.dev.cmd", "").replace('+', ' ');
     private static int actTicks;
+    private static int rowTries, rowTick;
     /** 시험 전용 — -Dkfcudp.dev.sim=1: 방에 들어간 뒤 블록 놓기·표지판 글·책 서명을 실제 패킷으로 한다(전용 서버의 방장 기록 믹스인 시험용). 서버에서 op 를 먼저 줘야 한다. */
     private static final boolean SIM = Boolean.getBoolean("kfcudp.dev.sim");
     /** 시험 전용 — 방장이 방을 연 뒤 10초마다 이 명령어를 보낸다(-Dkfcudp.dev.hostcmd=admit+이름, 8번까지): 입장 허용 같은 방장 명령을 자동으로 시험한다. */
@@ -104,6 +105,20 @@ public final class DevAuto {
                     kfc.udp.client.gui.consent.PublicConsent.agreeForDev(kfc.udp.client.room.HostCallbacks::devOpenRoomList);
                 }
             });
+        } else if (MODE.startsWith("roomjoin:")) { // 방 목록 화면을 열고 그 코드의 방 칸을 더블클릭한 것처럼 눌러 JoinChecks 를 거쳐 들어간다 — 화면에 시험용 입구를 두지 않으려고 리플렉션으로 누른다
+            String code = MODE.substring(9).trim();
+            waitTicks = 300;
+            ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                if (waitTicks > 0 && --waitTicks == 0) {
+                    LOG.info("[dev-auto] 방 목록 화면을 열고 {} 칸을 누른다", code);
+                    kfc.udp.client.gui.consent.PublicConsent.agreeForDev(kfc.udp.client.room.HostCallbacks::devOpenRoomList);
+                    rowTries = 600; // 약 30초 — 목록에 방이 뜰 때까지
+                }
+                if (rowTries > 0 && waitTicks == 0 && ++rowTick % 20 == 0) {
+                    rowTries -= 20;
+                    if (clickRow(kfc.udp.client.room.McClient.kfcudp$currentScreen(client), code)) rowTries = 0;
+                }
+            });
         } else if (MODE.startsWith("screen:")) { // 화면 하나를 열어 둔다(wizard·terms) — 모양을 스크린샷으로 볼 때
             waitTicks = 300;
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -130,6 +145,29 @@ public final class DevAuto {
             });
         }
     }
+    /** 방 목록 화면(RoomListScreen)에서 그 코드의 칸을 더블클릭처럼 두 번 누른다(리플렉션). 눌렀으면 true. */
+    private static boolean clickRow(Object screen, String code) {
+        try {
+            if (screen == null || !screen.getClass().getSimpleName().equals("RoomListScreen")) return false;
+            var rows = screen.getClass().getDeclaredField("rowRoom");
+            rows.setAccessible(true);
+            Object[] arr = (Object[]) rows.get(screen);
+            var click = screen.getClass().getDeclaredMethod("onRowClicked", int.class);
+            click.setAccessible(true);
+            for (int i = 0; arr != null && i < arr.length; i++) {
+                if (arr[i] instanceof kfc.udp.core.room.PublicRoomBrowser.RoomEntry r && code.equals(r.code())) {
+                    click.invoke(screen, i);
+                    click.invoke(screen, i); // 250ms 안의 두 번째 = 더블클릭 → joinSelected → 서버에 아직 있는지 확인 → JoinChecks
+                    LOG.info("[dev-auto] 방 칸을 눌렀다 {}", code);
+                    return true;
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            LOG.warn("[dev-auto] 방 칸 누르기 실패: {}", e.toString());
+        }
+        return false;
+    }
+
     /** 명령이 아닌 방장 동작: {@code @apply}(방 설정 변경) {@code @sim}(간판·책 놓기) {@code @wait} {@code @snapshot}(신고용 간판·책 읽기) {@code @close}(방 닫기). */
     //? if >=26.1 {
     /*private static void devAction(net.minecraft.client.Minecraft c, String step) {

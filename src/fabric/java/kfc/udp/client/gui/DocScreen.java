@@ -139,7 +139,7 @@ public abstract class DocScreen extends Screen {
 
     // ======================= 그리기·입력(버전 공통) =======================
 
-    private void drawAll(RoomWizardScreen.Gfx g, int mx, int my) {
+    private void drawAll(Gfx g, int mx, int my) {
         this.hits.clear();
         int top = HEAD_H, bottom = this.height - FOOT_H, sbW = RoomListScreen.SCROLLBAR_W;
         int avail = this.width - 2 * SIDE - SB_GAP - sbW;
@@ -284,7 +284,7 @@ public abstract class DocScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-        this.drawAll(new RoomWizardScreen.Gfx(context, this.font, Objects.requireNonNull(this.minecraft).level != null), mouseX, mouseY);
+        this.drawAll(new Gfx(context, this.font, Objects.requireNonNull(this.minecraft).level != null), mouseX, mouseY);
     }
 
     @Override
@@ -327,7 +327,7 @@ public abstract class DocScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        this.drawAll(new RoomWizardScreen.Gfx(context, this.textRenderer, Objects.requireNonNull(this.client).world != null), mouseX, mouseY);
+        this.drawAll(new Gfx(context, this.textRenderer, Objects.requireNonNull(this.client).world != null), mouseX, mouseY);
     }
 
     @Override

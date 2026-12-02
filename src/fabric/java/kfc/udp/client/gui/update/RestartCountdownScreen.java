@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.update;
+import kfc.udp.client.gui.Gfx;
 
 import kfc.udp.client.gui.room.RoomWizardScreen;
 import kfc.udp.core.update.ModUpdater;
@@ -58,7 +59,7 @@ public final class RestartCountdownScreen extends Screen {
         //?}
     }
 
-    private void drawAll(RoomWizardScreen.Gfx g, ToIntFunction<String> width) {
+    private void drawAll(Gfx g, ToIntFunction<String> width) {
         long now = System.currentTimeMillis();
         if (this.startMs == 0) this.startMs = now;
         long left = Math.max(0, SECONDS * 1000L - (now - this.startMs));
@@ -95,7 +96,7 @@ public final class RestartCountdownScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-        this.drawAll(new RoomWizardScreen.Gfx(context, this.font, false), this.font::width);
+        this.drawAll(new Gfx(context, this.font, false), this.font::width);
     }
     *///?} else {
     private static String tr(String key, Object... args) {
@@ -105,7 +106,7 @@ public final class RestartCountdownScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        this.drawAll(new RoomWizardScreen.Gfx(context, this.textRenderer, false), this.textRenderer::getWidth);
+        this.drawAll(new Gfx(context, this.textRenderer, false), this.textRenderer::getWidth);
     }
     //?}
 }

@@ -19,11 +19,11 @@ Look a feature up in `references/features.md` before changing it: it lists the m
    | `chatguard/` | mixin entry points for chat and command filtering (`ChatGuard` → `core:chatguard/ChatGate`), chat context events |
    | `hostlog/` | reading signs and books from the world (history and JSON: `core:hostlog/SignHistory`, `BookHistory`) |
       | `update/` | new-version notices in game (`UpdateNotifier`); manifest check and jar swap are in `core:update/` |
-         | `gui/room/` | pause-menu room buttons (`PauseMenu`), room list and its tabs, room wizard and settings, channel/filter screens, blocked-players list (it shares `RoomListScreen`'s layout constants); `RoomRowIcons` = the small pictures inside a room row (ping bars, glyph buttons, badges), `JoinChecks` = the confirm steps before joining a room |
+         | `gui/room/` | pause-menu room buttons (`PauseMenu`), room list and its tabs, room wizard and settings, channel/filter screens, blocked-players list (it shares `RoomListScreen`'s layout constants); `RoomRowIcons` = the small pictures inside a room row (ping bars, glyph buttons, badges), `JoinChecks` = the confirm steps before joining a room, `BlockedEntries` = who is host/immune and their badge for a blocked/online-players row |
    | `gui/safety/` | report screen, safety warning, relay notice |
    | `gui/consent/` | terms and public-room consent |
    | `gui/update/` | update offer and "what's new" screen (`ReleaseNotesScreen`) |
-   | `gui/` | widgets shared by several screen packages (`ConfirmPopup`, `DocScreen` — the scrolling document screen under terms and release notes, `GuiDraw` — click sound, sprite/texture drawing split per version) |
+   | `gui/` | widgets shared by several screen packages (`ConfirmPopup`, `DocScreen` — the scrolling document screen under terms and release notes, `GuiDraw` — click sound, sprite/texture drawing split per version, `Gfx` — the drawing box shared by the wizard, terms, release notes and streamer list) |
    | package root | entry point and top-level wiring: `KfcudpClient`, `DevBadge`, `JreGuard`, `ChatHideSync` |
 
 2. **Mixins live only in `kfc.udp.client.mixin.<area>`** — `routing` (connection routing), `host` (integrated server, player manager),

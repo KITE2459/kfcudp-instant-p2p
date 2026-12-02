@@ -28,9 +28,4 @@ public record Scrollbar(int start, int track, int total, int visible, int index)
         double rel = (pos - start - thumb / 2.0) / (track - thumb);
         return Math.max(0, Math.min(max, (int) Math.round(rel * max)));
     }
-
-    /** 휠 한 칸에 한 줄. */
-    public int scrolled(double amount) {
-        return Math.max(0, Math.min(maxIndex(), index - (int) Math.signum(amount)));
-    }
 }
