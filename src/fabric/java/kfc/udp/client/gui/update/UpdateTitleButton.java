@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.update;
+import kfc.udp.client.gui.GuiDraw;
 
 import kfc.udp.core.signaling.ModVersionCheck;
 import kfc.udp.core.update.UpdateManifest;
@@ -73,7 +74,7 @@ public final class UpdateTitleButton {
         HOOK_TOKENS.put(title, token);
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterExtract(title).register((s, context, mouseX, mouseY, delta) -> {
             AbstractWidget b = ADDED.get(s);
-            if (b != null && HOOK_TOKENS.get(s) == token) kfc.udp.client.gui.room.RoomListScreen.drawSprite(context, BADGE, b.getX() + SIZE - 7, b.getY() - 3, BADGE_SIZE, BADGE_SIZE);
+            if (b != null && HOOK_TOKENS.get(s) == token) kfc.udp.client.gui.GuiDraw.drawSprite(context, BADGE, b.getX() + SIZE - 7, b.getY() - 3, BADGE_SIZE, BADGE_SIZE);
         });
     }
     *///?} else {
@@ -102,7 +103,7 @@ public final class UpdateTitleButton {
         HOOK_TOKENS.put(title, token);
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(title).register((s, context, mouseX, mouseY, delta) -> {
             ClickableWidget b = ADDED.get(s);
-            if (b != null && HOOK_TOKENS.get(s) == token) kfc.udp.client.gui.room.RoomListScreen.drawSprite(context, BADGE, b.getX() + SIZE - 7, b.getY() - 3, BADGE_SIZE, BADGE_SIZE);
+            if (b != null && HOOK_TOKENS.get(s) == token) kfc.udp.client.gui.GuiDraw.drawSprite(context, BADGE, b.getX() + SIZE - 7, b.getY() - 3, BADGE_SIZE, BADGE_SIZE);
         });
     }
     //?}

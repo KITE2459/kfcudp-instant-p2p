@@ -259,7 +259,7 @@ public class DiscordLinkScreen extends Screen {
         if (this.code == null) return;
         int bx = this.codeBoxX();
         context.fill(bx, this.codeBoxY, bx + CODE_BTN_W, this.codeBoxY + CODE_BOX_H, BOX_BG);
-        // 테두리 메서드 이름이 1.21.9 에서 바뀌었다(RoomListScreen.glyphButton 과 같은 갈래).
+        // 테두리 메서드 이름이 1.21.9 에서 바뀌었다(RoomRowIcons.glyphButton 과 같은 갈래).
         //? if >=1.21.9 {
         /*context.drawStrokedRectangle(bx, this.codeBoxY, CODE_BTN_W, CODE_BOX_H, BOX_BORDER);
         *///?} else {

@@ -40,7 +40,7 @@ import net.minecraft.util.Formatting;
  * <p>
  * 아이콘은 로고 원본을 정사각형(64x64)으로 다듬어(ProcessIcons 스크립트, 흰 배경은 투명 처리 후
  * 여백 잘라내고 패딩) assets/instant-p2p/textures/gui/sprites/에 넣었다 — 이 경로에 두면 바닐라
- * ping 막대(RoomListScreen.drawPingSprite)와 같은 GUI 스프라이트 아틀라스로 자동 편입돼, 같은
+ * ping 막대(RoomRowIcons.drawPingSprite)와 같은 GUI 스프라이트 아틀라스로 자동 편입돼, 같은
  * draw 호출을 네임스페이스만 바꿔 재사용할 수 있다.
  * <p>
  * 설명 문구는 ChannelScreen의 drawWrapped와 같은 요령으로 패널 폭에 맞춰 줄바꿈해서 그린다 —
@@ -276,7 +276,7 @@ public class ChzzkLinkScreen extends Screen {
     }
 
     // 아이콘(트위치·유튜브, 방 목록의 [디스코드 연동] 버튼 그림도) 그리기 — 텍스처 API가 1.21.2(RenderLayer)·1.21.6(RenderPipeline)에서
-    // 바뀌어 RoomListScreen.drawPingSprite/drawSprite와 같은 요령으로 나눈다. 다만 저건 바닐라
+    // 바뀌어 RoomRowIcons.drawPingSprite/drawSprite와 같은 요령으로 나눈다. 다만 저건 바닐라
     // 네임스페이스 고정(Identifier.ofVanilla)이라 우리 모드 텍스처엔 못 쓰고, 네임스페이스를 지정하는
     // Identifier.of로 새로 만든다.
     //? if >=1.21.6 <26.1 {

@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.client.gui.GuiDraw;
 
 //? if >=26.1 {
 /*import net.minecraft.client.gui.Font;
@@ -87,15 +88,15 @@ public final class MultiplayerTabs {
     // 두 탭 화면이 똑같이 보인다(바닐라 탭 줄은 탭 양옆에만 그리지만 탭 그림이 그 자리를 덮어 결과는 같다).
     public static void render(GuiGraphicsExtractor context, Font font, int screenWidth, int mouseX, int mouseY, boolean customRoomsSelected) {
         int x = left(screenWidth), w = tabW(screenWidth);
-        RoomListScreen.drawTexture(context, HEADER_SEPARATOR, 0, TAB_Y + TAB_H - 2, screenWidth, 2, 32, 2);
+        GuiDraw.drawTexture(context, HEADER_SEPARATOR, 0, TAB_Y + TAB_H - 2, screenWidth, 2, 32, 2);
         drawTab(context, font, CUSTOM_ROOMS_TEXT, x, w, customRoomsSelected, mouseX, mouseY);
         drawTab(context, font, SERVERS_TEXT, x + w, w, !customRoomsSelected, mouseX, mouseY);
     }
 
     private static void drawTab(GuiGraphicsExtractor context, Font font, Component label, int x, int w, boolean selected, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(context, sprite(selected, hit(x, w, mouseX, mouseY)), x, TAB_Y, w, TAB_H);
+        GuiDraw.drawSprite(context, sprite(selected, hit(x, w, mouseX, mouseY)), x, TAB_Y, w, TAB_H);
         if (selected) {
-            RoomListScreen.drawTexture(context, MENU_BACKGROUND, x + 2, TAB_Y + 2, w - 4, TAB_H - 2, 32, 32);
+            GuiDraw.drawTexture(context, MENU_BACKGROUND, x + 2, TAB_Y + 2, w - 4, TAB_H - 2, 32, 32);
             int uw = Math.min(font.width(label), w - 4);
             int ux = x + (w - uw) / 2;
             context.fill(ux, TAB_Y + TAB_H - 2, ux + uw, TAB_Y + TAB_H - 1, LABEL_COLOR);
@@ -119,15 +120,15 @@ public final class MultiplayerTabs {
     // 구분선을 화면 폭 전체에 까는 이유는 26.1 분기 주석 참고.
     public static void render(DrawContext context, TextRenderer font, int screenWidth, int mouseX, int mouseY, boolean customRoomsSelected) {
         int x = left(screenWidth), w = tabW(screenWidth);
-        RoomListScreen.drawTexture(context, HEADER_SEPARATOR, 0, TAB_Y + TAB_H - 2, screenWidth, 2, 32, 2);
+        GuiDraw.drawTexture(context, HEADER_SEPARATOR, 0, TAB_Y + TAB_H - 2, screenWidth, 2, 32, 2);
         drawTab(context, font, CUSTOM_ROOMS_TEXT, x, w, customRoomsSelected, mouseX, mouseY);
         drawTab(context, font, SERVERS_TEXT, x + w, w, !customRoomsSelected, mouseX, mouseY);
     }
 
     private static void drawTab(DrawContext context, TextRenderer font, Text label, int x, int w, boolean selected, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(context, sprite(selected, hit(x, w, mouseX, mouseY)), x, TAB_Y, w, TAB_H);
+        GuiDraw.drawSprite(context, sprite(selected, hit(x, w, mouseX, mouseY)), x, TAB_Y, w, TAB_H);
         if (selected) {
-            RoomListScreen.drawTexture(context, MENU_BACKGROUND, x + 2, TAB_Y + 2, w - 4, TAB_H - 2, 32, 32);
+            GuiDraw.drawTexture(context, MENU_BACKGROUND, x + 2, TAB_Y + 2, w - 4, TAB_H - 2, 32, 32);
             int uw = Math.min(font.getWidth(label), w - 4);
             int ux = x + (w - uw) / 2;
             context.fill(ux, TAB_Y + TAB_H - 2, ux + uw, TAB_Y + TAB_H - 1, LABEL_COLOR);

@@ -1,4 +1,7 @@
 package kfc.udp.client.gui.room;
+
+import static kfc.udp.client.gui.room.RoomRowIcons.*;
+import kfc.udp.client.gui.GuiDraw;
 import kfc.udp.core.moderation.BanList;
 
 import kfc.udp.client.gui.ConfirmPopup;
@@ -145,8 +148,8 @@ public class RoomListScreen extends Screen {
     /** 차단 버튼 바로 왼쪽의 핑 막대 — 바닐라 서버 목록 스프라이트 크기 그대로. 세로는 칸 가운데가
      * 아니라 첫째 줄(제목) 높이에 맞춰 위쪽에 둔다(PING_Y) — 둘째 줄 오른쪽 끝의 인원 표기와 세로로
      * 두 줄처럼 보이게, 인원의 오른쪽 끝도 이 핑 막대의 오른쪽 끝(bx-3)에 맞춘다. */
-    private static final int PING_W = 10;
-    private static final int PING_H = 8;
+    static final int PING_W = 10;
+    static final int PING_H = 8;
     /** 핑 막대를 칸 위쪽(제목 줄 높이)에 붙이는 오프셋 — <b>그리는 쪽과 호버 판정이 같은 값을
      * 써야 한다</b>. 예전엔 그리기는 +4, 판정은 세로 중앙(+8)이라 툴팁이 뜨는 영역이 4px 아래로
      * 밀려 실제 막대와 안 맞았다. */
@@ -155,7 +158,7 @@ public class RoomListScreen extends Screen {
      * "닉네임 · 버전"은 그 앞까지만 잘린다. */
     private static final int COUNT_GAP = 4;
     /** 방송 허용 표시(작은 TV, drawBroadcastIcon) 크기와 색 — 칸 둘째 줄 인원 바로 왼쪽. */
-    private static final int BADGE_W = 9, BADGE_H = 8, BADGE_COLOR = 0xFF55FFFF;
+    static final int BADGE_W = 9, BADGE_H = 8, BADGE_COLOR = 0xFF55FFFF;
     /** 개발 환경 전용 — 모든 방에 Maker 표식을 그려 배치를 눈으로 본다(-Dkfcudp.dev.maker=true). 배포 jar 에서는 켜지지 않는다. */
     private static final boolean DEV_MAKER = net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment() && Boolean.getBoolean("kfcudp.dev.maker");
     /** 첫째 줄 오른쪽 닉네임의 최대 폭과 그 앞 간격 — 닉네임이 길면 줄인다. */
@@ -775,86 +778,7 @@ public class RoomListScreen extends Screen {
         if (doubleClick) this.joinSelected();
     }
 
-    /** "디스코드 인증자만" 방인데 내가 미인증으로 확인돼 있으면 접속하지 않고 연동 화면을 이유와 함께 연다. 상태를 모르면(아직 못 받았거나
-     * 조회 실패) 그냥 진행한다 — 실제로 막는 건 서버(discord-required)이고, 여기는 접속 화면을 거쳐 거절당하는 수고를 줄이는 안내일 뿐이다. */
-    private void confirmDiscordThenJoin(PublicRoomBrowser.RoomEntry r) {
-        kfc.udp.core.streamer.DiscordLink.Status s = kfc.udp.core.streamer.DiscordLink.cached();
-        // 방송인 권한이 있으면 연동 없이 들어간다 — 서버(rendezvous.go isStreamer)도 같은 규칙으로 통과시킨다. 권한은 서명된 역할 응답(Roles)에서 온 값이다.
-        boolean streamer = false;
-        try {
-            String me = kfc.udp.core.signaling.MojangAuth.currentUuidOrNull();
-            streamer = me != null && kfc.udp.core.room.Roles.isStreamer(java.util.UUID.fromString(me));
-        } catch (IllegalArgumentException ignored) {
-            // UUID 모양이 아니면 방송인으로 보지 않는다
-        }
-        if (r.discordOnly() && s != null && !s.verified() && !streamer) {
-            //? if >=26.1 {
-            /*Objects.requireNonNull(this.minecraft).setScreenAndShow(new DiscordLinkScreen(this, true));
-            *///?} else {
-            Objects.requireNonNull(this.client).setScreen(new DiscordLinkScreen(this, true));
-            //?}
-            return;
-        }
-        this.confirmCapacityThenJoin(r);
-    }
-
-    /** 정원이 찬 방에 개발자·서포터 특권으로 밀고 들어가려 할 때 — "다시 보지 않기"를 안 눌렀다면
-     * — 접속 전에 한 번 확인한다. 개발자·서포터도 이제 정원에 그대로 세이므로(P2PBanManager.
-     * countedPlayers), 특권은 "정원이 차도 들어갈 수 있다"는 뜻이 됐다 — 조용히 들어가는 대신
-     * 한 번은 스스로 확인하게 한다. 방 목록에 이미 있는 현재/최대 인원(r)만으로 판단하므로
-     * (RoomMembersProbe 같은 별도 네트워크 조회 없이) 초대 코드로 직접 입장할 때는 이 확인이
-     * 안 뜬다 — 그 경로는 사전에 정원을 알 방법이 없다. */
-    private void confirmCapacityThenJoin(PublicRoomBrowser.RoomEntry r) {
-        //? if >=26.1 {
-        /*java.util.UUID me = net.minecraft.client.Minecraft.getInstance().getUser().getProfileId();
-        *///?} else {
-        java.util.UUID me = net.minecraft.client.MinecraftClient.getInstance().getSession().getUuidOrNull();
-        //?}
-        boolean full = r.maxPlayers() > 0 && r.currentPlayers() >= r.maxPlayers();
-        if (!full || me == null || !kfc.udp.core.room.Ranks.hasPerk(me)
-                || kfc.udp.core.config.P2PConfig.isCapacityBypassWarningDismissed()) {
-            this.confirmBroadcastThenJoin(r);
-            return;
-        }
-        //? if >=26.1 {
-        /*assert this.minecraft != null;
-        this.minecraft.setScreenAndShow(new SafetyWarningScreen(this,
-                "instant-p2p.join_capacity_warning.heading", "instant-p2p.join_capacity_warning.message",
-                0xFFFFFF55, 0xFF1A1A00, kfc.udp.core.config.P2PConfig::setCapacityBypassWarningDismissed,
-                () -> this.confirmBroadcastThenJoin(r)));
-        *///?} else {
-        assert this.client != null;
-        this.client.setScreen(new SafetyWarningScreen(this,
-                "instant-p2p.join_capacity_warning.heading", "instant-p2p.join_capacity_warning.message",
-                0xFFFFFF55, 0xFF1A1A00, kfc.udp.core.config.P2PConfig::setCapacityBypassWarningDismissed,
-                () -> this.confirmBroadcastThenJoin(r)));
-        //?}
-    }
-
-    /** 방송 비허용 방(P2PConfig.isBroadcastTagged가 false)이면 — "다시 보지 않기"를 안 눌렀다면
-     * — 접속 전에 노란 확인 팝업을 한 번 띄운다. 방송 중인 사람이 실수로 그런 방에 들어가는 걸
-     * 막고, 방송 필터로 걸러 쓰라고 안내하기 위함(SafetyWarningScreen 클래스 주석 참고). */
-    private void confirmBroadcastThenJoin(PublicRoomBrowser.RoomEntry r) {
-        if (kfc.udp.core.config.P2PConfig.isBroadcastTagged(r.channel())
-                || kfc.udp.core.config.P2PConfig.isBroadcastJoinWarningDismissed()) {
-            this.joinRoom(r.code());
-            return;
-        }
-        String code = r.code();
-        //? if >=26.1 {
-        /*assert this.minecraft != null;
-        this.minecraft.setScreenAndShow(new SafetyWarningScreen(this,
-                "instant-p2p.join_broadcast_warning.heading", "instant-p2p.join_broadcast_warning.message",
-                0xFFFFFF55, 0xFF1A1A00, kfc.udp.core.config.P2PConfig::setBroadcastJoinWarningDismissed,
-                () -> this.joinRoom(code)));
-        *///?} else {
-        assert this.client != null;
-        this.client.setScreen(new SafetyWarningScreen(this,
-                "instant-p2p.join_broadcast_warning.heading", "instant-p2p.join_broadcast_warning.message",
-                0xFFFFFF55, 0xFF1A1A00, kfc.udp.core.config.P2PConfig::setBroadcastJoinWarningDismissed,
-                () -> this.joinRoom(code)));
-        //?}
-    }
+    /** 입장 직전 확인(디스코드·정원·방송)은 {@link JoinChecks}. */
 
     /** 입장 직전 확인이 끝났으면(tick) — 서버 목록에서 사라졌으면 들어가지 않고 그 칸을 바로 "삭제됨"으로 바꾼 뒤(다시 눌러도 또
      * 시도하지 않게 missingSince를 만료시킨다) 목록 전체를 곧바로 다시 묻는다. 있거나 모르면(네트워크 실패) 들어간다 — 모를 때
@@ -875,7 +799,7 @@ public class RoomListScreen extends Screen {
         // 확인하는 사이 검색어·필터가 바뀌어 목록에서 빠졌거나 "삭제됨"이 됐으면 들어가지 않는다.
         for (PublicRoomBrowser.RoomEntry r : this.filteredRooms) {
             if (!r.code().equals(code)) continue;
-            if (!this.isRemoved(code)) this.confirmDiscordThenJoin(r);
+            if (!this.isRemoved(code)) JoinChecks.start(this, r, this::joinRoom);
             return;
         }
     }
@@ -1272,7 +1196,7 @@ public class RoomListScreen extends Screen {
         }
         if (click.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             int row = this.blockButtonAt(click.x(), click.y());
-            if (row >= 0) { playClick(); this.toggleBlockAt(row); return true; }
+            if (row >= 0) { GuiDraw.playClick(); this.toggleBlockAt(row); return true; }
         }
         return super.mouseClicked(click, doubleClick);
     }
@@ -1313,7 +1237,7 @@ public class RoomListScreen extends Screen {
         }
         if (click.button() == 0) {
             int row = this.blockButtonAt(click.x(), click.y());
-            if (row >= 0) { playClick(); this.toggleBlockAt(row); return true; }
+            if (row >= 0) { GuiDraw.playClick(); this.toggleBlockAt(row); return true; }
         }
         return super.mouseClicked(click, doubleClick);
     }
@@ -1354,7 +1278,7 @@ public class RoomListScreen extends Screen {
         }
         if (button == 0) {
             int row = this.blockButtonAt(mouseX, mouseY);
-            if (row >= 0) { playClick(); this.toggleBlockAt(row); return true; }
+            if (row >= 0) { GuiDraw.playClick(); this.toggleBlockAt(row); return true; }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -1395,7 +1319,7 @@ public class RoomListScreen extends Screen {
         if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.font, this.width, mouseX, mouseY, true);
-        drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
+        GuiDraw.drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
         ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 2, this.termsBtnY + 2, 16, 16); // [디스코드 연동] 버튼 위 디스코드 그림
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
         // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
@@ -1447,34 +1371,34 @@ public class RoomListScreen extends Screen {
             if (!tl[1].isEmpty()) context.text(this.font, tl[1], x + CELL_PAD_X, y + LINE2_Y, titleColor);
             if (makerW > 0) {
                 int my = y + LINE2_Y - 2;
-                drawMakerTag(context, this.font, makerX, my, makerW);
+                RoomRowIcons.drawMakerTag(context, this.font, makerX, my, makerW);
                 if (mouseX >= makerX && mouseX < makerX + makerW && mouseY >= my && mouseY < my + MAKER_H) hoveredMaker = i;
             }
             if (closed) {
                 context.text(this.font, REMOVED_TEXT.getString(), x + CELL_PAD_X, y + LINE2_Y, 0xFFFF5555);
             } else {
                 // 첫째 줄 오른쪽: 닉네임 [핑 막대]. 둘째 줄 오른쪽(왼쪽부터): [다른 버전일 때만 빨간 버전] [Maker] [인증자] [방송 표시] 인원(꽉 차면 빨강).
-                this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), pingX, y + PING_Y);
+                RoomRowIcons.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), pingX, y + PING_Y);
                 context.text(this.font, np.name(), np.nameX(), y + CELL_PAD_Y, 0xFFA0A0A0);
-                context.text(this.font, count, countX, y + LINE2_Y, isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
+                context.text(this.font, count, countX, y + LINE2_Y, RoomRowIcons.isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
                 if (bcX >= 0) {
-                    drawBroadcastIcon(context, bcX, y + LINE2_Y);
-                    if (overBadge(mouseX, mouseY, bcX, y + LINE2_Y)) hoveredBadge = i;
+                    RoomRowIcons.drawBroadcastIcon(context, bcX, y + LINE2_Y);
+                    if (RoomRowIcons.overBadge(mouseX, mouseY, bcX, y + LINE2_Y)) hoveredBadge = i;
                 }
                 if (dcX >= 0) {
-                    drawDiscordOnlyIcon(context, dcX, y + LINE2_Y);
-                    if (overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
+                    RoomRowIcons.drawDiscordOnlyIcon(context, dcX, y + LINE2_Y);
+                    if (RoomRowIcons.overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
                 }
             }
             if (verX >= 0) context.text(this.font, r.version(), verX, y + LINE2_Y, 0xFFFF5555);
             // 차단 버튼 — 늘 보인다(예전엔 마우스를 올린 칸·고른 칸에만 보였다). 올리면 밝아진다.
-            glyphButton(context, this.font, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
+            RoomRowIcons.glyphButton(context, this.font, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
         if (this.hasScrollbar()) {
             int sbX = this.scrollbarX();
-            drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
+            GuiDraw.drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
             int[] thumb = this.scrollbarThumb();
-            drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
+            GuiDraw.drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
         }
         // 툴팁은 하나만 — 차단 버튼(누르면 생기는 일), 핑, 방송 표시(허용 스트리머·인증 여부), 다른 버전 순으로 본다.
         // 화면에 뜬 칸은 이미 필터를 통과한 것들이라 차단 버튼은 항상 "아직 안 차단됨"(X) 상태뿐이다(P2PBanManager 클래스 주석).
@@ -1482,9 +1406,9 @@ public class RoomListScreen extends Screen {
         if (hoveredBlock >= 0) {
             context.setTooltipForNextFrame(this.font, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (pingRow >= 0) {
-            context.setTooltipForNextFrame(this.font, pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
+            context.setTooltipForNextFrame(this.font, RoomRowIcons.pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
         } else if (hoveredBadge >= 0) {
-            context.setComponentTooltipForNextFrame(this.font, broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
+            context.setComponentTooltipForNextFrame(this.font, RoomRowIcons.broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
         } else if (hoveredMaker >= 0) {
             context.setTooltipForNextFrame(this.font, MAKER_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (hoveredDiscordOnly >= 0) {
@@ -1502,7 +1426,7 @@ public class RoomListScreen extends Screen {
         if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.render(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
-        drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
+        GuiDraw.drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
         ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 2, this.termsBtnY + 2, 16, 16); // [디스코드 연동] 버튼 위 디스코드 그림
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
         // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
@@ -1554,34 +1478,34 @@ public class RoomListScreen extends Screen {
             if (!tl[1].isEmpty()) context.drawTextWithShadow(this.textRenderer, tl[1], x + CELL_PAD_X, y + LINE2_Y, titleColor);
             if (makerW > 0) {
                 int my = y + LINE2_Y - 2;
-                drawMakerTag(context, this.textRenderer, makerX, my, makerW);
+                RoomRowIcons.drawMakerTag(context, this.textRenderer, makerX, my, makerW);
                 if (mouseX >= makerX && mouseX < makerX + makerW && mouseY >= my && mouseY < my + MAKER_H) hoveredMaker = i;
             }
             if (closed) {
                 context.drawTextWithShadow(this.textRenderer, REMOVED_TEXT.getString(), x + CELL_PAD_X, y + LINE2_Y, 0xFFFF5555);
             } else {
                 // 첫째 줄 오른쪽: 닉네임 [핑 막대]. 둘째 줄 오른쪽(왼쪽부터): [다른 버전일 때만 빨간 버전] [Maker] [인증자] [방송 표시] 인원(꽉 차면 빨강).
-                this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), pingX, y + PING_Y);
+                RoomRowIcons.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), pingX, y + PING_Y);
                 context.drawTextWithShadow(this.textRenderer, np.name(), np.nameX(), y + CELL_PAD_Y, 0xFFA0A0A0);
-                context.drawTextWithShadow(this.textRenderer, count, countX, y + LINE2_Y, isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
+                context.drawTextWithShadow(this.textRenderer, count, countX, y + LINE2_Y, RoomRowIcons.isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
                 if (bcX >= 0) {
-                    drawBroadcastIcon(context, bcX, y + LINE2_Y);
-                    if (overBadge(mouseX, mouseY, bcX, y + LINE2_Y)) hoveredBadge = i;
+                    RoomRowIcons.drawBroadcastIcon(context, bcX, y + LINE2_Y);
+                    if (RoomRowIcons.overBadge(mouseX, mouseY, bcX, y + LINE2_Y)) hoveredBadge = i;
                 }
                 if (dcX >= 0) {
-                    drawDiscordOnlyIcon(context, dcX, y + LINE2_Y);
-                    if (overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
+                    RoomRowIcons.drawDiscordOnlyIcon(context, dcX, y + LINE2_Y);
+                    if (RoomRowIcons.overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
                 }
             }
             if (verX >= 0) context.drawTextWithShadow(this.textRenderer, r.version(), verX, y + LINE2_Y, 0xFFFF5555);
             // 차단 버튼 — 늘 보인다(예전엔 마우스를 올린 칸·고른 칸에만 보였다). 올리면 밝아진다.
-            glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
+            RoomRowIcons.glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
         if (this.hasScrollbar()) {
             int sbX = this.scrollbarX();
-            drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
+            GuiDraw.drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
             int[] thumb = this.scrollbarThumb();
-            drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
+            GuiDraw.drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
         }
         // 툴팁은 하나만 — 차단 버튼(누르면 생기는 일), 핑, 방송 표시(허용 스트리머·인증 여부), 다른 버전 순으로 본다.
         // 화면에 뜬 칸은 이미 필터를 통과한 것들이라 차단 버튼은 항상 "아직 안 차단됨"(X) 상태뿐이다(P2PBanManager 클래스 주석).
@@ -1589,9 +1513,9 @@ public class RoomListScreen extends Screen {
         if (hoveredBlock >= 0) {
             context.drawTooltip(this.textRenderer, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (pingRow >= 0) {
-            context.drawTooltip(this.textRenderer, pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
+            context.drawTooltip(this.textRenderer, RoomRowIcons.pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
         } else if (hoveredBadge >= 0) {
-            context.drawTooltip(this.textRenderer, broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
+            context.drawTooltip(this.textRenderer, RoomRowIcons.broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
         } else if (hoveredMaker >= 0) {
             context.drawTooltip(this.textRenderer, MAKER_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (hoveredDiscordOnly >= 0) {
@@ -1609,7 +1533,7 @@ public class RoomListScreen extends Screen {
         if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.render(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
-        drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
+        GuiDraw.drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
         ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 2, this.termsBtnY + 2, 16, 16); // [디스코드 연동] 버튼 위 디스코드 그림
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
         // 찾기 줄 / 방 목록 / 아래 두 줄을 가로줄로 나눠 보여준다. 두 구분선
@@ -1661,34 +1585,34 @@ public class RoomListScreen extends Screen {
             if (!tl[1].isEmpty()) context.drawTextWithShadow(this.textRenderer, tl[1], x + CELL_PAD_X, y + LINE2_Y, titleColor);
             if (makerW > 0) {
                 int my = y + LINE2_Y - 2;
-                drawMakerTag(context, this.textRenderer, makerX, my, makerW);
+                RoomRowIcons.drawMakerTag(context, this.textRenderer, makerX, my, makerW);
                 if (mouseX >= makerX && mouseX < makerX + makerW && mouseY >= my && mouseY < my + MAKER_H) hoveredMaker = i;
             }
             if (closed) {
                 context.drawTextWithShadow(this.textRenderer, REMOVED_TEXT.getString(), x + CELL_PAD_X, y + LINE2_Y, 0xFFFF5555);
             } else {
                 // 첫째 줄 오른쪽: 닉네임 [핑 막대]. 둘째 줄 오른쪽(왼쪽부터): [다른 버전일 때만 빨간 버전] [Maker] [인증자] [방송 표시] 인원(꽉 차면 빨강).
-                this.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), pingX, y + PING_Y);
+                RoomRowIcons.drawPingSprite(context, pingSprite(r.estimatedPingMs(), i), pingX, y + PING_Y);
                 context.drawTextWithShadow(this.textRenderer, np.name(), np.nameX(), y + CELL_PAD_Y, 0xFFA0A0A0);
-                context.drawTextWithShadow(this.textRenderer, count, countX, y + LINE2_Y, isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
+                context.drawTextWithShadow(this.textRenderer, count, countX, y + LINE2_Y, RoomRowIcons.isFull(r) ? 0xFFFF5555 : 0xFFE0E0E0);
                 if (bcX >= 0) {
-                    drawBroadcastIcon(context, bcX, y + LINE2_Y);
-                    if (overBadge(mouseX, mouseY, bcX, y + LINE2_Y)) hoveredBadge = i;
+                    RoomRowIcons.drawBroadcastIcon(context, bcX, y + LINE2_Y);
+                    if (RoomRowIcons.overBadge(mouseX, mouseY, bcX, y + LINE2_Y)) hoveredBadge = i;
                 }
                 if (dcX >= 0) {
-                    drawDiscordOnlyIcon(context, dcX, y + LINE2_Y);
-                    if (overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
+                    RoomRowIcons.drawDiscordOnlyIcon(context, dcX, y + LINE2_Y);
+                    if (RoomRowIcons.overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
                 }
             }
             if (verX >= 0) context.drawTextWithShadow(this.textRenderer, r.version(), verX, y + LINE2_Y, 0xFFFF5555);
             // 차단 버튼 — 늘 보인다(예전엔 마우스를 올린 칸·고른 칸에만 보였다). 올리면 밝아진다.
-            glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
+            RoomRowIcons.glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
         if (this.hasScrollbar()) {
             int sbX = this.scrollbarX();
-            drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
+            GuiDraw.drawSprite(context, "widget/scroller_background", sbX, this.listTop, SCROLLBAR_W, this.trackH());
             int[] thumb = this.scrollbarThumb();
-            drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
+            GuiDraw.drawSprite(context, "widget/scroller", sbX, thumb[0], SCROLLBAR_W, thumb[1]);
         }
         // 툴팁은 하나만 — 차단 버튼(누르면 생기는 일), 핑, 방송 표시(허용 스트리머·인증 여부), 다른 버전 순으로 본다.
         // 화면에 뜬 칸은 이미 필터를 통과한 것들이라 차단 버튼은 항상 "아직 안 차단됨"(X) 상태뿐이다(P2PBanManager 클래스 주석).
@@ -1696,9 +1620,9 @@ public class RoomListScreen extends Screen {
         if (hoveredBlock >= 0) {
             context.drawTooltip(this.textRenderer, BLOCK_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (pingRow >= 0) {
-            context.drawTooltip(this.textRenderer, pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
+            context.drawTooltip(this.textRenderer, RoomRowIcons.pingTooltip(this.rowRoom[pingRow]), mouseX, mouseY);
         } else if (hoveredBadge >= 0) {
-            context.drawTooltip(this.textRenderer, broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
+            context.drawTooltip(this.textRenderer, RoomRowIcons.broadcastTooltip(this.rowRoom[hoveredBadge]), mouseX, mouseY);
         } else if (hoveredMaker >= 0) {
             context.drawTooltip(this.textRenderer, MAKER_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (hoveredDiscordOnly >= 0) {
@@ -1707,330 +1631,6 @@ public class RoomListScreen extends Screen {
             context.drawTooltip(this.textRenderer, OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
-    //?}
-
-    // 핑 막대 스프라이트 그리기 — 그리는 API가 1.21.2(RenderLayer)·1.21.6(RenderPipeline)·26.x(blitSprite)에서
-    // 바뀌어 버전별로 나눈다. 툴팁 문구는 바닐라 서버 목록과 같은 번역 키("%s ms" / "Pinging...").
-    //? if >=26.1 {
-    /*private void drawPingSprite(GuiGraphicsExtractor context, String sprite, int x, int y) {
-        context.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.resources.Identifier.withDefaultNamespace(sprite), x, y, PING_W, PING_H);
-    }
-
-    private static Component pingTooltip(PublicRoomBrowser.RoomEntry r) {
-        long ping = r.estimatedPingMs();
-        return ping < 0 ? Component.translatable("multiplayer.status.pinging")
-                : Component.translatable("multiplayer.status.ping", ping);
-    }
-
-    *///?}
-
-    //? if >=1.21.6 <26.1 {
-    /*private void drawPingSprite(DrawContext context, String sprite, int x, int y) {
-        context.drawGuiTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.util.Identifier.ofVanilla(sprite), x, y, PING_W, PING_H);
-    }
-    *///?}
-    //? if >=1.21.2 <1.21.6 {
-    private void drawPingSprite(DrawContext context, String sprite, int x, int y) {
-        context.drawGuiTexture(net.minecraft.client.render.RenderLayer::getGuiTextured,
-                net.minecraft.util.Identifier.ofVanilla(sprite), x, y, PING_W, PING_H);
-    }
-    //?}
-    //? if <1.21.2 {
-    /*private void drawPingSprite(DrawContext context, String sprite, int x, int y) {
-        context.drawGuiTexture(net.minecraft.util.Identifier.ofVanilla(sprite), x, y, PING_W, PING_H);
-    }
-    *///?}
-    // ❌·♻·⚡·📶 전부 폭이 이모지마다 달라 고정 오프셋으로는 못 맞춘다 — 버튼 폭 안에서 실측
-    // 너비로 가운데 정렬한다(가로). 세로는 전부 9px 높이라 BLOCK_X_DY 하나로 공통 중앙 정렬된다.
-    //? if >=26.1 {
-    /*static int glyphX(net.minecraft.client.gui.Font font, String glyph, int boxX) {
-        return boxX + (BLOCK_BTN - font.width(glyph)) / 2;
-    }
-    *///?} else {
-    static int glyphX(net.minecraft.client.font.TextRenderer font, String glyph, int boxX) {
-        return boxX + (BLOCK_BTN - font.getWidth(glyph)) / 2;
-    }
-    //?}
-
-    // ❌·⚡·♻ 아이콘만 실측 중앙 위치에서 살짝 처져 보여서 미세 조정한다.
-    // ❌·♻는 아래로 1px(가로는 우측 보정 뒤 다시 왼쪽으로 1px 요청받아 결과적으로 0),
-    // ⚡는 아래로 1px + 오른쪽으로 1px, 신고 버튼 ⚠도 우측 하단으로 1px씩.
-    static int glyphNudgeX(String glyph) {
-        if (glyph.equals("⚡") || glyph.equals("⚠")) return 1;
-        return 0;
-    }
-
-    static int glyphNudgeY(String glyph) {
-        return glyph.equals("❌") || glyph.equals("⚡") || glyph.equals("♻") || glyph.equals("⚠") ? 1 : 0;
-    }
-
-    // 아이콘 버튼 한 칸(회색 바탕 + 테두리 + 가운데 정렬 아이콘) — 방 목록의 ❌와 차단 목록의
-    // ❌/♻/⚡/📶가 전부 같은 모양이어야 하므로 그리는 곳을 여기 하나로 모았다. 예전엔 화면마다
-    // 이 세 줄을 각자 그려서 같은 동작인데 아이콘·색이 어긋나는 버그가 났다
-    // (BlockedPlayersScreen 클래스 주석 참고). 방장 표시(📶)는 클릭이 안 되니 hovered=false로 부른다.
-    // 테두리 메서드 이름이 1.21.9(drawStrokedRectangle)·26.1(outline)에서 바뀌어 셋으로 나눈다.
-    //? if >=26.1 {
-    /*static void glyphButton(GuiGraphicsExtractor ctx, net.minecraft.client.gui.Font font, String glyph,
-                            int x, int y, int color, boolean hovered) {
-        ctx.fill(x, y, x + BLOCK_BTN, y + BLOCK_BTN, hovered ? BLOCK_BTN_HOVER_COLOR : BLOCK_BTN_COLOR);
-        ctx.outline(x, y, BLOCK_BTN, BLOCK_BTN, hovered ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
-        ctx.text(font, glyph, glyphX(font, glyph, x) + glyphNudgeX(glyph), y + BLOCK_X_DY + glyphNudgeY(glyph), color);
-    }
-    *///?}
-    //? if >=1.21.9 <26.1 {
-    /*static void glyphButton(DrawContext ctx, net.minecraft.client.font.TextRenderer font, String glyph,
-                            int x, int y, int color, boolean hovered) {
-        ctx.fill(x, y, x + BLOCK_BTN, y + BLOCK_BTN, hovered ? BLOCK_BTN_HOVER_COLOR : BLOCK_BTN_COLOR);
-        ctx.drawStrokedRectangle(x, y, BLOCK_BTN, BLOCK_BTN, hovered ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
-        ctx.drawTextWithShadow(font, Text.literal(glyph), glyphX(font, glyph, x) + glyphNudgeX(glyph), y + BLOCK_X_DY + glyphNudgeY(glyph), color);
-    }
-    *///?}
-    //? if <1.21.9 {
-    static void glyphButton(DrawContext ctx, net.minecraft.client.font.TextRenderer font, String glyph,
-                            int x, int y, int color, boolean hovered) {
-        ctx.fill(x, y, x + BLOCK_BTN, y + BLOCK_BTN, hovered ? BLOCK_BTN_HOVER_COLOR : BLOCK_BTN_COLOR);
-        ctx.drawBorder(x, y, BLOCK_BTN, BLOCK_BTN, hovered ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
-        ctx.drawTextWithShadow(font, Text.literal(glyph), glyphX(font, glyph, x) + glyphNudgeX(glyph), y + BLOCK_X_DY + glyphNudgeY(glyph), color);
-    }
-    //?}
-
-    // 방송 허용 표시 — 9×8 작은 TV(테두리 + 안테나 두 가닥). 📺 글리프는 글꼴(유니폰트)에 따라 폭·모양이 달라 픽셀로 그린다.
-    private static final int[][] BADGE_PIXELS = {
-            {0, 2, 9, 3}, {0, 7, 9, 8}, {0, 3, 1, 7}, {8, 3, 9, 7},
-            {2, 0, 3, 1}, {3, 1, 4, 2}, {6, 0, 7, 1}, {5, 1, 6, 2}};
-    // 디스코드 인증자만 입장 표시 — 같은 9×8 칸의 자물쇠, 옅은 디스코드 색.
-    private static final int[][] DISCORD_ONLY_PIXELS = {
-            {3, 0, 6, 1}, {2, 1, 3, 3}, {6, 1, 7, 3}, {1, 3, 8, 4}, {1, 4, 4, 6}, {5, 4, 8, 6}, {1, 6, 8, 7}};
-    private static final int DISCORD_ONLY_COLOR = 0xFF9DA5F7;
-    // Maker 표시 — 곡괭이 아이콘(디스코드 색 글리프, 바탕 없음). 마우스를 올리면 설명(maker_tip)이 뜬다.
-    private static final String MAKER_LABEL = "⛏";
-    private static final int MAKER_PAD = 0, MAKER_GAP = 4, MAKER_H = 11, MAKER_COLOR = 0xFF5865F2;
-
-    /** 방송 표시 위인지 — 9×8이라 작아서 2px씩 넓혀 판정한다. */
-    private static boolean overBadge(int mouseX, int mouseY, int x, int y) {
-        return mouseX >= x - 2 && mouseX < x + BADGE_W + 2 && mouseY >= y - 2 && mouseY < y + BADGE_H + 2;
-    }
-
-    /** 정원이 찬 방 — 인원을 빨갛게 그린다. */
-    private static boolean isFull(PublicRoomBrowser.RoomEntry r) {
-        return r.maxPlayers() > 0 && r.currentPlayers() >= r.maxPlayers();
-    }
-
-    // 방송 표시 툴팁 — 방송 허용 안내, 그리고 방장이 적은 허용 스트리머 이름(P2PConfig.streamerTagsOf, 최대 5개). 이름마다
-    // 서버가 서명한 방송인 목록(Roles)에 같은 치지직 채널이 있으면 인증, 없으면 미인증을 붙인다 — 이름은 방장이 마음대로
-    // 적을 수 있어서, 남의 유명 채널 이름을 걸어 사람을 모으는 방을 가려내려는 것. 목록을 아직 못 받았으면 둘 다 붙이지 않는다.
-    //? if >=26.1 {
-    /*private static void drawBroadcastIcon(GuiGraphicsExtractor context, int x, int y) {
-        for (int[] p : BADGE_PIXELS) context.fill(x + p[0], y + p[1], x + p[2], y + p[3], BADGE_COLOR);
-    }
-
-    private static void drawDiscordOnlyIcon(GuiGraphicsExtractor context, int x, int y) {
-        for (int[] p : DISCORD_ONLY_PIXELS) context.fill(x + p[0], y + p[1], x + p[2], y + p[3], DISCORD_ONLY_COLOR);
-    }
-
-    private static void drawMakerTag(GuiGraphicsExtractor context, net.minecraft.client.gui.Font font, int x, int y, int w) {
-        context.text(font, MAKER_LABEL, x + MAKER_PAD, y + 1, MAKER_COLOR);
-    }
-
-    private static List<Component> broadcastTooltip(PublicRoomBrowser.RoomEntry r) {
-        List<Component> lines = new java.util.ArrayList<>();
-        lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.title"));
-        lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.body").withStyle(ChatFormatting.GRAY));
-        List<String> streamers = kfc.udp.core.config.P2PConfig.streamerTagsOf(r.channel());
-        if (streamers.isEmpty()) {
-            lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.streamers_none"));
-            return lines;
-        }
-        lines.add(Component.translatable("instant-p2p.room_list.broadcast_tip.streamers"));
-        boolean known = kfc.udp.core.room.Roles.isLoaded();
-        for (String name : streamers) {
-            var line = Component.literal(" · " + name);
-            if (known) {
-                boolean linked = kfc.udp.core.room.Roles.isLinkedStreamerChannel(name);
-                line.append("  ").append(Component.translatable(linked
-                                ? "instant-p2p.room_list.broadcast_tip.verified" : "instant-p2p.room_list.broadcast_tip.unverified")
-                        .withStyle(linked ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-            }
-            lines.add(line);
-        }
-        return lines;
-    }
-    *///?} else {
-    private static void drawBroadcastIcon(DrawContext context, int x, int y) {
-        for (int[] p : BADGE_PIXELS) context.fill(x + p[0], y + p[1], x + p[2], y + p[3], BADGE_COLOR);
-    }
-
-    private static void drawDiscordOnlyIcon(DrawContext context, int x, int y) {
-        for (int[] p : DISCORD_ONLY_PIXELS) context.fill(x + p[0], y + p[1], x + p[2], y + p[3], DISCORD_ONLY_COLOR);
-    }
-
-    private static void drawMakerTag(DrawContext context, net.minecraft.client.font.TextRenderer font, int x, int y, int w) {
-        context.drawTextWithShadow(font, MAKER_LABEL, x + MAKER_PAD, y + 1, MAKER_COLOR);
-    }
-
-    private static List<Text> broadcastTooltip(PublicRoomBrowser.RoomEntry r) {
-        List<Text> lines = new java.util.ArrayList<>();
-        lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.title"));
-        lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.body").formatted(net.minecraft.util.Formatting.GRAY));
-        List<String> streamers = kfc.udp.core.config.P2PConfig.streamerTagsOf(r.channel());
-        if (streamers.isEmpty()) {
-            lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.streamers_none"));
-            return lines;
-        }
-        lines.add(Text.translatable("instant-p2p.room_list.broadcast_tip.streamers"));
-        boolean known = kfc.udp.core.room.Roles.isLoaded();
-        for (String name : streamers) {
-            var line = Text.literal(" · " + name);
-            if (known) {
-                boolean linked = kfc.udp.core.room.Roles.isLinkedStreamerChannel(name);
-                line.append("  ").append(Text.translatable(linked
-                                ? "instant-p2p.room_list.broadcast_tip.verified" : "instant-p2p.room_list.broadcast_tip.unverified")
-                        .formatted(linked ? net.minecraft.util.Formatting.GREEN : net.minecraft.util.Formatting.GRAY));
-            }
-            lines.add(line);
-        }
-        return lines;
-    }
-    //?}
-
-    // 바닐라 버튼 클릭음 — 위젯이 아니라 직접 그린 버튼(차단 x, 팝업 확인/취소 등)은 소리를 안 내서 따로 튼다.
-    // 정적 도우미가 1.21.2(ClickableWidget.playClickSound)·26.x(AbstractWidget.playButtonClickSound)에서 생겼고,
-    // 그 전은 바닐라 버튼이 하던 대로 직접 재생한다.
-    //? if >=26.1 {
-    /*public static void playClick() {
-        net.minecraft.client.gui.components.AbstractWidget.playButtonClickSound(
-                net.minecraft.client.Minecraft.getInstance().getSoundManager());
-    }
-    *///?}
-    //? if >=1.21.2 <26.1 {
-    public static void playClick() {
-        net.minecraft.client.gui.widget.ClickableWidget.playClickSound(
-                net.minecraft.client.MinecraftClient.getInstance().getSoundManager());
-    }
-    //?}
-    //? if <1.21.2 {
-    /*public static void playClick() {
-        net.minecraft.client.MinecraftClient.getInstance().getSoundManager().play(
-                net.minecraft.client.sound.PositionedSoundInstance.master(net.minecraft.sound.SoundEvents.UI_BUTTON_CLICK, 1.0F));
-    }
-    *///?}
-
-    // 스프라이트 한 장 그리기(ConfirmPopup 버튼 등) — API가 1.21.2·1.21.6·26.x에서 바뀌어 넷으로 나눈다.
-    //? if >=26.1 {
-    /*public static void drawSprite(GuiGraphicsExtractor context, String sprite, int x, int y, int w, int h) {
-        context.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.resources.Identifier.withDefaultNamespace(sprite), x, y, w, h);
-    }
-    *///?}
-    //? if >=1.21.6 <26.1 {
-    /*public static void drawSprite(DrawContext context, String sprite, int x, int y, int w, int h) {
-        context.drawGuiTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.util.Identifier.ofVanilla(sprite), x, y, w, h);
-    }
-    *///?}
-    //? if >=1.21.2 <1.21.6 {
-    public static void drawSprite(DrawContext context, String sprite, int x, int y, int w, int h) {
-        context.drawGuiTexture(net.minecraft.client.render.RenderLayer::getGuiTextured,
-                net.minecraft.util.Identifier.ofVanilla(sprite), x, y, w, h);
-    }
-    //?}
-    //? if <1.21.2 {
-    /*public static void drawSprite(DrawContext context, String sprite, int x, int y, int w, int h) {
-        context.drawGuiTexture(net.minecraft.util.Identifier.ofVanilla(sprite), x, y, w, h);
-    }
-    *///?}
-
-    // 텍스처 한 장(texW×texH 를 w×h 에 바둑판으로 — 탭 줄의 머리 구분선·메뉴 바탕) — 그리는 API 가 1.21.2·1.21.6·26.x 에서
-    // 바뀌어 넷으로 나눈다(RoomWizardScreen.Gfx 의 구분선 그리기와 같은 호출).
-    //? if >=26.1 {
-    /*static void drawTexture(GuiGraphicsExtractor context, String texture, int x, int y, int w, int h, int texW, int texH) {
-        context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.resources.Identifier.withDefaultNamespace(texture), x, y, 0f, 0f, w, h, texW, texH);
-    }
-
-    static void drawIcon16(GuiGraphicsExtractor context, String texture, int x, int y) {
-        drawTexture(context, texture, x, y, 16, 16, 16, 16);
-    }
-    *///?}
-    //? if >=1.21.6 <26.1 {
-    /*static void drawTexture(DrawContext context, String texture, int x, int y, int w, int h, int texW, int texH) {
-        context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, w, h, texW, texH);
-    }
-    *///?}
-    //? if >=1.21.2 <1.21.6 {
-    static void drawTexture(DrawContext context, String texture, int x, int y, int w, int h, int texW, int texH) {
-        context.drawTexture(net.minecraft.client.render.RenderLayer::getGuiTextured,
-                net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, w, h, texW, texH);
-    }
-    //?}
-    //? if <1.21.2 {
-    /*static void drawTexture(DrawContext context, String texture, int x, int y, int w, int h, int texW, int texH) {
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        context.drawTexture(net.minecraft.util.Identifier.ofVanilla(texture), x, y, 0f, 0f, w, h, texW, texH);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-    }
-    *///?}
-
-    // 16×16 텍스처 한 장(아래 줄 [규칙·약관] 버튼의 책 그림 = 바닐라 책 아이템 그림).
-    //? if <26.1 {
-    static void drawIcon16(DrawContext context, String texture, int x, int y) {
-        drawTexture(context, texture, x, y, 16, 16, 16, 16);
-    }
-    //?}
-
-    // 가로 스크롤바 — 바닐라 서버 목록의 세로 스크롤바 스프라이트(widget/scroller[_background], 6px 폭 nine-slice)를
-    // 6×len 세로로 그린 뒤 시계 방향 90° 돌려 len×6 가로로 눕힌다. 행렬 API가 1.21.6(MatrixStack → Matrix3x2fStack)에서,
-    // 스프라이트 API가 1.21.2·1.21.6·26.x에서 바뀌어 넷으로 나눈다. 차단 목록 화면도 같이 쓴다.
-    //? if >=26.1 {
-    /*static void drawHScroller(GuiGraphicsExtractor context, String sprite, int x, int y, int len) {
-        context.pose().pushMatrix();
-        context.pose().translate(x + len, y);
-        context.pose().rotate((float) (Math.PI / 2));
-        context.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.resources.Identifier.withDefaultNamespace(sprite), 0, 0, SCROLLBAR_W, len);
-        context.pose().popMatrix();
-    }
-    *///?}
-    //? if >=1.21.6 <26.1 {
-    /*static void drawHScroller(DrawContext context, String sprite, int x, int y, int len) {
-        context.getMatrices().pushMatrix();
-        context.getMatrices().translate(x + len, y);
-        context.getMatrices().rotate((float) (Math.PI / 2));
-        context.drawGuiTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.util.Identifier.ofVanilla(sprite), 0, 0, SCROLLBAR_W, len);
-        context.getMatrices().popMatrix();
-    }
-    *///?}
-    //? if >=1.21.2 <1.21.6 {
-    static void drawHScroller(DrawContext context, String sprite, int x, int y, int len) {
-        context.getMatrices().push();
-        context.getMatrices().translate(x + len, y, 0);
-        context.getMatrices().multiply(new org.joml.Quaternionf().rotationZ((float) (Math.PI / 2)));
-        context.drawGuiTexture(net.minecraft.client.render.RenderLayer::getGuiTextured,
-                net.minecraft.util.Identifier.ofVanilla(sprite), 0, 0, SCROLLBAR_W, len);
-        context.getMatrices().pop();
-    }
-    //?}
-    //? if <1.21.2 {
-    /*static void drawHScroller(DrawContext context, String sprite, int x, int y, int len) {
-        context.getMatrices().push();
-        context.getMatrices().translate(x + len, y, 0);
-        context.getMatrices().multiply(new org.joml.Quaternionf().rotationZ((float) (Math.PI / 2)));
-        context.drawGuiTexture(net.minecraft.util.Identifier.ofVanilla(sprite), 0, 0, SCROLLBAR_W, len);
-        context.getMatrices().pop();
-    }
-    *///?}
-
-    //? if <26.1 {
-    private static Text pingTooltip(PublicRoomBrowser.RoomEntry r) {
-        long ping = r.estimatedPingMs();
-        return ping < 0 ? Text.translatable("multiplayer.status.pinging")
-                : Text.translatable("multiplayer.status.ping", ping);
-    }
-
     //?}
 
     // ESC 는 메인 메뉴로 바로 간다 — 이 화면은 멀티플레이 화면의 한 탭이라 부모(서버 목록)로 가면 ESC 를 두 번 눌러야 나간다.

@@ -244,7 +244,7 @@ public abstract class DocScreen extends Screen {
         for (int i = this.hits.size() - 1; i >= 0; i--) {
             Hit h = this.hits.get(i);
             if (!h.contains(x, y)) continue;
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             h.action().run();
             return true;
         }

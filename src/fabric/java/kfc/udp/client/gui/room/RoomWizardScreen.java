@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.client.gui.GuiDraw;
 
 import kfc.udp.client.gui.ConfirmPopup;
 import kfc.udp.client.gui.consent.PublicConsent;
@@ -499,7 +500,7 @@ public class RoomWizardScreen extends Screen {
         for (int i = this.hits.size() - 1; i >= 0; i--) {
             Hit h = this.hits.get(i);
             if (!h.contains(x, y)) continue;
-            if (h.sound()) RoomListScreen.playClick();
+            if (h.sound()) GuiDraw.playClick();
             h.action().run();
             return true;
         }
@@ -1067,7 +1068,7 @@ public class RoomWizardScreen extends Screen {
         }
 
         public void sprite(String id, int x, int y, int w, int h) {
-            RoomListScreen.drawSprite(this.ctx, id, x, y, w, h);
+            GuiDraw.drawSprite(this.ctx, id, x, y, w, h);
         }
 
         // 바닐라 목록 화면(옵션·서버 목록)과 같은 본문 바탕 — 목록 배경 텍스처(스크롤을 따라 같이 움직임)와 위아래 구분선.
@@ -1211,7 +1212,7 @@ public class RoomWizardScreen extends Screen {
         }
 
         public void sprite(String id, int x, int y, int w, int h) {
-            RoomListScreen.drawSprite(this.ctx, id, x, y, w, h);
+            GuiDraw.drawSprite(this.ctx, id, x, y, w, h);
         }
 
         // 바닐라 목록 화면(옵션·서버 목록)과 같은 본문 바탕 — 목록 배경 텍스처(스크롤을 따라 같이 움직임)와 위아래 구분선.

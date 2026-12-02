@@ -22,7 +22,9 @@ import net.minecraft.text.Text;
 import java.util.List;
 import java.util.Objects;
 
+import static kfc.udp.client.gui.GuiDraw.*;
 import static kfc.udp.client.gui.room.RoomListScreen.*;
+import static kfc.udp.client.gui.room.RoomRowIcons.*;
 
 /**
  * 방 목록 화면(RoomListScreen)의 "차단 목록" 버튼으로 연다. 차단(=밴)한 플레이어의

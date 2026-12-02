@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.safety;
+import kfc.udp.client.gui.GuiDraw;
 
 import kfc.udp.client.gui.room.RoomListScreen;
 
@@ -146,13 +147,13 @@ public class RelayNoticeScreen extends Screen {
 
     private void handleClick(double mouseX, double mouseY) {
         if (this.hit(this.bigX, this.bigY, BIG_W, BIG_H, mouseX, mouseY)) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.onDontShowAgain();
         } else if (this.hit(this.primaryX, this.btnY, BTN_W, BTN_H, mouseX, mouseY)) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.onPrimary();
         } else if (this.hit(this.secondaryX, this.btnY, BTN_W, BTN_H, mouseX, mouseY)) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.onSecondary();
         }
     }
@@ -278,7 +279,7 @@ public class RelayNoticeScreen extends Screen {
     }
 
     private void button(GuiGraphicsExtractor context, Font font, int bx, int by, int bw, int bh, String label, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(context, this.hit(bx, by, bw, bh, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, by, bw, bh);
+        GuiDraw.drawSprite(context, this.hit(bx, by, bw, bh, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, by, bw, bh);
         context.text(font, label, bx + (bw - font.width(label)) / 2, by + (bh - 8) / 2, TEXT_COLOR);
     }
 
@@ -337,7 +338,7 @@ public class RelayNoticeScreen extends Screen {
     }
 
     private void button(DrawContext context, TextRenderer font, int bx, int by, int bw, int bh, String label, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(context, this.hit(bx, by, bw, bh, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, by, bw, bh);
+        GuiDraw.drawSprite(context, this.hit(bx, by, bw, bh, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, by, bw, bh);
         context.drawTextWithShadow(font, label, bx + (bw - font.getWidth(label)) / 2, by + (bh - 8) / 2, TEXT_COLOR);
     }
 

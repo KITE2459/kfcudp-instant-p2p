@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.safety;
+import kfc.udp.client.gui.GuiDraw;
 
 import kfc.udp.client.gui.ConfirmPopup;
 import kfc.udp.client.gui.room.CustomRoomScreen;
@@ -224,15 +225,15 @@ public class SafetyWarningScreen extends Screen {
     private void handleClick(double mouseX, double mouseY) {
         if (this.showCheckbox && this.hitCheckbox(mouseX, mouseY)) {
             this.dontShowAgain = !this.dontShowAgain;
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
         } else if (this.hitButton(this.okX, mouseX, mouseY)) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.onAcceptClicked();
         } else if (this.extraKey != null && this.hitButton(this.extraX, mouseX, mouseY)) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.onExtra.accept(this);
         } else if (this.hitButton(this.cancelX, mouseX, mouseY)) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.onCancel();
         }
     }
@@ -335,13 +336,13 @@ public class SafetyWarningScreen extends Screen {
     }
 
     private void drawCheckbox(GuiGraphicsExtractor context, Font font, int y) {
-        RoomListScreen.drawSprite(context, this.dontShowAgain ? CHECKBOX_SELECTED_SPRITE : CHECKBOX_SPRITE,
+        GuiDraw.drawSprite(context, this.dontShowAgain ? CHECKBOX_SELECTED_SPRITE : CHECKBOX_SPRITE,
                 this.checkboxX, y, BOX_SIZE, BOX_SIZE);
         context.text(font, this.checkboxLabel, this.checkboxX + BOX_SIZE + BOX_LABEL_GAP, y + BOX_LABEL_Y_OFFSET, 0xFFFFFFFF);
     }
 
     private void button(GuiGraphicsExtractor context, Font font, int bx, String label, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(context, this.hitButton(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, this.btnW, BTN_H);
+        GuiDraw.drawSprite(context, this.hitButton(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, this.btnW, BTN_H);
         context.text(font, label, bx + (this.btnW - font.width(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
     }
 
@@ -416,13 +417,13 @@ public class SafetyWarningScreen extends Screen {
     }
 
     private void drawCheckbox(DrawContext context, TextRenderer font, int y) {
-        RoomListScreen.drawSprite(context, this.dontShowAgain ? CHECKBOX_SELECTED_SPRITE : CHECKBOX_SPRITE,
+        GuiDraw.drawSprite(context, this.dontShowAgain ? CHECKBOX_SELECTED_SPRITE : CHECKBOX_SPRITE,
                 this.checkboxX, y, BOX_SIZE, BOX_SIZE);
         context.drawTextWithShadow(font, this.checkboxLabel, this.checkboxX + BOX_SIZE + BOX_LABEL_GAP, y + BOX_LABEL_Y_OFFSET, 0xFFFFFFFF);
     }
 
     private void button(DrawContext context, TextRenderer font, int bx, String label, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(context, this.hitButton(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, this.btnW, BTN_H);
+        GuiDraw.drawSprite(context, this.hitButton(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, this.btnW, BTN_H);
         context.drawTextWithShadow(font, label, bx + (this.btnW - font.getWidth(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
     }
 

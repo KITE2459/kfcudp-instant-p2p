@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.client.gui.GuiDraw;
 
 import kfc.udp.client.gui.safety.SafetyWarningScreen;
 
@@ -1168,9 +1169,9 @@ public class CustomRoomScreen extends Screen {
         context.fill(cx - 155, LIST_LINE_Y, cx + 155, LIST_LINE_Y + 1, DIVIDER_COLOR);
         context.fill(0, this.divider2Y, this.width, this.divider2Y + 1, DIVIDER_COLOR);
         if (this.hasScrollbar()) {
-            RoomListScreen.drawSprite(context, "widget/scroller_background", this.sbX(), LIST_Y, RoomListScreen.SCROLLBAR_W, this.sbH());
+            GuiDraw.drawSprite(context, "widget/scroller_background", this.sbX(), LIST_Y, RoomListScreen.SCROLLBAR_W, this.sbH());
             int[] t = this.sbThumb();
-            RoomListScreen.drawSprite(context, "widget/scroller", this.sbX(), t[0], RoomListScreen.SCROLLBAR_W, t[1]);
+            GuiDraw.drawSprite(context, "widget/scroller", this.sbX(), t[0], RoomListScreen.SCROLLBAR_W, t[1]);
         }
     }
     *///?} else {
@@ -1189,9 +1190,9 @@ public class CustomRoomScreen extends Screen {
         context.fill(cx - 155, LIST_LINE_Y, cx + 155, LIST_LINE_Y + 1, DIVIDER_COLOR);
         context.fill(0, this.divider2Y, this.width, this.divider2Y + 1, DIVIDER_COLOR);
         if (this.hasScrollbar()) {
-            RoomListScreen.drawSprite(context, "widget/scroller_background", this.sbX(), LIST_Y, RoomListScreen.SCROLLBAR_W, this.sbH());
+            GuiDraw.drawSprite(context, "widget/scroller_background", this.sbX(), LIST_Y, RoomListScreen.SCROLLBAR_W, this.sbH());
             int[] t = this.sbThumb();
-            RoomListScreen.drawSprite(context, "widget/scroller", this.sbX(), t[0], RoomListScreen.SCROLLBAR_W, t[1]);
+            GuiDraw.drawSprite(context, "widget/scroller", this.sbX(), t[0], RoomListScreen.SCROLLBAR_W, t[1]);
         }
     }
     //?}

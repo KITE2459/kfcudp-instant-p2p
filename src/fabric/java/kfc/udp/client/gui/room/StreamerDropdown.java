@@ -1,4 +1,5 @@
 package kfc.udp.client.gui.room;
+import kfc.udp.client.gui.GuiDraw;
 
 import kfc.udp.client.gui.ConfirmPopup;
 
@@ -201,7 +202,7 @@ final class StreamerDropdown {
         int idx = y >= this.rowsTop ? this.first + (int) ((y - this.rowsTop) / ROW_H) : -1;
         if (!onBar && idx >= this.first && idx < this.first + this.shown && idx < this.rows.size()
                 && !this.isAdded.test(this.rows.get(idx).name())) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.choose(idx);
         }
         return true;

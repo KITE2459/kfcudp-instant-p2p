@@ -80,10 +80,10 @@ public final class ConfirmPopup {
 
     public void mouseClicked(double mouseX, double mouseY) {
         if (this.hit(this.okX, mouseX, mouseY)) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.confirm();
         } else if (this.hit(this.cancelX, mouseX, mouseY)) {
-            RoomListScreen.playClick();
+            GuiDraw.playClick();
             this.onConfirm = null;
         }
     }
@@ -197,7 +197,7 @@ public final class ConfirmPopup {
     }
 
     private void button(GuiGraphicsExtractor ctx, Font font, int bx, String label, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(ctx, this.hit(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, BTN_W, BTN_H);
+        GuiDraw.drawSprite(ctx, this.hit(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, BTN_W, BTN_H);
         ctx.text(font, label, bx + (BTN_W - font.width(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
     }
     *///?} else {
@@ -270,7 +270,7 @@ public final class ConfirmPopup {
     }
 
     private void button(DrawContext ctx, TextRenderer font, int bx, String label, int mouseX, int mouseY) {
-        RoomListScreen.drawSprite(ctx, this.hit(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, BTN_W, BTN_H);
+        GuiDraw.drawSprite(ctx, this.hit(bx, mouseX, mouseY) ? "widget/button_highlighted" : "widget/button", bx, this.btnY, BTN_W, BTN_H);
         ctx.drawTextWithShadow(font, label, bx + (BTN_W - font.getWidth(label)) / 2, this.btnY + (BTN_H - 8) / 2, 0xFFFFFFFF);
     }
     //?}
