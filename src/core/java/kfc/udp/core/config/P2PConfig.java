@@ -196,37 +196,7 @@ public final class P2PConfig {
         return o != null && o.has("relayOnly") && o.get("relayOnly").getAsBoolean();
     }
 
-    /**
-     * 안전 경고 문구의 개정 번호 — 문구를 크게 바꿀 때 올리면, 이미 "다시 보지 않기"를 누른 사람에게도 새 문구가
-     * 한 번 다시 뜬다. (1 = 개정 번호가 없던 첫 문구, 2 = 개인정보·기록 보관 안내 추가)
-     */
-    private static final int SAFETY_WARNING_REV = 6;
-
-    /** 커스텀 방 생성·접속 전에 뜨는 안전 경고 팝업의 "다시 보지 않기" — 기본은 매번 뜬다. */
-    private static volatile boolean safetyWarningDismissed = loadSafetyWarningDismissed();
-
-    public static boolean isSafetyWarningDismissed() {
-        return safetyWarningDismissed;
-    }
-
-    public static void setSafetyWarningDismissed(boolean value) {
-        if (safetyWarningDismissed == value) return;
-        safetyWarningDismissed = value;
-        updateSettingsFile(o -> {
-            o.addProperty("safetyWarningDismissed", value);
-            o.addProperty("safetyWarningRev", SAFETY_WARNING_REV); // 어느 문구를 보고 껐는지
-        });
-    }
-
-    private static boolean loadSafetyWarningDismissed() {
-        JsonObject o = readSettingsFile();
-        // 개정 번호가 없거나 낮으면(옛 문구를 보고 끈 사람) 새 문구를 한 번 다시 보여 준다.
-        return o != null && o.has("safetyWarningDismissed") && o.get("safetyWarningDismissed").getAsBoolean()
-                && o.has("safetyWarningRev") && o.get("safetyWarningRev").getAsInt() >= SAFETY_WARNING_REV;
-    }
-
-    /** 방송 비허용 방에 접속하려 할 때 뜨는 확인 팝업의 "다시 보지 않기" — 기본은 매번 뜬다.
-     * safetyWarningDismissed와는 별개(하나를 껐다고 다른 하나까지 같이 안 뜨면 안 된다). */
+    /** 방송 비허용 방에 접속하려 할 때 뜨는 확인 팝업의 "다시 보지 않기" — 기본은 매번 뜬다. */
     private static volatile boolean broadcastJoinWarningDismissed = loadBroadcastJoinWarningDismissed();
 
     public static boolean isBroadcastJoinWarningDismissed() {
@@ -676,15 +646,6 @@ public final class P2PConfig {
         if (!and || channels.size() <= 1) return channels;
         return List.of(channels.stream().map(c -> c.toLowerCase(java.util.Locale.ROOT)).sorted()
                 .collect(java.util.stream.Collectors.joining(String.valueOf(AND_SEPARATOR))));
-    }
-
-    /** lobby 접속·공지에 쓰는 실제 채널 — 규칙을 적용한 채널 목록에 스트리머 채널이 있으면 and/or와 무관하게 하나 더 붙는다(항상 or). */
-    public static List<String> getEffectiveChannels() {
-        List<String> eff = effectiveChannels(channels, channelAnd);
-        if (streamerChannels.isEmpty()) return eff;
-        List<String> out = new ArrayList<>(eff);
-        for (String s : streamerChannels) if (out.stream().noneMatch(s::equalsIgnoreCase)) out.add(s);
-        return List.copyOf(out);
     }
 
     /** 이 방이 내게 보이는지 — 방장의 실제 채널과 내 실제 채널이 하나라도 겹치면. 대소문자 구분 없음.

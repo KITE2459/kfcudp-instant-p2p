@@ -110,17 +110,11 @@ public final class PublicRoomBrowser {
      * 안내하는 쪽이 더 나쁘다.
      */
     private static volatile String serverMode = "on";
-    private static volatile String serverNotice = "";
 
     /** 서버가 공방을 열어 두고 있는지. */
     public static boolean publicRoomsEnabled() {
         // roles: 역할이 있는 사람만 방을 열 수 있을 뿐 목록은 열려 있다 — 방이 없어도 "닫혀 있다"가 아니라 "방이 없다"
         return "on".equals(serverMode) || "roles".equals(serverMode);
-    }
-
-    /** 서버가 함께 내려준 안내(비어 있을 수 있다). */
-    public static String serverNotice() {
-        return serverNotice;
     }
 
     /** 토큰을 확보하는 길에 같이 물어본다 — 이미 별도 스레드다(start 주석). */
@@ -136,8 +130,6 @@ public final class PublicRoomBrowser {
             String mode = SignalingMsg.field(res.body(), "mode");
             if (mode == null || mode.isBlank()) return;
             serverMode = mode;
-            String n = SignalingMsg.field(res.body(), "notice");
-            serverNotice = n != null ? n : "";
             if (!"on".equals(mode)) LOG.debug("[public] 서버가 공개 방 목록을 제한 중이다 (mode={})", mode);
         } catch (Exception e) {
             LOG.debug("[public] 공방 상태 확인 실패(무시): {}", e.getMessage());

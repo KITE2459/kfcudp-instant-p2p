@@ -394,11 +394,6 @@ public final class BanList {
         if (realIp != null) connectionTypeByIp.put(realIp, usesRelay);
     }
 
-    /** IP로 직접 조회 — QuicHost의 재확인(recheck) 로그에서 이전 값과 비교할 때 사용. */
-    public static Boolean connectionTypeOfIp(String realIp) {
-        return realIp != null ? connectionTypeByIp.get(realIp) : null;
-    }
-
     /** 참여 메시지에 (직결 통신)/(중계 통신) 접미사를 붙일 때 사용. null이면 QUIC 터널이 아니거나 아직 모름. */
     public static Boolean connectionTypeOf(UUID uuid) {
         java.util.function.Supplier<Boolean> type = uuidToType.get(uuid);

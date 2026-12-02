@@ -73,3 +73,5 @@ siphash — ~650KB, pure Java, no natives) into the mod jar, stripping signature
 read **`runtimeClasspath`**, not `compileClasspath`: kwik's POM puts agent15/hkdf/siphash in runtime scope,
 and missing them only shows up in-game as `NoClassDefFoundError`. Keep both build files in sync.
 kwik is **LGPL-3.0** (the mod itself is MIT since 1.4.1; releases up to 1.4.1 were CC0).
+
+**Decided not to do (2026-12): compile 1.21.x with Mojang names too.** Measured: it removes ~2,250 duplicated lines (Yarn side outside gui ≈1,900 + mixins ≈360; branch blocks 431 → ~280), but the Yarn gui (~2,730 lines) must be *translated*, not deleted (1.21.x keeps the old drawing API; 26.x has `GuiGraphicsExtractor` and new input events), and mixin refmaps, NeoForge `NeoRemap` and all 17 versions need re-verification. Revisit if 1.21.x support is cut or the gui is reworked.

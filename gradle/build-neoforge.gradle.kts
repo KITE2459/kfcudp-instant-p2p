@@ -1,6 +1,6 @@
 // NeoForge 노드 전용 빌드스크립트 — settings.gradle.kts 의 vers("<버전>-neoforge", "<버전>").buildscript() 로 지정됨.
 // Fabric 노드(build-26x.gradle.kts)와 같은 src/ 를 쓴다. 다른 점:
-//   · NeoForge 는 클라이언트·서버가 한 소스 세트 — src/client 와 src/main 을 main 하나로 합쳐 컴파일한다(클라이언트 클래스는 서버에서 로드되지 않게 진입점이 가른다)
+//   · NeoForge 는 클라이언트·서버가 한 소스 세트 — src/fabric·src/neoforge 를 한 소스 세트로 컴파일한다(클라이언트 클래스는 서버에서 로드되지 않게 진입점이 가른다)
 //   · Fabric API 를 부르는 코드는 src/neoforge/java 의 같은 이름(net.fabricmc.*) 호환 클래스가 받아 NeoForge 이벤트로 잇는다
 //   · fabric.mod.json·Fabric 진입점은 빼고 META-INF/neoforge.mods.toml 을 쓴다
 // 26.x 는 난독화가 없어(Mojang 이름) Fabric 노드와 같은 소스·같은 이름으로 컴파일된다.
