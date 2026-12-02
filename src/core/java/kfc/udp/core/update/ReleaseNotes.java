@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import kfc.udp.core.PublicRoomIds;
 import kfc.udp.core.signaling.ModVersionCheck;
 import kfc.udp.core.util.L10n;
 import org.slf4j.Logger;
@@ -58,12 +59,33 @@ public final class ReleaseNotes {
             if (in == null) return List.of();
             JsonElement root = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             if (root.isJsonObject() && root.getAsJsonObject().has("versions") && root.getAsJsonObject().get("versions").isJsonArray()) {
-                return parse(root.getAsJsonObject().getAsJsonArray("versions"));
+                return withCompatLine(parse(root.getAsJsonObject().getAsJsonArray("versions")));
             }
         } catch (Exception e) {
             LOG.warn("[update] changelog.json 을 읽지 못했다: {}", e.toString());
         }
         return List.of();
+    }
+
+    /**
+     * 첫 줄에 "a.b.x간에 공방이 호환됩니다"를 버전에서 만들어 붙인다(1.8 부터) — 노트 원본에는 쓰지 않는다. 서버 매니페스트의 notes 에는 릴리스 때
+     * tools/release-notes.jq 가 같은 문장을 붙여 두므로, 여기는 jar 안 노트에만 쓴다.
+     */
+    static List<Entry> withCompatLine(List<Entry> entries) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : entries) {
+            if (ModVersionCheck.compare(e.version(), "1.8") < 0) {
+                out.add(e);
+                continue;
+            }
+            String line = PublicRoomIds.compatVersion(e.version()) + ".x";
+            List<String> ko = new ArrayList<>(List.of("**" + line + "간에 공방이 호환됩니다.**"));
+            ko.addAll(e.ko());
+            List<String> en = new ArrayList<>(List.of("**Public rooms are compatible across " + line + ".**"));
+            en.addAll(e.en());
+            out.add(new Entry(e.version(), e.date(), ko, en));
+        }
+        return out;
     }
 
     /**

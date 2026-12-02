@@ -56,9 +56,10 @@ jobs:
         working-directory: versions/all
         run: |
           jar="instant-p2p-$VERSION.jar"
+          jq -f ../../tools/release-notes.jq ../../resources/assets/instant-p2p/changelog.json > release-notes.json
           jq -cn --arg v "$VERSION" --arg url "/dl/$jar" \
             --arg sha "$(sha256sum "$jar" | cut -d' ' -f1)" --argjson size "$(stat -c%s "$jar")" \
-            --slurpfile cl ../../resources/assets/instant-p2p/changelog.json \
+            --slurpfile cl release-notes.json \
             '{schema: 1, version: $v, url: $url, sha256: $sha, size: $size, notes: $cl[0].versions[:50]}' > update-manifest.json
       - name: draft release
         env:
