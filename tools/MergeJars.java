@@ -396,7 +396,11 @@ public class MergeJars {
                 mf.write(b);
                 m.put("META-INF/MANIFEST.MF", b.toByteArray());
             }
-            for (JarEntry e; (e = in.getNextJarEntry()) != null; ) m.put(e.getName(), in.readAllBytes());
+            for (JarEntry e; (e = in.getNextJarEntry()) != null; ) {
+                byte[] data = in.readAllBytes();
+                // 개발 자동 시험(DevAuto)은 개발 환경에서만 일한다 — 묶음마다 복제되는 클래스라 배포 jar 에서는 뺀다(부르는 쪽이 클래스가 없어도 넘어간다)
+                if (!e.getName().startsWith("kfc/udp/client/DevAuto")) m.put(e.getName(), data);
+            }
         }
         return m;
     }

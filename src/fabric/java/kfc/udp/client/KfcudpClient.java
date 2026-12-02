@@ -125,7 +125,7 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.client.room.SessionRosterEvents.register();
         kfc.udp.client.chatguard.ChatContextEvents.register();
         kfc.udp.client.update.UpdateNotifier.register(); // 새 버전 알림: 채팅 [업데이트] 명령·10분 주기 확인
-        DevAuto.register(); // 개발 환경에서만, -Dkfcudp.dev.auto=host 일 때만 일한다
+        try { DevAuto.register(); } catch (NoClassDefFoundError ignored) { } // 개발 환경에서 -Dkfcudp.dev.auto 를 줄 때만 일한다 — 배포 jar 에는 이 클래스가 없다
 
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             // 앞 화면이 타이틀이었는지 먼저 받아 두고 이 화면으로 바꾼다 — 아래 분기가 일찍 return 해도 늘 갱신된다.
@@ -385,7 +385,7 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.client.room.SessionRosterEvents.register();
         kfc.udp.client.chatguard.ChatContextEvents.register();
         kfc.udp.client.update.UpdateNotifier.register(); // 새 버전 알림: 채팅 [업데이트] 명령·10분 주기 확인
-        DevAuto.register(); // 개발 환경에서만, -Dkfcudp.dev.auto=host 일 때만 일한다
+        try { DevAuto.register(); } catch (NoClassDefFoundError ignored) { } // 개발 환경에서 -Dkfcudp.dev.auto 를 줄 때만 일한다 — 배포 jar 에는 이 클래스가 없다
 
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             // 앞 화면이 타이틀이었는지 먼저 받아 두고 이 화면으로 바꾼다 — 아래 분기가 일찍 return 해도 늘 갱신된다.

@@ -886,43 +886,18 @@ public class CustomRoomScreen extends Screen {
     }
 
     private void validateMaxPlayers(String text) {
-        try {
-            int v = Integer.parseInt(text.trim());
-            if (v >= MIN_PLAYERS && v <= MAX_PLAYERS) {
-                this.maxPlayers = v;
-                if (this.maxPlayersField != null)
-                    //? if >=26.1 {
-                    /*this.maxPlayersField.setTextColor(0xFFFFFFFF);
-                    *///?} else {
-                    this.maxPlayersField.setEditableColor(0xFFFFFFFF);
-                    //?}
-                if (this.startButton != null)
-                    this.startButton.active = true;
-                this.refreshSettingsApplyButton();
-            } else {
-                if (this.maxPlayersField != null)
-                    //? if >=26.1 {
-                    /*this.maxPlayersField.setTextColor(INVALID_COLOR);
-                    *///?} else {
-                    this.maxPlayersField.setEditableColor(INVALID_COLOR);
-                    //?}
-                if (this.startButton != null)
-                    this.startButton.active = false;
-                if (this.settingsApplyButton != null)
-                    this.settingsApplyButton.active = false;
-            }
-        } catch (NumberFormatException e) {
-            if (this.maxPlayersField != null)
-                //? if >=26.1 {
-                /*this.maxPlayersField.setTextColor(INVALID_COLOR);
-                *///?} else {
-                this.maxPlayersField.setEditableColor(INVALID_COLOR);
-                //?}
-            if (this.startButton != null)
-                this.startButton.active = false;
-            if (this.settingsApplyButton != null)
-                this.settingsApplyButton.active = false;
-        }
+        int v = kfc.udp.core.room.HostRoom.parseMaxPlayers(text);
+        boolean ok = v > 0;
+        if (ok) this.maxPlayers = v;
+        if (this.maxPlayersField != null)
+            //? if >=26.1 {
+            /*this.maxPlayersField.setTextColor(ok ? 0xFFFFFFFF : INVALID_COLOR);
+            *///?} else {
+            this.maxPlayersField.setEditableColor(ok ? 0xFFFFFFFF : INVALID_COLOR);
+            //?}
+        if (this.startButton != null) this.startButton.active = ok;
+        if (ok) this.refreshSettingsApplyButton();
+        else if (this.settingsApplyButton != null) this.settingsApplyButton.active = false;
     }
 
     /** 방송 허용 체크박스를 만든다(초기 배치용 selected=this.allowBroadcast와, 경고 팝업 취소 시
