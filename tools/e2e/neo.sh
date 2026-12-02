@@ -29,7 +29,7 @@ if [ "$ROLE" = neo-guest ]; then
   check "NeoForge 쪽 오류 없음" lacks "$NL" "NoClassDefFound|NullPointer|ClassCast|AbstractMethod|IllegalAccess|InvalidInjection|Mixin.*(fail|error)|FATAL|방 칸 누르기 실패"
 else
   neo_dir; NL=$R/logs/latest.log;
-  write_settings $R/config/instant-p2p '{"lastSeenVersion":"1.7.5"}'
+  write_settings $R/config/instant-p2p '{"lastSeenVersion":"'$MODVER'"}'
   neo_run -PrunDir=run -PquickPlay=FlatTest -PdevName=$HOSTN "-PvmArgs=-Xmx1200M -Dkfcudp.dev.auto=host -Dkfcudp.dev.public=true -XX:-UseBASE64Intrinsics"
   for i in $(seq 1 150); do
     has "$NL" "dev-auto\] invite=[A-Z0-9]{10}" && break

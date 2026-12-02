@@ -21,7 +21,7 @@ run_case() { # 이름 방장설정json 방장-D인자 접속자설정json
 }
 
 # 1) 정원이 찬 방 + 접속자는 supporter + 방송 비허용 → 정원 팝업 → 방송 팝업 → 입장
-run_case "정원 특권 + 방송 비허용" '{"lastSeenVersion":"1.7.5","allowBroadcast":false}' "-Dkfcudp.dev.max=1" '{"lastSeenVersion":"1.7.5"}'
+run_case "정원 특권 + 방송 비허용" '{"lastSeenVersion":"'$MODVER'","allowBroadcast":false}' "-Dkfcudp.dev.max=1" '{"lastSeenVersion":"'$MODVER'"}'
 check "정원 경고 팝업이 뜸" has "$GL" "SafetyWarningScreen heading=.*Notice"
 check "방송 경고 팝업이 뜸" has "$GL" "SafetyWarningScreen heading=.*Note!"
 check "정원 팝업이 방송 팝업보다 먼저" before "$GL" "heading=.*Notice" "heading=.*Note!"
@@ -29,7 +29,7 @@ check "확인한 뒤 방장 쪽에 입장함" has "$HL" "KITE2459Player4.*joined
 check "오류 없음" lacks "$GL" "NoClassDefFound|NullPointer|ClassCast|IllegalAccess|방 칸 누르기 실패"
 
 # 2) 디스코드 전용 방 → 연동 화면이 뜨고 입장하지 않음
-run_case "디스코드 전용" '{"lastSeenVersion":"1.7.5","discordOnly":true}' "" '{"lastSeenVersion":"1.7.5","broadcastJoinWarningDismissed":true,"capacityBypassWarningDismissed":true}'
+run_case "디스코드 전용" '{"lastSeenVersion":"'$MODVER'","discordOnly":true}' "" '{"lastSeenVersion":"'$MODVER'","broadcastJoinWarningDismissed":true,"capacityBypassWarningDismissed":true}'
 check "디스코드 연동 화면이 뜸" has "$GL" "화면 DiscordLinkScreen"
 check "방장 쪽에 입장하지 않음" lacks "$HL" "KITE2459Player4.*joined the game"
 check "오류 없음" lacks "$GL" "NoClassDefFound|NullPointer|ClassCast|IllegalAccess|방 칸 누르기 실패"

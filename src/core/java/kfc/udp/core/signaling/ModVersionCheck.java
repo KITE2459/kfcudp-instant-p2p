@@ -44,7 +44,7 @@ public final class ModVersionCheck {
     /** 이번 게임에서 서버의 답을 한 번이라도 받았는가. */
     private static volatile boolean answered = false;
 
-    /** 앞 세 자리가 내 버전과 같은가(1.7.4.x 사이) — 호환되는 패치라 게임 중에는 알리지 않는다. */
+    /** 앞 두 자리가 내 버전과 같은가(1.8.x 사이) — 호환되는 패치라 게임 중에는 알리지 않는다. */
     public static boolean isPatchOnly(String version) {
         return kfc.udp.core.PublicRoomIds.compatVersion(version).equals(kfc.udp.core.PublicRoomIds.compatVersion(P2PConfig.MOD_VERSION));
     }

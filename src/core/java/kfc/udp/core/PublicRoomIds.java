@@ -30,10 +30,13 @@ public final class PublicRoomIds {
         return sha256Prefix8(compatVersion(modVersion));
     }
 
-    /** 공방이 서로 보이는 기준 — 앞 세 자리만("1.7.4.1" → "1.7.4"). 네 번째 자리는 호환이 같은 마이너 패치다. */
+    /**
+     * 공방이 서로 보이는 기준 — 앞 두 자리만("1.8.1" → "1.8"). 버전은 릴리스.메인.마이너(1.8부터): 셋째 자리(화면 수정·버그 핫픽스)는 호환이 같고,
+     * 둘째 자리가 올라가면 갈라진다.
+     */
     public static String compatVersion(String v) {
         String[] p = v.split("\\.");
-        return p.length <= 3 ? v : String.join(".", java.util.Arrays.copyOf(p, 3));
+        return p.length <= 2 ? v : String.join(".", java.util.Arrays.copyOf(p, 2));
     }
 
     private static String sha256Prefix8(String s) {

@@ -17,7 +17,7 @@ class PatchNoticeTest {
 
     @Test
     void 켠_뒤에_알게_된_패치는_무시하고_마이너_이상은_받는다() {
-        P2PConfig.initVersions("26.3", "1.7.5");
+        P2PConfig.initVersions("26.3", "1.8");
         String line = PublicRoomIds.compatVersion(P2PConfig.MOD_VERSION);
         assertTrue(ModVersionCheck.isPatchOnly(line + ".9"));
         assertFalse(ModVersionCheck.ignore(false, line + ".9"), "켤 때의 첫 답은 반영한다");

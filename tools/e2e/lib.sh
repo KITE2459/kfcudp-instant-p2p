@@ -69,7 +69,8 @@ start_guest() {
 shot() { powershell.exe -NoProfile -File "$(cygpath -w "$E2E_DIR/shot.ps1")" -Out "$1" -Name $GUESTN >/dev/null 2>&1; }
 # 접속자 설정 파일을 쓴다: guest_settings <프로젝트> '<json>'
 # 설정은 start_host/start_guest 가 쓴다 — 안 정하면 기본값으로 덮어써서 앞선 시험의 설정(discordOnly 등)이 새지 않게 한다.
-DEFAULT_SET='{"lastSeenVersion":"1.7.5","broadcastJoinWarningDismissed":true,"capacityBypassWarningDismissed":true}'
+MODVER=$(sed -n 's/^mod\.version *= *"\(.*\)".*/\1/p' "$ROOT/stonecutter.properties.toml") # lastSeenVersion 을 지금 버전으로 두어야 "달라진 점" 화면이 시험을 가로막지 않는다
+DEFAULT_SET='{"lastSeenVersion":"'$MODVER'","broadcastJoinWarningDismissed":true,"capacityBypassWarningDismissed":true}'
 guest_settings() { GUEST_SET=$2; }
 host_settings() { HOST_SET=$2; }
 write_settings() { mkdir -p "$1"; echo "$2" > "$1/settings.json"; }

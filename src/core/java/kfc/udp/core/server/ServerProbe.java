@@ -36,7 +36,7 @@ public final class ServerProbe {
 
         ServerPlatform platform = new ServerPlatform() {
             @Override public String name() { return "probe"; }
-            @Override public String modVersion() { return System.getProperty("kfcudp.modversion", "1.7.4"); }
+            @Override public String modVersion() { return System.getProperty("kfcudp.modversion", "1.8"); }
             @Override public String mcVersion() { return System.getProperty("kfcudp.mcversion", "probe"); }
             @Override public Path configDir() { return dir; }
             @Override public String defaultTarget() { return target; }
