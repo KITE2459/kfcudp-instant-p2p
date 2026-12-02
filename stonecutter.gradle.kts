@@ -174,13 +174,16 @@ val mergeJars by tasks.registering {
         val modVersion = Regex("""mod\.version\s*=\s*"([^"]+)"""")
             .find(root.resolve("stonecutter.properties.toml").readText())!!.groupValues[1]
         val java = File(System.getProperty("java.home"), "bin/java").absolutePath
-        val out = root.resolve("versions/all/instant-p2p-$modVersion.jar")
+        val devJar = project.hasProperty("devJar") // ./gradlew mergeJars -PdevJar : DevAuto 를 남긴 시험용 통합 jar(versions/dev/) — 배포 jar 와 섞이지 않는다
+        val out = if (devJar) root.resolve("versions/dev/instant-p2p-$modVersion-dev.jar") else root.resolve("versions/all/instant-p2p-$modVersion.jar")
+        out.parentFile.mkdirs()
         val inputs = versions.map { v -> "$v=" + perVersion.get().asFile.resolve("instant-p2p-$v-$modVersion.jar").absolutePath } +
                 neoMcVersions.map { v -> "neo:$v=" + perVersion.get().asFile.resolve("instant-p2p-neoforge-$v-$modVersion.jar").absolutePath } +
                 listOf("paper", "velocity").map { m -> "+" + root.resolve("src/$m/build/libs/instant-p2p-$m.jar").absolutePath }
-        val p = ProcessBuilder(listOf(java, "-cp", toolCp.resolve().joinToString(File.pathSeparator),
-                root.resolve("tools/MergeJars.java").absolutePath, out.absolutePath) + inputs)
-            .inheritIO().start()
+        val pb = ProcessBuilder(listOf(java, "-cp", toolCp.resolve().joinToString(File.pathSeparator),
+                root.resolve("tools/MergeJars.java").absolutePath, out.absolutePath) + inputs).inheritIO()
+        if (devJar) pb.environment()["KFCUDP_KEEP_DEVAUTO"] = "1"
+        val p = pb.start()
         check(p.waitFor() == 0) { "통합 jar 병합 실패" }
         println("통합 jar: ${out.absolutePath}")
         // 서버 client-policy.json 의 builds 에 넣는 값 — 배포할 바로 이 파일의 SHA-256 (BuildProof 가 같은 값을 계산해 보낸다)

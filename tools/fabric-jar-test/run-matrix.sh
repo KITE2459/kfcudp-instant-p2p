@@ -24,6 +24,7 @@ cat > $D/settings.gradle.kts <<'EOF'
 pluginManagement { repositories { mavenCentral(); gradlePluginPortal(); maven("https://maven.fabricmc.net/") } }
 rootProject.name = "fjt"
 EOF
+PASSN=0; FAILN=0
 for V in $VERS; do
   YARN=$(prop $V yarn); FAPI=$(prop $V fapi)
   echo "##### $V (yarn=$YARN fapi=$FAPI)" >> $OUT
@@ -68,9 +69,11 @@ EOF
   sleep 8
   L=$D/run/logs/latest.log
   echo "  모드: $(grep -a 'instant-p2p 1\.' $L | head -1 | tr -d '\t')" >> $OUT
+  grep -aq 'instant-p2p 1\.' $L && ! grep -aqE 'FATAL|Mixin.*(fail|error)|InvalidInjection|Critical injection|NoClassDef|NoSuchMethod' $L && ! grep -aq 'BUILD FAILED' /tmp/fjt-client.log && { echo "  PASS $V" >> $OUT; PASSN=$((PASSN+1)); } || { echo "  FAIL $V" >> $OUT; FAILN=$((FAILN+1)); } # 모드가 로드됐고 오류 줄이 없으면 통과
   echo "  오류: $(grep -aE 'FATAL|Mixin.*(fail|error)|InvalidInjection|Critical injection|NoClassDef|NoSuchMethod' $L | cut -c1-160 | head -3 | tr '\n' ' ') $(grep -a 'BUILD FAILED' /tmp/fjt-client.log | head -1)" >> $OUT
   echo "  그룹: $(grep -aoE 'instant-p2p\.g[0-9]\.[a-z]+\.mixins' $D/run/logs/debug.log 2>/dev/null | sort -u | tr '\n' ' ')" >> $OUT
   kill_all
 done
 $SSH 'cd /home/opc/instant-p2p-test && cp offline-hosts.json.snap-fj offline-hosts.json && sudo systemctl restart mc-signaling-test' && echo restored >> $OUT
+echo "== $PASSN 통과, $FAILN 실패 ==" >> $OUT
 echo FJTDONE >> $OUT

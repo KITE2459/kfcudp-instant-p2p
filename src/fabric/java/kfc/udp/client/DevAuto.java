@@ -108,7 +108,12 @@ public final class DevAuto {
         } else if (MODE.startsWith("roomjoin:")) { // 방 목록 화면을 열고 그 코드의 방 칸을 더블클릭한 것처럼 눌러 JoinChecks 를 거쳐 들어간다 — 화면에 시험용 입구를 두지 않으려고 리플렉션으로 누른다
             String code = MODE.substring(9).trim();
             waitTicks = 300;
+            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> actTicks = 160);
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                if (actTicks > 0 && --actTicks == 0 && (!SAY.isEmpty() || !CMD.isEmpty())) { // 들어온 뒤 채팅·명령어(join: 모드와 같다)
+                    LOG.info("[dev-auto] 채팅·명령어를 보낸다");
+                    act(client, SAY.isEmpty() ? null : SAY, CMD.isEmpty() ? null : CMD);
+                }
                 if (waitTicks > 0 && --waitTicks == 0) {
                     LOG.info("[dev-auto] 방 목록 화면을 열고 {} 칸을 누른다", code);
                     kfc.udp.client.gui.consent.PublicConsent.agreeForDev(kfc.udp.client.room.HostCallbacks::devOpenRoomList);
@@ -118,6 +123,7 @@ public final class DevAuto {
                     rowTries -= 20;
                     if (clickRow(kfc.udp.client.room.McClient.kfcudp$currentScreen(client), code)) rowTries = 0;
                 }
+                watchScreen(kfc.udp.client.room.McClient.kfcudp$currentScreen(client));
             });
         } else if (MODE.startsWith("screen:")) { // 화면 하나를 열어 둔다(wizard·terms) — 모양을 스크린샷으로 볼 때
             waitTicks = 300;
@@ -145,6 +151,34 @@ public final class DevAuto {
             });
         }
     }
+    private static Object lastScreen;
+    private static int watchTick;
+
+    /** 화면이 바뀔 때마다 이름(경고 팝업이면 제목 키도)을 로그로 남기고, -Dkfcudp.dev.confirm=true 면 경고 팝업의 "계속"을 눌러 준다 — 시험이 어느 팝업이 떴는지 글로 확인한다. */
+    private static void watchScreen(Object screen) {
+        if (screen == null || ++watchTick % 10 != 0) return;
+        String name = screen.getClass().getSimpleName();
+        if (screen == lastScreen) return;
+        String extra = "";
+        try {
+            if (name.equals("SafetyWarningScreen")) {
+                var h = screen.getClass().getDeclaredField("heading");
+                h.setAccessible(true);
+                extra = " heading=" + h.get(screen);
+                if (Boolean.getBoolean("kfcudp.dev.confirm")) {
+                    var ok = screen.getClass().getDeclaredMethod("onAcceptClicked");
+                    ok.setAccessible(true);
+                    ok.invoke(screen);
+                    extra += " (계속 누름)";
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            extra = " (읽기 실패 " + e + ")";
+        }
+        lastScreen = screen;
+        LOG.info("[dev-auto] 화면 {}{}", name, extra);
+    }
+
     /** 방 목록 화면(RoomListScreen)에서 그 코드의 칸을 더블클릭처럼 두 번 누른다(리플렉션). 눌렀으면 true. */
     private static boolean clickRow(Object screen, String code) {
         try {

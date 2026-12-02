@@ -142,7 +142,7 @@ public final class HostCallbacks {
         Minecraft c = Minecraft.getInstance();
         // 개발 계정은 정품 인증을 못 받으니 방의 마크 서버가 인증을 요구하지 않게 한다(접속자도 개발 계정이라 "Invalid session" 으로 거절되던 것) — 개발 환경 전용
         if (c.getSingleplayerServer() != null) { c.getSingleplayerServer().setUsesAuthentication(false); c.getSingleplayerServer().getPlayerList().getPlayers().forEach(p -> p.setGameMode(GameType.CREATIVE)); } // 개발 테스트는 크리에이티브(몹에게 죽지 않게)
-        startCustomRoom(c, GameType.CREATIVE, 4, false, Boolean.getBoolean("kfcudp.dev.public"), "dev-test"); // -Dkfcudp.dev.public=true 면 공개 방(공방)으로
+        startCustomRoom(c, GameType.CREATIVE, Integer.getInteger("kfcudp.dev.max", 4), false, Boolean.getBoolean("kfcudp.dev.public"), System.getProperty("kfcudp.dev.title", "dev-test")); // -Dkfcudp.dev.public=true 면 공개 방(공방)으로, -Dkfcudp.dev.max=N 이면 최대 인원 N
     }
 
     // 구버전 안내를 채팅에 한 번 띄운다(월드 안일 때만 보인다) — UpdateNotifier 가 부른다.
@@ -227,7 +227,7 @@ public final class HostCallbacks {
         MinecraftClient c = MinecraftClient.getInstance();
         // 개발 계정은 정품 인증을 못 받으니 방의 마크 서버가 인증을 요구하지 않게 한다(접속자도 개발 계정이라 "Invalid session" 으로 거절되던 것) — 개발 환경 전용
         if (c.getServer() != null) { c.getServer().setOnlineMode(false); c.getServer().getPlayerManager().getPlayerList().forEach(p -> p.changeGameMode(GameMode.CREATIVE)); } // 개발 테스트는 크리에이티브(몹에게 죽지 않게)
-        startCustomRoom(c, GameMode.CREATIVE, 4, false, Boolean.getBoolean("kfcudp.dev.public"), "dev-test"); // -Dkfcudp.dev.public=true 면 공개 방(공방)으로
+        startCustomRoom(c, GameMode.CREATIVE, Integer.getInteger("kfcudp.dev.max", 4), false, Boolean.getBoolean("kfcudp.dev.public"), System.getProperty("kfcudp.dev.title", "dev-test")); // -Dkfcudp.dev.public=true 면 공개 방(공방)으로, -Dkfcudp.dev.max=N 이면 최대 인원 N
     }
 
     /** 구버전 안내를 채팅에 한 번 띄운다(월드 안일 때만 보인다) — UpdateNotifier 가 부른다. */
