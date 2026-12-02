@@ -5,7 +5,7 @@
       "date": "",
       "ko": [
         "**1.8.x 버전끼리 호환됩니다.** 앞 두 자리(1.8)가 같으면 같은 공개 방을 보고 함께 들어갈 수 있습니다. 1.7.x 와는 별개입니다.",
-        "**버전 번호**가 `릴리스.메인.마이너`로 바뀝니다. 화면 수정과 버그 고침은 마지막 자리(1.8.1, 1.8.2 …)에 담습니다.",
+        "**버전 번호**가 릴리스.메인.마이너로 바뀝니다. 화면 수정과 버그 고침은 마지막 자리(1.8.1, 1.8.2 …)에 담습니다.",
         "**방 목록 화면**에 **[뒤로]** 버튼이 생겼고 아래 버튼들의 줄과 끝을 맞췄습니다. 방이 **한 줄 더** 보입니다(GUI 크기 4, 1080p 기준 4줄).",
         "**NeoForge**에서도 쓸 수 있습니다(마인크래프트 1.21~26.3). 같은 jar 파일 하나가 Fabric과 NeoForge 모두에서 동작하고, 방 만들기·초대 코드 접속·차단 등 기능은 Fabric과 같습니다. Fabric 방과 NeoForge 방 사이의 접속도 됩니다.",
         "**접속자의 신고/차단** 버튼이 방장과 같은 자리(오른쪽 위)로 옮겨졌습니다.",
@@ -15,7 +15,7 @@
       ],
       "en": [
         "**Compatible across 1.8.x.** Versions whose first two parts match (1.8) see and join the same public rooms. 1.7.x is separate.",
-        "**Version numbers** are now `release.main.minor`. Screen fixes and bug fixes go in the last part (1.8.1, 1.8.2 …).",
+        "**Version numbers** are now release.main.minor. Screen fixes and bug fixes go in the last part (1.8.1, 1.8.2 …).",
         "The **room list** has a **Back** button with the bottom buttons lined up to it, and shows **one more row** (4 rows at GUI scale 4 on 1080p).",
         "Now works on **NeoForge** (Minecraft 1.21–26.3). One jar runs on both Fabric and NeoForge with the same features: creating rooms, joining by invite code, blocking and more. Fabric and NeoForge rooms can join each other.",
         "The **Report / Block** button for guests moved to the same spot as the host's (top right).",
