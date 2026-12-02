@@ -212,7 +212,7 @@ public final class RoomHosting {
                                        boolean publicRoom, String title) {
     //?}
         if (client.player == null) return;
-        if (!kfc.udp.client.gui.consent.PublicConsent.hasAll()) return; // 이용 동의서에 동의한 계정만 방을 연다(초대코드 방 포함 — 화면 밖 경로까지 막는다)
+        if (!kfc.udp.core.consent.ConsentStore.hasAll()) return; // 이용 동의서에 동의한 계정만 방을 연다(초대코드 방 포함 — 화면 밖 경로까지 막는다)
         // 방송인이면 중계 통신 강제 안내를 먼저 띄운다 — 계속하면 같은 인자로 다시 불리고, 그때는 여기를 그냥 지난다.
         if (kfc.udp.client.gui.safety.RelayNoticeScreen.gate(kfcudp$currentScreen(client),
                 () -> startCustomRoom(client, gameMode, maxPlayers, allowCheats, publicRoom, title))) return;
@@ -253,7 +253,7 @@ public final class RoomHosting {
                                      boolean publicRoom, String title) {
     //?}
         if (client.player == null) return;
-        if (!kfc.udp.client.gui.consent.PublicConsent.hasAll()) return; // 이용 동의서에 동의한 계정만 방을 연다(초대코드 방 포함 — 화면 밖 경로까지 막는다)
+        if (!kfc.udp.core.consent.ConsentStore.hasAll()) return; // 이용 동의서에 동의한 계정만 방을 연다(초대코드 방 포함 — 화면 밖 경로까지 막는다)
         IntegratedServer server = kfcudp$hostServer(client);
         if (server == null) return;
 
@@ -300,16 +300,11 @@ public final class RoomHosting {
         } catch (Exception e) {
             LOG.error("[instant-p2p] Failed to start host: {}", e.getMessage(), e);
             // 랑데부 서버가 방장 연결을 거절한 경우 — 401 정품 인증 안 됨, 403 차단된 계정.
-            String m = String.valueOf(e.getMessage());
-            kfcudp$tell(client, P2PBanManager.msgKey(m.contains(" 401") ? "instant-p2p.msg.host_need_premium"
-                    : m.contains(" 426") ? "instant-p2p.msg.host_outdated"
-                    : m.contains(" 403") ? "instant-p2p.msg.host_restricted" : "instant-p2p.msg.host_failed"));
+            kfcudp$tell(client, P2PBanManager.msgKey(HostNotices.startFailureKey(e.getMessage())));
             return;
         }
         // 방 제목을 비워뒀으면 "Room - 방장 닉네임" — 초대 코드는 목록·채팅에 드러나지 않게 쓰지 않는다.
-        if (publicRoom && title.isEmpty()) {
-            title = "Room - " + client.player.getName().getString();
-        }
+        title = titleOrDefault(publicRoom, title, client.player.getName().getString());
         // 새로 여는 방이라 게스트는 아직 없다(startCustomRoom이 방장만 남을 때까지
         // 기다렸다가 여기로 옴) — activeGuestCount 필드 선언부 주석 참고.
         activeGuestCount = 0;
@@ -417,21 +412,12 @@ public final class RoomHosting {
         // 스팸 걱정 없이 디바운스 없이 바로 반영한다 — 예전엔 인원 변경과 같은
         // 디바운스(최대 5초) 경로를 타서 제목은 즉시 바뀌는데 정원만 늦게(또는
         // 그 사이 또 바뀌면 아예 안) 반영되는 것처럼 보였다.
-        if (publicRoom && title.isEmpty()) {
-            title = "Room - " + client.player.getName().getString();
-        }
+        title = titleOrDefault(publicRoom, title, client.player.getName().getString());
         // 채널도 제목/정원과 마찬가지로 "적용" 버튼 전용 경로로만 여기 들어오므로
         // 스팸 걱정 없이 바로 반영한다 — 예전엔 채널만 바뀐 경우를 안 쳐서, 초대 코드를
         // 재생성(방 재시작)해야만 새 채널이 실제 공지에 반영되는 것처럼 보였다.
         String channel = kfc.udp.core.config.P2PConfig.getChannelKey();
-        boolean publicChanged = publicRoom != activePublicRoom
-                || (publicRoom && !title.equals(activeTitle))
-                || (publicRoom && maxPlayers != oldMaxPlayers)
-                || (publicRoom && !channel.equals(activeChannel))
-                // 방송 허용만 바뀐 경우도 여기서 같이 재공지한다 — 안 그러면 태그가 안 바뀐 옛 값 그대로
-                // 남아서, 다음 접속자 입/퇴장으로 저절로 재공지될 때까지 접속자 목록의 방송 필터가
-                // 낡은 상태를 계속 보여준다.
-                || (publicRoom && allowBroadcastChanged);
+        boolean publicChanged = announceChanged(publicRoom, title, maxPlayers, channel, allowBroadcastChanged, oldMaxPlayers);
         if (publicChanged) {
             if (publicRoom) {
                 // publishPublicRoom(=PublicRoomAnnouncer.publish)이 방 코드·채널이 그대로면 재접속 없이
@@ -546,21 +532,12 @@ public final class RoomHosting {
         // 스팸 걱정 없이 디바운스 없이 바로 반영한다 — 예전엔 인원 변경과 같은
         // 디바운스(최대 5초) 경로를 타서 제목은 즉시 바뀌는데 정원만 늦게(또는
         // 그 사이 또 바뀌면 아예 안) 반영되는 것처럼 보였다.
-        if (publicRoom && title.isEmpty()) {
-            title = "Room - " + client.player.getName().getString();
-        }
+        title = titleOrDefault(publicRoom, title, client.player.getName().getString());
         // 채널도 제목/정원과 마찬가지로 "적용" 버튼 전용 경로로만 여기 들어오므로
         // 스팸 걱정 없이 바로 반영한다 — 예전엔 채널만 바뀐 경우를 안 쳐서, 초대 코드를
         // 재생성(방 재시작)해야만 새 채널이 실제 공지에 반영되는 것처럼 보였다.
         String channel = kfc.udp.core.config.P2PConfig.getChannelKey();
-        boolean publicChanged = publicRoom != activePublicRoom
-                || (publicRoom && !title.equals(activeTitle))
-                || (publicRoom && maxPlayers != oldMaxPlayers)
-                || (publicRoom && !channel.equals(activeChannel))
-                // 방송 허용만 바뀐 경우도 여기서 같이 재공지한다 — 안 그러면 태그가 안 바뀐 옛 값 그대로
-                // 남아서, 다음 접속자 입/퇴장으로 저절로 재공지될 때까지 접속자 목록의 방송 필터가
-                // 낡은 상태를 계속 보여준다.
-                || (publicRoom && allowBroadcastChanged);
+        boolean publicChanged = announceChanged(publicRoom, title, maxPlayers, channel, allowBroadcastChanged, oldMaxPlayers);
         if (publicChanged) {
             if (publicRoom) {
                 // publishPublicRoom(=PublicRoomAnnouncer.publish)이 방 코드·채널이 그대로면 재접속 없이
@@ -758,11 +735,7 @@ public final class RoomHosting {
             });
         }
         activeGameMode = kfcudp$defaultGameMode();
-        activeMaxPlayers = 8;
-        activeAllowCheats = false;
-        activePublicRoom = false;
-        activeTitle = null;
-        activeChannel = "";
+        resetOptions();
     }
 
     public static void cancelInvite(IntegratedServer explicitServer, boolean waitForClose) {

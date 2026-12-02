@@ -3,8 +3,6 @@ package kfc.udp.client.chatguard;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.context.CommandContextBuilder;
 
-import java.util.Locale;
-import java.util.Set;
 
 /**
  * {@code /execute as <방장> run op …} 처럼 명령을 다른 개체로 감싸 실행하는 우회를 읽는 도구.
@@ -13,9 +11,6 @@ import java.util.Set;
  * 같은 이유로 {@code /execute … run say} 로 감싼 채팅성 명령도 채팅과 같은 규칙(도배·보호 규칙)을 거친다. 게임 타입을 쓰지 않는다(Brigadier 만).
  */
 public final class CommandForge {
-
-    private static final Set<String> PRIVILEGED = Set.of(
-            "op", "deop", "admit", "deny", "unadmit", "ban", "ban-ip", "pardon", "pardon-ip", "kick", "whitelist");
 
     private CommandForge() {}
 
@@ -33,13 +28,4 @@ public final class CommandForge {
         return pr.getContext().getLastChild().getSource();
     }
 
-    /** 방장 전용으로 취급하는 명령인가(명령 이름만 본다). */
-    public static boolean isPrivileged(String command) {
-        String c = command.strip();
-        if (c.startsWith("/")) c = c.substring(1);
-        int sp = c.indexOf(' ');
-        String head = (sp < 0 ? c : c.substring(0, sp)).toLowerCase(Locale.ROOT);
-        if (head.startsWith("minecraft:")) head = head.substring("minecraft:".length());
-        return PRIVILEGED.contains(head);
-    }
 }

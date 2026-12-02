@@ -341,10 +341,7 @@ public class KfcudpClient implements ClientModInitializer {
         ChatHideSync.register();
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            guestRoomMaxPlayers = 0;
-            guestHostUuid = null;
-            guestAllowBroadcast = false;
-            guestStreamerChannel = "";
+            reset();
             warnedBlockedPlayers.clear();
             // 커스텀 방 접속자 세션이었으면, 다음에 뜰 바닐라 멀티플레이 화면을
             // RoomListScreen으로 바꿔치기하도록 표시해 둔다(AFTER_INIT에서 소비).
@@ -590,10 +587,7 @@ public class KfcudpClient implements ClientModInitializer {
         ChatHideSync.register();
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            guestRoomMaxPlayers = 0;
-            guestHostUuid = null;
-            guestAllowBroadcast = false;
-            guestStreamerChannel = "";
+            reset();
             warnedBlockedPlayers.clear();
             // 커스텀 방 접속자 세션이었으면, 다음에 뜰 바닐라 멀티플레이 화면을
             // RoomListScreen으로 바꿔치기하도록 표시해 둔다(AFTER_INIT에서 소비).

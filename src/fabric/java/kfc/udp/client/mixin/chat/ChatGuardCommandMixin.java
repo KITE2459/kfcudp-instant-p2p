@@ -32,7 +32,7 @@ public abstract class ChatGuardCommandMixin {
         // 명령 블록처럼 플레이어가 아닌 소스(개체 없음)가 /execute as <방장> 으로 감싸는 것도 같다. 서버 콘솔의 평범한 명령(개체 없음 → 개체 없음)은 영향이 없다.
         String eff = CommandForge.effective(parseResults, command);
         net.minecraft.world.entity.Entity lastEntity = ((CommandSourceStack) CommandForge.lastSource(parseResults)).getEntity();
-        if (CommandForge.isPrivileged(eff) && lastEntity != null && lastEntity != root.getEntity()) {
+        if (kfc.udp.core.chatguard.CommandNames.isPrivileged(eff) && lastEntity != null && lastEntity != root.getEntity()) {
             ci.cancel();
             return;
         }
@@ -53,7 +53,7 @@ public abstract class ChatGuardCommandMixin {
         // 명령 블록처럼 플레이어가 아닌 소스(개체 없음)가 /execute as <방장> 으로 감싸는 것도 같다. 서버 콘솔의 평범한 명령(개체 없음 → 개체 없음)은 영향이 없다.
         String eff = CommandForge.effective(parseResults, command);
         net.minecraft.entity.Entity lastEntity = ((ServerCommandSource) CommandForge.lastSource(parseResults)).getEntity();
-        if (CommandForge.isPrivileged(eff) && lastEntity != null && lastEntity != root.getEntity()) {
+        if (kfc.udp.core.chatguard.CommandNames.isPrivileged(eff) && lastEntity != null && lastEntity != root.getEntity()) {
             ci.cancel();
             return;
         }

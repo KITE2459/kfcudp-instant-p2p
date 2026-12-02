@@ -644,18 +644,16 @@ public class BlockedPlayersScreen extends Screen {
 
     /** 썸의 가로 위치·폭 — {x, width}. 최소 10px은 남겨 손으로 집을 수 있게 한다. */
     private int[] scrollbarThumb() {
-        int total = this.totalCols();
-        int thumbW = Math.max(10, this.listW() * this.cols / total);
-        int maxCol = Math.max(1, total - this.cols);
-        return new int[]{this.listX() + (this.listW() - thumbW) * this.scrollCol / maxCol, thumbW};
+        kfc.udp.core.ui.Scrollbar bar = this.scrollbar();
+        return new int[]{bar.thumbStart(), bar.thumbLength()};
+    }
+
+    private kfc.udp.core.ui.Scrollbar scrollbar() {
+        return new kfc.udp.core.ui.Scrollbar(this.listX(), this.listW(), this.totalCols(), this.cols, this.scrollCol);
     }
 
     private void scrollToTrackX(double mouseX) {
-        int maxCol = this.totalCols() - this.cols;
-        if (maxCol <= 0) return;
-        int thumbW = this.scrollbarThumb()[1];
-        double rel = (mouseX - this.listX() - thumbW / 2.0) / (this.listW() - thumbW);
-        int newCol = Math.max(0, Math.min(maxCol, (int) Math.round(rel * maxCol)));
+        int newCol = this.scrollbar().indexAt(mouseX);
         if (newCol != this.scrollCol) {
             this.scrollCol = newCol;
             this.refreshGrid();

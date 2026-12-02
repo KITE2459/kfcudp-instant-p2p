@@ -946,18 +946,13 @@ public class RoomListScreen extends Screen {
 
     /** [필터] 버튼에 붙는 켜 둔 조건 수 — 태그·채널(기본 채널이 아니면), 방송 필터(전체가 아니면), 다른 버전 숨기기. */
     private static int filterCount() {
-        return (kfc.udp.core.config.P2PConfig.seesAllRooms() ? 0 : 1)
-                + (kfc.udp.core.config.P2PConfig.getBroadcastFilter()
-                        != kfc.udp.core.config.P2PConfig.BroadcastFilter.ALL ? 1 : 0)
-                + (kfc.udp.core.config.P2PConfig.isHideOtherVersions() ? 1 : 0);
+        return kfc.udp.core.room.RoomListFilter.activeCount();
     }
 
     /** [조건 초기화]로 풀 수 있는 조건이 걸려 있는지 — 검색어, 방송 필터, 다른 버전 숨기기. 태그·채널은 다른 사람과
      * 맞춰 둔 내 설정이라 여기서 풀지 않는다. */
     private boolean resettableFilterActive() {
-        return !this.searchQuery.isBlank()
-                || kfc.udp.core.config.P2PConfig.getBroadcastFilter() != kfc.udp.core.config.P2PConfig.BroadcastFilter.ALL
-                || kfc.udp.core.config.P2PConfig.isHideOtherVersions();
+        return kfc.udp.core.room.RoomListFilter.resettable(this.searchQuery);
     }
 
     /** [필터] — 보는 조건 창을 연다. 바꾼 값은 바로 저장되고 뒤의 목록이 그 자리에서 다시 걸러진다. */
@@ -1135,15 +1130,13 @@ public class RoomListScreen extends Screen {
      * tagW 는 마지막 줄 끝에 붙는 Maker 표식 폭(없으면 0).
      */
     private String[] titleLines(String title, int w1, int w2, int tagW) {
-        if (this.textW(title) <= w1 - tagW) return new String[]{title, ""};
-        String first = this.trimW(title, w1);
-        int cut = first.length();
-        if (cut >= title.length()) return new String[]{title, ""}; // 제목은 첫 줄에 들어가고 표식만 안 들어간다 — 표식을 둘째 줄로(그리는 쪽이 처리)
-        int sp = first.lastIndexOf(' ');
-        if (sp > cut / 4) { cut = sp; first = title.substring(0, sp); } // 단어 중간에서 끊기지 않게 — 첫 줄 앞쪽 1/4 뒤에 공백이 있으면 거기서 끊는다(공백 없는 한글은 글자 단위)
-        String rest = title.substring(cut).stripLeading();
-        return new String[]{first, this.fitTitle(rest, w2 - tagW)};
+        return kfc.udp.core.ui.TextWrap.twoLines(this.measure, title, w1, w2, tagW);
     }
+
+    private final kfc.udp.core.ui.TextMeasure measure = new kfc.udp.core.ui.TextMeasure() {
+        @Override public int width(String s) { return RoomListScreen.this.textW(s); }
+        @Override public String trim(String s, int w) { return RoomListScreen.this.trimW(s, w); }
+    };
 
     /** 한 화면(rows줄)에 다 들어오면 — 화면에 안 보이는 줄이 생기기 전까지는 — 그리지도, 드래그를 받지도 않는다. */
     private boolean hasScrollbar() {
@@ -1171,20 +1164,17 @@ public class RoomListScreen extends Screen {
 
     /** 썸의 세로 위치·높이 — {y, height}. 줄이 많을수록 짧아지되 최소 10px은 남겨 손으로 집을 수 있게 한다. */
     private int[] scrollbarThumb() {
-        int total = this.totalRows();
-        int trackH = this.trackH();
-        int thumbH = Math.max(10, trackH * this.rows / total);
-        int maxRow = Math.max(1, total - this.rows);
-        return new int[]{this.listTop + (trackH - thumbH) * this.scrollRow / maxRow, thumbH};
+        kfc.udp.core.ui.Scrollbar bar = this.scrollbar();
+        return new int[]{bar.thumbStart(), bar.thumbLength()};
+    }
+
+    private kfc.udp.core.ui.Scrollbar scrollbar() {
+        return new kfc.udp.core.ui.Scrollbar(this.listTop, this.trackH(), this.totalRows(), this.rows, this.scrollRow);
     }
 
     /** 트랙 안의 Y 위치(클릭/드래그)를 scrollRow로 환산 — 썸 중심이 그 Y에 오도록. */
     private void scrollToTrackY(double mouseY) {
-        int maxRow = this.totalRows() - this.rows;
-        if (maxRow <= 0) return;
-        int thumbH = this.scrollbarThumb()[1];
-        double rel = (mouseY - this.listTop - thumbH / 2.0) / (this.trackH() - thumbH);
-        int newRow = Math.max(0, Math.min(maxRow, (int) Math.round(rel * maxRow)));
+        int newRow = this.scrollbar().indexAt(mouseY);
         if (newRow != this.scrollRow) {
             this.scrollRow = newRow;
             this.cleanupRemoved();

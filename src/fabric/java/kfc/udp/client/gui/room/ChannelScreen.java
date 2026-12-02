@@ -251,7 +251,7 @@ public class ChannelScreen extends Screen {
     }
 
     /** 고른 줄의 이름으로 지금 적고 있는 이름을 바꾸고, 아직 자리가 남으면 쉼표를 붙여 다음 이름을 바로 적게 한다. */
-    private void chooseStreamer(StreamerDropdown.Row row) {
+    private void chooseStreamer(kfc.udp.core.streamer.StreamerPicker.Row row) {
         if (row == null || this.isAdded(row.name())) return; // 고를 줄이 없거나(전부 이미 적은 이름) 이미 적은 이름
         String head = this.typedHead();
         boolean more = P2PConfig.parseStreamerChannels(head).size() + 1 < P2PConfig.MAX_STREAMER_CHANNELS;

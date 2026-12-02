@@ -25,7 +25,7 @@ local, gitignored). Broader context: skill `operations-policy`. Server details: 
 - **Chat and whispers are collected in public and invite rooms alike (꼴드, 2026-11-20**, widening the 2026-11-14
   public-only decision) into the host event log, kept 30 days. The AI pre-detection agent still sees only public-room
   stretches, pseudonymised (D11). Terms 5-1/5-3 and consent p1 name it in the shortest form (꼴드: "최대한 요약해서",
-  to avoid backlash); `PublicConsent.REV` stays 4 because REV 4 is not released yet. Judged lines are also kept 30 days
+  to avoid backlash); `ConsentStore.REV` stays 4 because REV 4 is not released yet. Judged lines are also kept 30 days
   as pseudonymised training excerpts for the in-house ML model (꼴드, 2026-11-14); the terms do not name that
   training purpose yet.
 

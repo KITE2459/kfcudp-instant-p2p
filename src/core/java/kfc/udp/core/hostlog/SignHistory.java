@@ -132,7 +132,7 @@ public final class SignHistory {
         return v * v;
     }
 
-    public static String clip(String s) {
+    static String clip(String s) {
         return s.length() > MAX_TEXT ? s.substring(0, MAX_TEXT) : s;
     }
 

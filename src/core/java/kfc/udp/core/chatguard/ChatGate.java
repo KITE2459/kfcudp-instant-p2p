@@ -1,7 +1,6 @@
 package kfc.udp.core.chatguard;
 
 import java.util.ArrayDeque;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -131,20 +130,14 @@ public final class ChatGate {
         lastDelivered.remove(id);
     }
 
-    private static String head(String c) {
-        int sp = c.indexOf(' ');
-        String head = (sp < 0 ? c : c.substring(0, sp)).toLowerCase(Locale.ROOT);
-        return head.startsWith("minecraft:") ? head.substring("minecraft:".length()) : head;
-    }
-
     static boolean isChatLike(String command) {
-        return CHAT_LIKE.contains(head(command.startsWith("/") ? command.substring(1) : command));
+        return CHAT_LIKE.contains(CommandNames.head(command));
     }
 
     /** 명령에서 남에게 보이는 글 부분. */
     static String commandText(String command) {
         String c = command.startsWith("/") ? command.substring(1) : command;
-        String head = head(c);
+        String head = CommandNames.head(c);
         if (head.equals("msg") || head.equals("tell") || head.equals("w")) {
             String[] parts = c.split(" ", 3);
             return parts.length > 2 ? parts[2] : "";

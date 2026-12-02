@@ -76,17 +76,8 @@ public final class HostCallbacks {
     //? if >=26.1 {
     /*public static void onSignalingState(boolean up, String reason) {
         Minecraft c = Minecraft.getInstance();
-        if (!up && reason != null && reason.startsWith("reject:")) { // 서버가 알려 준 사유(제재 등)를 이유와 함께 보여 준다
-            String[] p = reason.split(":");
-            String text = kfc.udp.core.Reject.message("reject=" + p[1] + (p.length > 2 ? " until=" + p[2] : ""));
-            if (text != null) { c.execute(() -> kfcudp$tell(c, Component.literal(text))); return; }
-        }
-        String key = up ? "instant-p2p.msg.signaling_recovered"
-                : "426".equals(reason) ? "instant-p2p.msg.host_outdated"
-                : "403".equals(reason) ? "instant-p2p.msg.host_restricted"
-                : "401".equals(reason) ? "instant-p2p.msg.host_need_premium"
-                : "instant-p2p.msg.signaling_unreachable";
-        c.execute(() -> kfcudp$tell(c, Component.translatable(key)));
+        String text = HostNotices.rejectText(up, reason); // 서버가 알려 준 사유(제재 등)를 이유와 함께 보여 준다
+        c.execute(() -> kfcudp$tell(c, text != null ? Component.literal(text) : Component.translatable(HostNotices.signalingKey(up, reason))));
     }
     // 서버가 방 제목을 걸러냈다 — 목록에 옛 제목이 남아 보이지 않게 공개를 끈다(제목을 고쳐 다시 켜면 된다).
     private static void forcePublicOff() {
@@ -111,10 +102,11 @@ public final class HostCallbacks {
     }
     public static void onServerNotice(String notice) {
         Minecraft c = Minecraft.getInstance();
-        if ("unsigned".equals(notice)) c.execute(() -> kfcudp$tell(c, Component.translatable("instant-p2p.msg.unsigned_unlisted")));
-        if ("title".equals(notice)) c.execute(() -> { forcePublicOff(); kfcudp$tell(c, Component.translatable("instant-p2p.msg.title_blocked")); });
-        if ("quarantine".equals(notice)) c.execute(() -> kfcudp$tell(c, Component.translatable("instant-p2p.msg.room_quarantined")));
-        if ("nolog".equals(notice)) c.execute(() -> kfcudp$tell(c, Component.translatable("instant-p2p.msg.room_nolog")));
+        String key = HostNotices.noticeKey(notice);
+        if (key != null) c.execute(() -> {
+            if ("title".equals(notice)) forcePublicOff();
+            kfcudp$tell(c, Component.translatable(key));
+        });
         if ("update".equals(notice)) kfc.udp.client.update.UpdateNotifier.hint("서버 안내"); // 서버가 재시작됐고 내 모드가 더 낮다 — 서명된 매니페스트를 직접 확인한다
     }
 
@@ -127,6 +119,17 @@ public final class HostCallbacks {
     public static void devOpenPlayers() {
         Minecraft c = Minecraft.getInstance();
         c.execute(() -> c.setScreenAndShow(new kfc.udp.client.gui.room.BlockedPlayersScreen(null, true)));
+    }
+
+    public static void devOpenScreen(String name) {
+        Minecraft c = Minecraft.getInstance();
+        c.execute(() -> {
+            switch (name) {
+                case "wizard" -> c.setScreenAndShow(new kfc.udp.client.gui.room.RoomWizardScreen(null));
+                default -> kfc.udp.client.gui.consent.TermsScreen.open(null, true);
+
+            }
+        });
     }
 
     public static void devJoinRoom(String code) {
@@ -158,17 +161,8 @@ public final class HostCallbacks {
     *///?} else {
     public static void onSignalingState(boolean up, String reason) {
         MinecraftClient c = MinecraftClient.getInstance();
-        if (!up && reason != null && reason.startsWith("reject:")) { // 서버가 알려 준 사유(제재 등)를 이유와 함께 보여 준다
-            String[] p = reason.split(":");
-            String text = kfc.udp.core.Reject.message("reject=" + p[1] + (p.length > 2 ? " until=" + p[2] : ""));
-            if (text != null) { c.execute(() -> kfcudp$tell(c, Text.literal(text))); return; }
-        }
-        String key = up ? "instant-p2p.msg.signaling_recovered"
-                : "426".equals(reason) ? "instant-p2p.msg.host_outdated"
-                : "403".equals(reason) ? "instant-p2p.msg.host_restricted"
-                : "401".equals(reason) ? "instant-p2p.msg.host_need_premium"
-                : "instant-p2p.msg.signaling_unreachable";
-        c.execute(() -> kfcudp$tell(c, Text.translatable(key)));
+        String text = HostNotices.rejectText(up, reason); // 서버가 알려 준 사유(제재 등)를 이유와 함께 보여 준다
+        c.execute(() -> kfcudp$tell(c, text != null ? Text.literal(text) : Text.translatable(HostNotices.signalingKey(up, reason))));
     }
     // 서버가 방 제목을 걸러냈다 — 목록에 옛 제목이 남아 보이지 않게 공개를 끈다(제목을 고쳐 다시 켜면 된다).
     private static void forcePublicOff() {
@@ -193,10 +187,11 @@ public final class HostCallbacks {
     }
     public static void onServerNotice(String notice) {
         MinecraftClient c = MinecraftClient.getInstance();
-        if ("unsigned".equals(notice)) c.execute(() -> kfcudp$tell(c, Text.translatable("instant-p2p.msg.unsigned_unlisted")));
-        if ("title".equals(notice)) c.execute(() -> { forcePublicOff(); kfcudp$tell(c, Text.translatable("instant-p2p.msg.title_blocked")); });
-        if ("quarantine".equals(notice)) c.execute(() -> kfcudp$tell(c, Text.translatable("instant-p2p.msg.room_quarantined")));
-        if ("nolog".equals(notice)) c.execute(() -> kfcudp$tell(c, Text.translatable("instant-p2p.msg.room_nolog")));
+        String key = HostNotices.noticeKey(notice);
+        if (key != null) c.execute(() -> {
+            if ("title".equals(notice)) forcePublicOff();
+            kfcudp$tell(c, Text.translatable(key));
+        });
         if ("update".equals(notice)) kfc.udp.client.update.UpdateNotifier.hint("서버 안내"); // 서버가 재시작됐고 내 모드가 더 낮다 — 서명된 매니페스트를 직접 확인한다
     }
 
@@ -209,6 +204,17 @@ public final class HostCallbacks {
     public static void devOpenPlayers() {
         MinecraftClient c = MinecraftClient.getInstance();
         c.execute(() -> c.setScreen(new kfc.udp.client.gui.room.BlockedPlayersScreen(null, true)));
+    }
+
+    public static void devOpenScreen(String name) {
+        MinecraftClient c = MinecraftClient.getInstance();
+        c.execute(() -> {
+            switch (name) {
+                case "wizard" -> c.setScreen(new kfc.udp.client.gui.room.RoomWizardScreen(null));
+                default -> kfc.udp.client.gui.consent.TermsScreen.open(null, true);
+
+            }
+        });
     }
 
     public static void devJoinRoom(String code) {

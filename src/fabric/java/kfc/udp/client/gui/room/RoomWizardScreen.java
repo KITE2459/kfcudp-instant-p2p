@@ -7,6 +7,8 @@ import kfc.udp.client.gui.safety.SafetyWarningScreen;
 
 import kfc.udp.client.KfcudpClient;
 import kfc.udp.core.config.P2PConfig;
+import kfc.udp.core.room.WizardSteps;
+import kfc.udp.core.room.WizardSteps.Step;
 //? if >=26.1 {
 /*import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -56,7 +58,7 @@ public class RoomWizardScreen extends Screen {
     private static final int CHIP_H = 14, CHIP_GAP = 4, CHIP_TEXT_MAX = 120;
     private static final int STEP_BOX = 13, SUM_ROW_H = 16;
     private static final int SCROLL_STEP = 12;
-    private static final int MIN_PLAYERS = 2, MAX_PLAYERS = 100;
+    private static final int MIN_PLAYERS = kfc.udp.core.room.HostRoom.MIN_PLAYERS, MAX_PLAYERS = kfc.udp.core.room.HostRoom.MAX_PLAYERS;
 
     // ---- 색(ARGB) — 바닐라 글자색(§e 노랑·§b 하늘·§a 초록·§c 빨강)과 다른 화면의 상자색(검정 바탕·A0A0A0 테두리, 칩 303030) ----
     static final int C_FG = 0xFFFFFFFF, C_LABEL = 0xFFE0E0E0, C_MUTED = 0xFFA0A0A0, C_HINT = 0xFF808080, C_DIM = 0xFF707070;
@@ -87,16 +89,6 @@ public class RoomWizardScreen extends Screen {
     private static final int KEY_ENTER = 257, KEY_KP_ENTER = 335, KEY_BACKSPACE = 259, KEY_DOWN = 264;
     private static final GameMode[] MODES = {GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR};
     //?}
-
-    private enum Step {
-        ROOM("room"), TAGS("tags"), STREAMERS("streamers"), GAME("game"), CONFIRM("confirm");
-
-        final String key;
-
-        Step(String key) {
-            this.key = key;
-        }
-    }
 
     /** 넣은 스트리머 — 프로토콜엔 이름만 실린다(P2PConfig.streamerChannels). id 는 검색에서 고른 경우의 동명이인 구분용(직접 입력·기존 설정이면 null). */
     private record Streamer(String name, String id) { }
@@ -168,7 +160,7 @@ public class RoomWizardScreen extends Screen {
     @Override
     protected void init() {
         this.defaultTitle = "Room - " + this.playerName(); // kfc.udp.client.room.RoomHosting.openRoomNow 가 빈 제목 대신 쓰는 이름과 같다
-        this.consentOk = PublicConsent.hasAll();
+        this.consentOk = kfc.udp.core.consent.ConsentStore.hasAll();
         this.titleField = null;
         this.tagField = null;
         this.streamerField = null;
@@ -202,23 +194,15 @@ public class RoomWizardScreen extends Screen {
     // ======================= 단계 이동 =======================
 
     private boolean skipped(Step s) {
-        return s == Step.TAGS && !this.publicRoom;
+        return WizardSteps.skipped(s, this.publicRoom);
     }
 
     private int visibleCount() {
-        int n = 0;
-        for (Step s : Step.values()) if (!this.skipped(s)) n++;
-        return n;
+        return WizardSteps.count(this.publicRoom);
     }
 
     private int visibleIndex() {
-        int n = 0;
-        for (Step s : Step.values()) {
-            if (this.skipped(s)) continue;
-            n++;
-            if (s == this.step) break;
-        }
-        return n;
+        return WizardSteps.index(this.step, this.publicRoom);
     }
 
     private void next() {
@@ -227,20 +211,12 @@ public class RoomWizardScreen extends Screen {
             this.openRoom();
             return;
         }
-        Step n = this.step;
-        do {
-            n = Step.values()[n.ordinal() + 1];
-        } while (this.skipped(n));
-        this.go(n);
+        this.go(WizardSteps.move(this.step, 1, this.publicRoom));
     }
 
     private void prev() {
         if (!this.commitTypedTag()) return;
-        Step p = this.step;
-        do {
-            p = Step.values()[p.ordinal() - 1];
-        } while (this.skipped(p));
-        this.go(p);
+        this.go(WizardSteps.move(this.step, -1, this.publicRoom));
     }
 
     private void go(Step s) {
@@ -371,7 +347,7 @@ public class RoomWizardScreen extends Screen {
     }
 
     // 목록에서 고른 줄을 칩으로 넣는다 — r 이 null 이면 고를 줄이 없었다(전부 이미 넣은 채널).
-    private void chooseStreamer(StreamerDropdown.Row r) {
+    private void chooseStreamer(kfc.udp.core.streamer.StreamerPicker.Row r) {
         if (r == null || this.isAdded(r.name())) {
             this.streamerError = tr("instant-p2p.wizard.streamers.err.dup");
             return;
@@ -395,9 +371,8 @@ public class RoomWizardScreen extends Screen {
     }
 
     private boolean validateMax() {
-        String t = this.maxText.trim();
-        int v = t.matches("\\d{1,3}") ? Integer.parseInt(t) : -1;
-        if (v >= MIN_PLAYERS && v <= MAX_PLAYERS) {
+        int v = kfc.udp.core.room.HostRoom.parseMaxPlayers(this.maxText);
+        if (v > 0) {
             this.maxPlayers = v;
             this.maxError = "";
             return true;
@@ -470,7 +445,7 @@ public class RoomWizardScreen extends Screen {
 
     private void openRoom() {
         // 동의는 이 화면에 들어오기 전에 받았다 — 그사이 서버가 동의 기록을 지운 드문 경우(Reject 의 need-consent)만 여기서 다시 받는다.
-        if (!PublicConsent.hasAll()) {
+        if (!kfc.udp.core.consent.ConsentStore.hasAll()) {
             PublicConsent.ask(this, this::openRoom);
             return;
         }
@@ -944,36 +919,17 @@ public class RoomWizardScreen extends Screen {
     }
 
     // 띄어쓰기 단위로 줄을 나누고("\n" 은 강제 줄바꿈), 한 줄보다 긴 낱말은 글자 단위로 끊는다.
+    private final kfc.udp.core.ui.TextMeasure measure = new kfc.udp.core.ui.TextMeasure() {
+        @Override public int width(String s) { return RoomWizardScreen.this.textW(s); }
+        @Override public String trim(String s, int w) { return RoomWizardScreen.this.trimTo(s, w); }
+    };
+
     private List<String> wrap(String text, int w) {
-        List<String> out = new ArrayList<>();
-        for (String para : text.split("\n", -1)) {
-            StringBuilder line = new StringBuilder();
-            for (String word : para.split(" ")) {
-                String cand = line.length() == 0 ? word : line + " " + word;
-                if (this.textW(cand) <= w) {
-                    line.setLength(0);
-                    line.append(cand);
-                    continue;
-                }
-                if (line.length() > 0) out.add(line.toString());
-                line.setLength(0);
-                String rest = word;
-                while (this.textW(rest) > w) {
-                    String head = this.trimTo(rest, w);
-                    if (head.isEmpty()) head = rest.substring(0, rest.offsetByCodePoints(0, 1));
-                    out.add(head);
-                    rest = rest.substring(head.length());
-                }
-                line.append(rest);
-            }
-            out.add(line.toString());
-        }
-        return out;
+        return kfc.udp.core.ui.TextWrap.words(this.measure, text, w);
     }
 
     private String ellipsis(String s, int w) {
-        if (this.textW(s) <= w) return s;
-        return this.trimTo(s, w - this.textW("…")) + "…";
+        return this.measure.ellipsis(s, w);
     }
 
     static void box(Gfx g, int x, int y, int w, int h, int fill, int border) {

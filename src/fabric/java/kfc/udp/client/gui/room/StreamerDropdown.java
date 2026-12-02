@@ -3,6 +3,8 @@ package kfc.udp.client.gui.room;
 import kfc.udp.client.gui.ConfirmPopup;
 
 import kfc.udp.core.config.P2PConfig;
+import kfc.udp.core.streamer.StreamerPicker;
+import kfc.udp.core.streamer.StreamerPicker.Row;
 import kfc.udp.core.streamer.StreamerSearch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,15 +30,10 @@ import java.util.function.Predicate;
  */
 final class StreamerDropdown {
 
-    /** 검색 목록 한 줄 — direct 면 "직접 입력" 줄(목록에 없는 이름을 그대로 넣는다). */
-    record Row(String name, String id, int sameNameCount, boolean direct) { }
-
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-streamer-drop");
     private static final int ROW_H = 18, HEAD_H = 12, BAR_W = RoomListScreen.SCROLLBAR_W;
     /** 입력을 멈추고 이만큼(틱) 지나면 찾는다 — 실 API 가 붙어도 글자마다 서버에 묻지 않게. */
     private static final int SEARCH_DELAY_TICKS = 3;
-    /** 검색 결과는 이만큼까지 보인다(그 뒤에 "직접 입력" 한 줄). */
-    private static final int MAX_RESULTS = 5;
     // 26.3에서 키 번호 체계가 통째로 바뀌었다(Enter 257 → 40, Esc 256 → 41, ↓ 264 → 81) — 26.x는 바닐라 상수를 그대로 쓴다(ConfirmPopup 과 같다).
     //? if >=26.1 {
     /*private static final int KEY_ENTER = com.mojang.blaze3d.platform.InputConstants.KEY_RETURN,
@@ -142,34 +139,18 @@ final class StreamerDropdown {
     }
 
     private static List<Row> buildRows(String q, List<StreamerSearch.Hit> found) {
-        List<Row> out = new ArrayList<>();
-        for (StreamerSearch.Hit h : found) {
-            if (out.size() >= MAX_RESULTS) break;
-            out.add(new Row(h.channelName(), h.channelId(), h.sameNameCount(), false));
-        }
-        // 목록에 없는 이름도 그대로 넣을 수 있다 — 검색은 모드에 연동한 방송인 채널만 찾아 주므로, 그 밖의 진짜 치지직 채널도 넣을 수 있게. 다듬는 규칙은 설정 저장과 같다.
-        String name = P2PConfig.cleanStreamerChannel(q.startsWith("@") ? q.substring(1) : q);
-        boolean listed = out.stream().anyMatch(r -> P2PConfig.sameStreamerChannel(r.name(), name));
-        if (!name.isEmpty() && !listed) out.add(new Row(name, null, 0, true));
-        return out;
+        return StreamerPicker.rows(q, found);
     }
 
     private int firstSelectable() {
-        for (int i = 0; i < this.rows.size(); i++) if (!this.isAdded.test(this.rows.get(i).name())) return i;
-        return -1;
+        return StreamerPicker.first(this.rows, this.isAdded);
     }
 
     private void moveActive(int dir) {
-        int n = this.rows.size();
-        if (n == 0) return;
-        int i = this.activeRow < 0 ? (dir > 0 ? -1 : 0) : this.activeRow;
-        for (int k = 0; k < n; k++) {
-            i = Math.floorMod(i + dir, n);
-            if (!this.isAdded.test(this.rows.get(i).name())) {
-                this.activeRow = i;
-                this.reveal = true;
-                return;
-            }
+        int next = StreamerPicker.move(this.rows, this.isAdded, this.activeRow, dir);
+        if (next != this.activeRow) {
+            this.activeRow = next;
+            this.reveal = true;
         }
     }
 

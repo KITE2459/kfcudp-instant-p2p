@@ -204,8 +204,8 @@ public final class ClientCoreEnv implements CoreEnv {
     @Override public void onRoomBusyWait(int waitSec, int maxSec) { kfc.udp.client.room.HostCallbacks.onRoomBusyWait(waitSec, maxSec); }
     @Override public void onReject(String code) {
         if (code.startsWith("need-consent-")) { // 이 PC 의 기록을 지워, 두 화면에 들어갈 때 동의서가 다시 뜬다
-            kfc.udp.client.gui.consent.PublicConsent.forget("host");
-            kfc.udp.client.gui.consent.PublicConsent.forget("join");
+            kfc.udp.core.consent.ConsentStore.forget("host");
+            kfc.udp.core.consent.ConsentStore.forget("join");
         }
     }
 

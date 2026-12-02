@@ -178,8 +178,8 @@ public final class ServerRoomService implements P2pService {
 
     // ── 운영자 정품 계정과 약관 동의 ────────────────────────────────────────
 
-    /** 서버 약관 동의 판 — 클라이언트의 PublicConsent.REV 와 같아야 한다(서버 -consent-min-rev). */
-    public static final int CONSENT_REV = 4;
+    /** 서버 운영자의 약관 동의 판 — 클라이언트와 같은 값. */
+    public static final int CONSENT_REV = kfc.udp.core.consent.ConsentStore.REV;
 
     private volatile Thread loginThread;
 

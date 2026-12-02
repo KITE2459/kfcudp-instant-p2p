@@ -11,6 +11,15 @@ public final class HostRoom {
     /** 헷갈리는 글자(0/O, 1/I)를 뺀 초대 코드 글자. */
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
+    public static final int MIN_PLAYERS = 2, MAX_PLAYERS = 100;
+
+    /** 정원 입력 — 범위 안의 수가 아니면 -1. */
+    public static int parseMaxPlayers(String text) {
+        String t = text.trim();
+        int v = t.matches("\\d{1,3}") ? Integer.parseInt(t) : -1;
+        return v >= MIN_PLAYERS && v <= MAX_PLAYERS ? v : -1;
+    }
+
     public static String activeInviteCode = null;
     public static int activeMaxPlayers = 8;
     /**
@@ -51,6 +60,14 @@ public final class HostRoom {
     /** 공개 방인데 제목이 비었으면 방장 이름으로 짓는다. */
     public static String titleOrDefault(boolean publicRoom, String title, String hostName) {
         return publicRoom && title.isEmpty() ? "Room - " + hostName : title;
+    }
+
+    /** 설정 화면의 값이 지금 방(과 저장된 설정)과 다른가 — 게임 모드·제목은 화면이 따로 비교한다. */
+    public static boolean settingsDiffer(int maxPlayers, boolean allowCheats, boolean publicRoom, boolean relayOnly, boolean allowBroadcast,
+            boolean approvalGate, boolean discordOnly) {
+        return maxPlayers != activeMaxPlayers || allowCheats != activeAllowCheats || publicRoom != activePublicRoom
+                || relayOnly != P2PConfig.isRelayOnly() || allowBroadcast != P2PConfig.isAllowBroadcast()
+                || approvalGate != P2PConfig.isApprovalGate() || discordOnly != P2PConfig.isDiscordOnly();
     }
 
     /** 새 설정이면 공개 방 공지를 다시 해야(또는 내려야) 하는가. */

@@ -34,8 +34,8 @@ import java.util.Objects;
 
 public class CustomRoomScreen extends Screen {
 
-    private static final int MIN_PLAYERS         = 2;
-    private static final int MAX_PLAYERS         = 100;
+    private static final int MIN_PLAYERS         = kfc.udp.core.room.HostRoom.MIN_PLAYERS;
+    private static final int MAX_PLAYERS         = kfc.udp.core.room.HostRoom.MAX_PLAYERS;
 
     // 기존 멀티플레이 화면처럼 가로 구분선으로 3개 섹션(상단: 게임모드/정원,
     // 중간: 방 옵션, 하단: 재생성/취소)을 나눈다. 상단/중간은 위에서부터, 하단은
@@ -738,19 +738,16 @@ public class CustomRoomScreen extends Screen {
 
     /** 썸의 세로 위치·길이 — {y, height}. 옵션이 많을수록 짧아지되 최소 10px. */
     private int[] sbThumb() {
-        int total = this.totalRows();
-        int vis = this.visibleRows();
-        int h = Math.max(10, this.sbH() * vis / total);
-        int maxIdx = Math.max(1, total - vis);
-        return new int[]{LIST_Y + (this.sbH() - h) * this.checkboxScrollIndex / maxIdx, h};
+        kfc.udp.core.ui.Scrollbar bar = this.scrollbar();
+        return new int[]{bar.thumbStart(), bar.thumbLength()};
+    }
+
+    private kfc.udp.core.ui.Scrollbar scrollbar() {
+        return new kfc.udp.core.ui.Scrollbar(LIST_Y, this.sbH(), this.totalRows(), this.visibleRows(), this.checkboxScrollIndex);
     }
 
     private void scrollToTrackY(double mouseY) {
-        int maxIdx = this.totalRows() - this.visibleRows();
-        if (maxIdx <= 0) return;
-        int h = this.sbThumb()[1];
-        double rel = (mouseY - LIST_Y - h / 2.0) / (this.sbH() - h);
-        int idx = Math.max(0, Math.min(maxIdx, (int) Math.round(rel * maxIdx)));
+        int idx = this.scrollbar().indexAt(mouseY);
         if (idx != this.checkboxScrollIndex) {
             this.checkboxScrollIndex = idx;
             this.repositionCheckboxes();
@@ -1129,13 +1126,8 @@ public class CustomRoomScreen extends Screen {
     private void refreshSettingsApplyButton() {
         if (this.settingsApplyButton == null) return;
         boolean changed = this.gameMode != kfc.udp.client.room.RoomHosting.getActiveGameMode()
-                || this.maxPlayers != kfc.udp.core.room.HostRoom.getActiveMaxPlayers()
-                || this.allowCheats != kfc.udp.core.room.HostRoom.isActiveAllowCheats()
-                || this.publicRoom != kfc.udp.core.room.HostRoom.isActivePublicRoom()
-                || this.forceRelay != kfc.udp.core.config.P2PConfig.isRelayOnly()
-                || this.allowBroadcast != kfc.udp.core.config.P2PConfig.isAllowBroadcast()
-                || this.approvalGate != kfc.udp.core.config.P2PConfig.isApprovalGate()
-                || this.discordOnly != kfc.udp.core.config.P2PConfig.isDiscordOnly();
+                || kfc.udp.core.room.HostRoom.settingsDiffer(this.maxPlayers, this.allowCheats, this.publicRoom, this.forceRelay, this.allowBroadcast,
+                        this.approvalGate, this.discordOnly);
         // titleField는 이 메서드를 처음 부르는 init 시점(적용 버튼 직후)엔 아직 안 만들어져 있다 —
         // null 검사 없이 읽어서 init이 중간에 터지고 화면 위젯이 통째로 사라진 적이 있다. 그 시점엔
         // 어차피 입력란이 활성 제목 그대로라 비교할 게 없다.

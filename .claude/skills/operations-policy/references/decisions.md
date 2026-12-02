@@ -174,7 +174,7 @@ D4, D5, D6 and D11.
   checked, automatic restriction lengths, technical conditions for the public list. Reason (꼴드): four pages hurt
   accessibility, the detail can scare players, and it shows offenders how to evade. This replaces the 2026-11-11
   public wording of the invite-room exception ("사람은 초방을 들여다보지 않는다 …"); the exception itself (D11) is unchanged.
-- Code today: `PublicConsent.REV` 4 with one page (`public_consent.p1`); the full text is
+- Code today: `ConsentStore.REV` 4 with one page (`public_consent.p1`); the full text is
   `assets/instant-p2p/terms/<lang>.txt`, shown by `gui/consent/TermsScreen`.
 - Later the same day (꼴드): the consent page itself does not name crimes. Writing "don't commit crimes" on the main
   page can pull attention toward them (the "don't think of an elephant" effect), so the page uses an indirect line
@@ -182,12 +182,12 @@ D4, D5, D6 and D11.
 - 2026-11-21 (꼴드): the rules text must tell players to follow the Minecraft EULA and Mojang's usage guidelines.
   We do not accept donations ourselves, but complying with the EULA is the baseline for every room. Code today: terms
   section 3 rule 15 in `terms/<lang>.txt`; the 4-2 note says the donation ban is a mod rule and EULA compliance is
-  required separately. The short consent page is unchanged, so `PublicConsent.REV` was not bumped.
+  required separately. The short consent page is unchanged, so `ConsentStore.REV` was not bumped.
 - 2026-11-22 (owner request in a coding session; 꼴드 to confirm the wording): the rules text says hacks, cheat mods,
   macros, auto-clickers, X-ray and similar unfair-advantage tools are allowed only when the host of that room (public or
   invite) permits them, and that using them without permission can lead to a global ban (every room of the mod). Code
   today: terms section 3 rule 16 in `terms/<lang>.txt`. It is a possible operator action, not an automatic sanction; no
-  cheat detection exists. The short consent page is unchanged, so `PublicConsent.REV` was not bumped.
+  cheat detection exists. The short consent page is unchanged, so `ConsentStore.REV` was not bumped.
 - 2026-11-22 (owner, coding session): the Discord-role room mark is a separate `Maker` tag, not a fifth grade. It is shown only
   next to the public room title in the room list ("Maker 등급 유저가 만든 공방"), never on players, and grants no powers. Code
   today: `gui/room/RoomListScreen` draws it from the server's `official` row flag (warden `/설정 공식역할` picks the role).

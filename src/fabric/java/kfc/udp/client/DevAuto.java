@@ -104,6 +104,14 @@ public final class DevAuto {
                     kfc.udp.client.gui.consent.PublicConsent.agreeForDev(kfc.udp.client.room.HostCallbacks::devOpenRoomList);
                 }
             });
+        } else if (MODE.startsWith("screen:")) { // 화면 하나를 열어 둔다(wizard·terms) — 모양을 스크린샷으로 볼 때
+            waitTicks = 300;
+            ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                if (waitTicks > 0 && --waitTicks == 0) {
+                    LOG.info("[dev-auto] 화면을 연다 {}", MODE);
+                    kfc.udp.client.room.HostCallbacks.devOpenScreen(MODE.substring(7));
+                }
+            });
         } else if (MODE.startsWith("join:")) {
             String code = MODE.substring(5).trim();
             waitTicks = 300; // 타이틀 화면이 자리 잡을 때까지(약 15초)

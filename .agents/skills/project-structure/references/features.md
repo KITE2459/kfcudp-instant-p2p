@@ -23,12 +23,12 @@ Update this file in the same commit when you add, move or rename a feature's fil
 
 | Feature | Mod | Server | Admin web | Skill |
 | --- | --- | --- | --- | --- |
-| Room setup and invite UI (방 설정 및 초대 UI) | `KfcudpClient`, `room/RoomHosting`, `room/RoomJoin`, `gui/room/PauseMenu`, `core:room/RoomListFilter`, `core:room/RoomListState`, `core:room/TagInput`, `gui/room/RoomWizardScreen`, `gui/room/CustomRoomScreen`, `gui/room/RoomListScreen`, `gui/room/MultiplayerTabs`, `gui/room/FilterPopup` ("server list first" checkbox, `P2PConfig.serverListFirst`), `mixin/ui/ScreenTitleAccessor`, `gui/ConfirmPopup` | — | — | signaling-client, policy-public-room |
+| Room setup and invite UI (방 설정 및 초대 UI) | `KfcudpClient`, `room/RoomHosting`, `room/RoomJoin`, `gui/room/PauseMenu`, `core:room/RoomListFilter`, `core:room/RoomListState`, `core:room/TagInput`, `core:room/WizardSteps`, `gui/room/RoomWizardScreen`, `gui/room/CustomRoomScreen`, `gui/room/RoomListScreen`, `gui/room/MultiplayerTabs`, `gui/room/FilterPopup` ("server list first" checkbox, `P2PConfig.serverListFirst`), `mixin/ui/ScreenTitleAccessor`, `gui/ConfirmPopup` | — | — | signaling-client, policy-public-room |
 | Public room availability and directory (공개 방 사용 가능 여부 및 목록) | `gui/room/RoomListScreen` → `core:room/PublicRoomBrowser`; `gui/room/FilterPopup` | `publicrooms.go` (`/public-rooms`), `roomindex.go` (`/rooms`) | — | signaling-client, signaling-server, policy-public-room |
 | Public room announcements (공개 방 게시) | `core:room/PublicRoomAnnouncer` → `core:signaling/SignalingMsg` (`RoomUpdate`), `core:signaling/WebSocketClient` | `ws.go`, `connection.go` → `lobbyrelay.go` → `roomindex.go` | — | signaling-client, signaling-server, policy-public-room |
 | Ready checks and ghost rooms (입장 전 확인 및 유령 방) | `core:room/RoomMembersProbe` requests a check; `core:quic/QuicHost` answers using `core:quic/HostHooks` | `rendezvous.go` (`probe`), `ghost.go` (server-side checks) | — | signaling-client, signaling-server, policy-public-room |
 | Lobby admission and publishing limits (로비 접속 및 게시 제한) | — | `ws.go`, `connection.go`, `lobbyguard.go`, `publimit.go` | — | signaling-server, policy-public-room |
-| Public room consent (공개 방 이용 동의) | `gui/room/RoomWizardScreen` → `gui/consent/PublicConsent`, `gui/consent/TermsScreen` (on `gui/DocScreen`), `gui/safety/SafetyWarningScreen` | `consent.go` (`/consent`) | — | signaling-client, signaling-server, operations-policy, policy-public-room |
+| Public room consent (공개 방 이용 동의) | `gui/room/RoomWizardScreen` → `gui/consent/PublicConsent`, `core:consent/ConsentStore`, `gui/consent/TermsScreen` (on `gui/DocScreen`, layout `core:ui/DocLayout`), `gui/safety/SafetyWarningScreen` | `consent.go` (`/consent`) | — | signaling-client, signaling-server, operations-policy, policy-public-room |
 
 ## Host session, bans, ops & whitelist
 
@@ -43,7 +43,7 @@ Update this file in the same commit when you add, move or rename a feature's fil
 
 | Feature | Mod | Server | Admin web | Skill |
 | --- | --- | --- | --- | --- |
-| Live chat and command filtering (실시간 채팅 및 명령 필터) | `mixin/chat/ChatGuardMixin`, `mixin/chat/ChatGuardCommandMixin` → `chatguard/ChatGuard` → `core:chatguard/ChatGate`, `core:chatguard/ChatShield`, `chatguard/CommandForge` | — | — | operations-policy, policy-public-room |
+| Live chat and command filtering (실시간 채팅 및 명령 필터) | `mixin/chat/ChatGuardMixin`, `mixin/chat/ChatGuardCommandMixin` → `chatguard/ChatGuard` → `core:chatguard/ChatGate`, `core:chatguard/CommandNames`, `core:chatguard/ChatShield`, `chatguard/CommandForge` | — | — | operations-policy, policy-public-room |
 | Local chat hiding (로컬 채팅 숨기기) | `mixin/chat/SocialHideMixin` ↔ `ChatHideSync` | — | — | operations-policy |
 | Unsigned chat observation (서명 없는 채팅 관측) | `mixin/chat/SecureChatMixin`, `room/RoomHosting`, `core:moderation/ReportClient` | `observe.go` (`/observe`) → `journal.go` | — | signaling-server, policy-logging |
 | Signed chat proof and host cross-check (채팅 서명 증명 및 방장 교차 확인) | `core:chat/Proof`, `core:chat/ChatContext`, `chatguard/ChatContextEvents` → `core:moderation/ReportClient`; `core:quic/QuicHost` answers `chatquery` | `report.go` (`/report`), `proofs.go`, `evidence.go`, `rendezvous.go` (`chatreply`) | `views/reports/ReportDetail.tsx` → `components/Evidence.tsx` | signaling-server, policy-logging |
@@ -79,7 +79,7 @@ Update this file in the same commit when you add, move or rename a feature's fil
 | Feature | Mod | Server | Admin web | Skill |
 | --- | --- | --- | --- | --- |
 | Chzzk account link (치지직 계정 연동) | `gui/room/ChzzkLinkScreen` → `core:streamer/ChzzkLink` | `chzzk.go` (`/chzzk/link/*`, `/chzzk/callback`) | — | signaling-client, signaling-server, policy-streamer |
-| Streamer channel search (스트리머 채널 검색) | `gui/room/ChannelScreen`, `gui/room/StreamerDropdown` → `core:streamer/StreamerSearch` | `streamersearch.go` (`/streamers/search`) | — | signaling-client, signaling-server, policy-streamer |
+| Streamer channel search (스트리머 채널 검색) | `gui/room/ChannelScreen`, `gui/room/StreamerDropdown`, `core:streamer/StreamerPicker` → `core:streamer/StreamerSearch` | `streamersearch.go` (`/streamers/search`) | — | signaling-client, signaling-server, policy-streamer |
 | Chzzk channel blocks (치지직 채널 차단) | — | `chzzkblock.go` (`/chzzk/block`) | `views/Chzzk.tsx` | signaling-server, policy-streamer |
 | Streamer relay default and notice (스트리머 중계 기본값 및 알림) | `core:streamer/StreamerRelay`, `gui/safety/RelayNoticeScreen`, `core:config/P2PConfig` | — | — | signaling-client, policy-streamer |
 

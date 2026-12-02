@@ -2,8 +2,8 @@ package kfc.udp.server;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.context.CommandContext;
 import kfc.udp.core.server.ServerPlatform;
+import kfc.udp.core.server.P2pConsole;
 import kfc.udp.core.server.ServerRoomService;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -103,87 +103,65 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
 
     //? if >=26.1 {
     /*private void registerCommands(CommandDispatcher<CommandSourceStack> d) {
+        // 하위 명령의 뜻은 Paper·Velocity 와 같은 P2pConsole — 여기는 브리가디어로 낱말만 넘긴다.
         d.register(Commands.literal("p2p").requires(src -> src.getEntity() == null)
-                .then(Commands.literal("status").executes(c -> reply(c, status())))
-                .then(Commands.literal("reload").executes(c -> reply(c, async(this::reload))))
-                .then(Commands.literal("regenerate").executes(c -> reply(c, async(this::regenerate))))
-                .then(Commands.literal("login").executes(c -> reply(c, call(ServerRoomService::loginStart))))
-                .then(Commands.literal("logout").executes(c -> reply(c, async(() -> call(ServerRoomService::logout)))))
-                .then(Commands.literal("consent").executes(c -> reply(c, call(ServerRoomService::consentInfo)))
-                        .then(Commands.literal("accept").executes(c -> reply(c, async(() -> call(ServerRoomService::consentAccept))))))
-                .then(Commands.literal("ipban").then(Commands.argument("player", StringArgumentType.word())
-                        .executes(c -> reply(c, call(s -> s.ipBan(StringArgumentType.getString(c, "player")))))))
-                .then(Commands.literal("ipunban").then(Commands.argument("tag", StringArgumentType.word())
-                        .executes(c -> reply(c, call(s -> s.ipUnban(StringArgumentType.getString(c, "tag")))))))
-                .then(Commands.literal("iplist").executes(c -> reply(c, call(ServerRoomService::ipList)))));
+                .executes(c -> run(c.getSource(), ""))
+                .then(Commands.argument("args", StringArgumentType.greedyString())
+                        .suggests((c, b) -> {
+                            P2pConsole.SUBS.forEach(b::suggest);
+                            return b.buildFuture();
+                        })
+                        .executes(c -> run(c.getSource(), StringArgumentType.getString(c, "args")))));
     }
 
-    private int reply(CommandContext<CommandSourceStack> c, java.util.List<String> lines) {
-        for (String l : lines) c.getSource().sendSuccess(() -> Component.literal(l), false);
+    private int run(CommandSourceStack source, String line) {
+        P2pConsole.run(service, line.isBlank() ? new String[0] : line.trim().split("\\s+"), new P2pConsole.Out() {
+            @Override public void reply(java.util.List<String> lines) { say(source, lines); }
+            @Override public void async(java.util.function.Supplier<java.util.List<String>> job) {
+                say(source, java.util.List.of("처리 중 — 결과는 콘솔 로그에 나온다"));
+                Thread t = new Thread(() -> job.get().forEach(l -> LOG.info("[instant-p2p] {}", l)), "instant-p2p-server-cmd");
+                t.setDaemon(true);
+                t.start();
+            }
+        }, java.util.function.UnaryOperator.identity());
         return 1;
+    }
+
+    private static void say(CommandSourceStack source, java.util.List<String> lines) {
+        for (String l : lines) source.sendSuccess(() -> Component.literal(l), false);
     }
     *///?} else {
     private void registerCommands(CommandDispatcher<ServerCommandSource> d) {
+        // 하위 명령의 뜻은 Paper·Velocity 와 같은 P2pConsole — 여기는 브리가디어로 낱말만 넘긴다.
         d.register(CommandManager.literal("p2p").requires(src -> src.getEntity() == null)
-                .then(CommandManager.literal("status").executes(c -> reply(c, status())))
-                .then(CommandManager.literal("reload").executes(c -> reply(c, async(this::reload))))
-                .then(CommandManager.literal("regenerate").executes(c -> reply(c, async(this::regenerate))))
-                .then(CommandManager.literal("login").executes(c -> reply(c, call(ServerRoomService::loginStart))))
-                .then(CommandManager.literal("logout").executes(c -> reply(c, async(() -> call(ServerRoomService::logout)))))
-                .then(CommandManager.literal("consent").executes(c -> reply(c, call(ServerRoomService::consentInfo)))
-                        .then(CommandManager.literal("accept").executes(c -> reply(c, async(() -> call(ServerRoomService::consentAccept))))))
-                .then(CommandManager.literal("ipban").then(CommandManager.argument("player", StringArgumentType.word())
-                        .executes(c -> reply(c, call(s -> s.ipBan(StringArgumentType.getString(c, "player")))))))
-                .then(CommandManager.literal("ipunban").then(CommandManager.argument("tag", StringArgumentType.word())
-                        .executes(c -> reply(c, call(s -> s.ipUnban(StringArgumentType.getString(c, "tag")))))))
-                .then(CommandManager.literal("iplist").executes(c -> reply(c, call(ServerRoomService::ipList)))));
+                .executes(c -> run(c.getSource(), ""))
+                .then(CommandManager.argument("args", StringArgumentType.greedyString())
+                        .suggests((c, b) -> {
+                            P2pConsole.SUBS.forEach(b::suggest);
+                            return b.buildFuture();
+                        })
+                        .executes(c -> run(c.getSource(), StringArgumentType.getString(c, "args")))));
     }
 
-    private int reply(CommandContext<ServerCommandSource> c, java.util.List<String> lines) {
-        for (String l : lines) c.getSource().sendFeedback(() -> Text.literal(l), false);
+    private int run(ServerCommandSource source, String line) {
+        P2pConsole.run(service, line.isBlank() ? new String[0] : line.trim().split("\\s+"), new P2pConsole.Out() {
+            @Override public void reply(java.util.List<String> lines) { say(source, lines); }
+            @Override public void async(java.util.function.Supplier<java.util.List<String>> job) {
+                say(source, java.util.List.of("처리 중 — 결과는 콘솔 로그에 나온다"));
+                Thread t = new Thread(() -> job.get().forEach(l -> LOG.info("[instant-p2p] {}", l)), "instant-p2p-server-cmd");
+                t.setDaemon(true);
+                t.start();
+            }
+        }, java.util.function.UnaryOperator.identity());
         return 1;
+    }
+
+    private static void say(ServerCommandSource source, java.util.List<String> lines) {
+        for (String l : lines) source.sendFeedback(() -> Text.literal(l), false);
     }
     //?}
 
     /** 네트워크를 기다리는 일(재로드·코드 재생성)은 서버 스레드를 막지 않게 따로 돌리고, 결과는 콘솔 로그로 남긴다. */
-    private java.util.List<String> async(java.util.function.Supplier<java.util.List<String>> job) {
-        Thread t = new Thread(() -> job.get().forEach(l -> LOG.info("[instant-p2p] {}", l)), "instant-p2p-server-cmd");
-        t.setDaemon(true);
-        t.start();
-        return java.util.List.of("처리 중 — 결과는 콘솔 로그에 나온다");
-    }
-
-    private java.util.List<String> call(java.util.function.Function<ServerRoomService, java.util.List<String>> f) {
-        ServerRoomService svc = service;
-        return svc == null ? java.util.List.of("아직 시작 전이다") : f.apply(svc);
-    }
-
-    private java.util.List<String> status() {
-        ServerRoomService svc = service;
-        return svc == null ? java.util.List.of("아직 시작 전이다") : svc.status();
-    }
-
-    private java.util.List<String> reload() {
-        ServerRoomService svc = service;
-        if (svc == null) return java.util.List.of("아직 시작 전이다");
-        try {
-            svc.stop();
-            svc.start(); // 설정 파일을 다시 읽고 연다
-            return svc.status();
-        } catch (Exception e) {
-            return java.util.List.of("다시 열지 못했다: " + e.getMessage());
-        }
-    }
-
-    private java.util.List<String> regenerate() {
-        ServerRoomService svc = service;
-        if (svc == null) return java.util.List.of("아직 시작 전이다");
-        try {
-            return java.util.List.of("새 초대 코드: " + svc.regenerateCode() + " (옛 코드는 닫혔다)");
-        } catch (Exception e) {
-            return java.util.List.of("바꾸지 못했다: " + e.getMessage());
-        }
-    }
 
     // ── IP 밴 — 로그인 맨 앞(월드에 들어오기 전)에서 확인한다 — 입장·퇴장 채팅이 안 뜬다. 접속자는 서버에 127.0.0.1:포트 로 보이고, 코어가 그 포트로 실제 IP 를 찾는다 ──
     // 로그인 핸들러의 connection 필드는 패키지 전용이라 리플렉션으로 읽는다(필드 이름은 실행 환경의 매핑에 맞춰 푼다). 못 읽으면 시작 때 경고한다.

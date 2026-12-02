@@ -83,11 +83,7 @@ public final class ReleaseNotesScreen extends DocScreen {
         if (now.equals(seen)) return List.of();
         boolean existingUser = P2PConfig.hadSettingsBefore();
         P2PConfig.setLastSeenVersion(now);
-        if (seen.isEmpty() && !existingUser) return List.of();
-        // 이 기능이 들어가기 전 버전에서 올라온 사람은 seen 이 비어 있다 — 그때는 지금 버전의 노트만 보여 준다.
-        String from = seen.isEmpty() ? "0" : seen;
-        List<ReleaseNotes.Entry> entries = ReleaseNotes.between(ReleaseNotes.bundled(), from, now);
-        return seen.isEmpty() && !entries.isEmpty() ? List.of(entries.get(0)) : entries;
+        return ReleaseNotes.whatsNew(ReleaseNotes.bundled(), seen, now, existingUser);
     }
 
     @Override

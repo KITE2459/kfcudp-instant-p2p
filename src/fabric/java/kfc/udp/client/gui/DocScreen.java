@@ -19,8 +19,11 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import kfc.udp.core.ui.DocLayout;
+import kfc.udp.core.ui.DocLayout.Block;
+import kfc.udp.core.ui.DocLayout.Line;
+import kfc.udp.core.ui.DocLayout.Link;
+import kfc.udp.core.ui.TextMeasure;
 
 /**
  * 긴 글을 읽는 화면의 바탕 — 약관 화면(TermsScreen)과 릴리스 노트 화면(ReleaseNotesScreen)이 같이 쓴다.
@@ -40,14 +43,10 @@ public abstract class DocScreen extends Screen {
     // ---- 배치(마크 GUI 픽셀) — 머리·꼬리는 바닐라 목록 화면(HeaderAndFooterLayout)과 같은 33, 본문 열은 최대 300, 목차 칸 104 ----
     private static final int HEAD_H = 33, FOOT_H = 33, PAD_TOP = 6, PAD_BOTTOM = 10, SIDE = 20;
     private static final int TOC_W = 104, TOC_GAP = 12, TOC_ROW = 12, MAX_COL_W = 300, MIN_COL_W = 220, SB_GAP = 4;
-    private static final int LINE_H = 11, BTN_W = 200, BTN_W_MANY = 150, BTN_GAP = 8, BTN_H = 20;
+    private static final int LINE_H = DocLayout.LINE_H, BTN_W = 200, BTN_W_MANY = 150, BTN_GAP = 8, BTN_H = 20;
 
-    private static final int C_FG = 0xFFFFFFFF, C_LABEL = 0xFFE0E0E0, C_MUTED = 0xFFA0A0A0, C_YELLOW = 0xFFFFFF55;
-    // 본문 안 **굵게** 는 흰색 굵게 — 색 코드가 서식을 지우므로 색을 먼저 둔다. §r 은 줄의 기본색으로 되돌린다.
-    private static final String BOLD_WHITE = "§f§l", BOLD = "§l", RESET = "§r", LINK = "§b§n", LINK_HOVER = "§f§n";
-    private static final Pattern ORDERED = Pattern.compile("^(\\d+)\\. (.*)$");
-    // 링크 낱말 — 끝의 문장 부호(. , ) 등)는 링크에서 떼어 보통 글자로 그린다
-    private static final Pattern URL = Pattern.compile("^(https?://\\S+?)([.,;:!?)\\]]*)$");
+    private static final int C_FG = DocLayout.C_FG, C_MUTED = DocLayout.C_MUTED, C_YELLOW = DocLayout.C_YELLOW;
+    private static final String LINK = "§b§n", LINK_HOVER = "§f§n", RESET = "§r";
 
     // 26.3에서 키 번호 체계가 바뀌었다(ConfirmPopup 클래스 주석) — 26.x는 바닐라 상수를 그대로 쓴다.
     //? if >=26.1 {
@@ -66,21 +65,6 @@ public abstract class DocScreen extends Screen {
 
     /** 아래 버튼 하나 — active 가 false 면 회색으로 그리고 눌리지 않는다(진행 중 표시 등). */
     public record Btn(String label, boolean active, Runnable action) { }
-
-    private enum Kind { META, H2, H3, PARA, BULLET, ORDERED, GAP }
-
-    /** 파일 한 줄(또는 표 한 행)을 읽은 것 — marker 는 목록 앞에 붙는 "·" 나 "1." */
-    private record Block(Kind kind, String text, String marker) { }
-
-    private record Seg(String text, boolean bold) { }
-
-    /** 줄을 나눈 뒤의 한 줄 — x 는 본문 열 왼쪽에서, y 는 본문 맨 위에서 잰 값 */
-    private record Line(String text, int x, int y, int color, List<Link> links) { }
-
-    /** 줄 안의 링크 — x 는 그 줄 왼쪽에서 잰 값, url 은 화면에 보이는 글자 그대로다 */
-    private record Link(int x, int w, String url) { }
-
-    private record Wrapped(String text, List<Link> links) { }
 
     private record Hit(int x1, int y1, int x2, int y2, Runnable action) {
         boolean contains(double x, double y) {
@@ -107,7 +91,7 @@ public abstract class DocScreen extends Screen {
         //?}
         this.parent = parent;
         this.titleKey = titleKey;
-        this.blocks = parse(markdown);
+        this.blocks = DocLayout.parse(markdown);
     }
 
     /** 아래 버튼 줄 — 매 프레임 부르므로 상태가 바뀌면 다음 프레임에 바로 반영된다. */
@@ -128,146 +112,29 @@ public abstract class DocScreen extends Screen {
         this.back();
     }
 
-    // ======================= 본문 읽기(버전 공통) =======================
+    // ======================= 줄 나누기 — core.ui.DocLayout =======================
 
-    private static List<Block> parse(String src) {
-        List<Block> out = new ArrayList<>();
-        String[] rows = src.split("\r?\n", -1);
-        int tableRow = 0;
-        for (int i = 0; i < rows.length; i++) {
-            String l = rows[i];
-            if (i == 0 && l.startsWith("# ")) continue; // 문서 제목 — 화면 제목(lang)이 대신한다
-            if (!l.startsWith("|")) tableRow = 0;
-            if (l.isBlank()) {
-                if (!out.isEmpty() && out.get(out.size() - 1).kind() != Kind.GAP) out.add(new Block(Kind.GAP, "", ""));
-                continue;
-            }
-            if (l.strip().equals("---")) continue;
-            Matcher m = ORDERED.matcher(l);
-            if (l.startsWith("## ")) out.add(new Block(Kind.H2, l.substring(3), ""));
-            else if (l.startsWith("### ")) out.add(new Block(Kind.H3, l.substring(4), ""));
-            else if (l.startsWith(">")) out.add(new Block(Kind.META, l.substring(1).strip(), ""));
-            else if (l.startsWith("- ")) out.add(new Block(Kind.BULLET, l.substring(2), "·"));
-            else if (m.matches()) out.add(new Block(Kind.ORDERED, m.group(2), m.group(1) + "."));
-            else if (l.startsWith("|")) {
-                // 표는 "· 항목 — 값" 목록으로 — 첫 행(머리)과 "|---|" 구분 행은 건너뛴다
-                tableRow++;
-                List<String> cells = new ArrayList<>();
-                for (String c : l.split("\\|")) if (!c.isBlank()) cells.add(c.strip());
-                if (tableRow == 1 || cells.isEmpty() || cells.stream().allMatch(c -> c.matches("-+"))) continue;
-                out.add(new Block(Kind.BULLET, String.join(" §8—§r ", cells), "·"));
-            } else out.add(new Block(Kind.PARA, l, ""));
-        }
-        while (!out.isEmpty() && out.get(out.size() - 1).kind() == Kind.GAP) out.remove(out.size() - 1);
-        return out;
-    }
-
-    private static List<Seg> inline(String s) {
-        List<Seg> out = new ArrayList<>();
-        String[] parts = s.split("\\*\\*", -1);
-        for (int i = 0; i < parts.length; i++) if (!parts[i].isEmpty()) out.add(new Seg(parts[i], i % 2 == 1));
-        return out;
-    }
-
-    // ======================= 줄 나누기(버전 공통) =======================
+    private final TextMeasure measure = new kfc.udp.core.ui.TextMeasure() {
+        @Override public int width(String s) { return DocScreen.this.textW(s); }
+        @Override public String trim(String s, int w) { return DocScreen.this.trimTo(s, w); }
+    };
 
     // 본문 열 폭이 바뀔 때(창 크기·GUI 배율)만 다시 나눈다.
     private void layout(int colW) {
         if (colW == this.laidOutW) return;
         this.laidOutW = colW;
+        DocLayout.Result r = DocLayout.layout(this.blocks, colW, this.measure);
         this.lines.clear();
+        this.lines.addAll(r.lines());
         this.chapters.clear();
+        this.chapters.addAll(r.chapters());
         this.chapterY.clear();
-        int bulletIndent = this.textW("· "), orderedIndent = this.textW("00. ");
-        int y = 0;
-        for (int i = 0; i < this.blocks.size(); i++) {
-            Block b = this.blocks.get(i);
-            switch (b.kind()) {
-                case GAP -> y += 4;
-                case H2 -> {
-                    if (i > 0) y += 8;
-                    this.chapters.add(b.text().replace("**", ""));
-                    this.chapterY.add(y);
-                    y = this.put(this.wrap(inline(b.text()), colW, BOLD), 0, y, C_YELLOW) + 4;
-                }
-                case H3 -> y = this.put(this.wrap(inline(b.text()), colW, BOLD), 0, y + 4, C_FG) + 3;
-                case META -> y = this.put(this.wrap(inline(b.text()), colW, null), 0, y, C_MUTED);
-                case PARA -> y = this.put(this.wrap(inline(b.text()), colW, null), 0, y, C_LABEL) + 1;
-                case BULLET, ORDERED -> {
-                    int indent = b.kind() == Kind.ORDERED ? orderedIndent : bulletIndent;
-                    this.lines.add(new Line(b.marker(), 0, y, C_LABEL, List.of()));
-                    y = this.put(this.wrap(inline(b.text()), colW - indent, null), indent, y, C_LABEL) + 2;
-                }
-            }
-        }
-        this.contentH = y;
-    }
-
-    private int put(List<Wrapped> wrapped, int x, int y, int color) {
-        for (Wrapped s : wrapped) {
-            this.lines.add(new Line(s.text(), x, y, color, s.links()));
-            y += LINE_H;
-        }
-        return y;
-    }
-
-    // 띄어쓰기 단위로 줄을 나누고, 한 줄보다 긴 낱말은 글자 단위로 끊는다. 굵게는 낱말마다 서식 코드를 붙여 줄이 바뀌어도 이어진다.
-    // forced 가 있으면(장·절 제목) 모든 낱말에 그 서식을 붙인다. 링크 낱말은 하늘색 밑줄로 그리고 줄 안 자리를 적어 둔다(누를 자리).
-    // 링크는 글자 단위로 끊지 않는다 — 누를 자리가 두 줄로 갈리지 않게.
-    private List<Wrapped> wrap(List<Seg> segs, int maxW, String forced) {
-        List<Wrapped> out = new ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        List<Link> links = new ArrayList<>();
-        int lineW = 0, spaceW = this.textW(" ");
-        boolean space = false;
-        for (Seg seg : segs) {
-            String pre = forced != null ? forced : seg.bold() ? BOLD_WHITE : "";
-            String post = pre.isEmpty() ? "" : RESET;
-            String[] words = seg.text().split(" ", -1);
-            for (int i = 0; i < words.length; i++) {
-                if (i > 0) space = true;
-                String word = words[i];
-                if (word.isEmpty()) continue;
-                Matcher url = URL.matcher(word);
-                boolean isLink = url.matches();
-                String shown = isLink
-                        ? LINK + url.group(1) + RESET + (url.group(2).isEmpty() ? "" : pre + url.group(2) + post)
-                        : pre + word + post;
-                int w = this.textW(shown);
-                int sep = space && line.length() > 0 ? spaceW : 0;
-                space = false;
-                if (lineW + sep + w > maxW && line.length() > 0) {
-                    out.add(new Wrapped(line.toString(), List.copyOf(links)));
-                    line.setLength(0);
-                    links.clear();
-                    lineW = 0;
-                    sep = 0;
-                }
-                if (isLink) {
-                    links.add(new Link(lineW + sep, this.textW(LINK + url.group(1) + RESET), url.group(1)));
-                } else {
-                    String rest = word;
-                    while (line.length() == 0 && rest.length() > 1 && this.textW(pre + rest + post) > maxW) {
-                        int n = 1;
-                        while (n < rest.length() - 1 && this.textW(pre + rest.substring(0, n + 1) + post) <= maxW) n++;
-                        out.add(new Wrapped(pre + rest.substring(0, n) + post, List.of()));
-                        rest = rest.substring(n);
-                    }
-                    shown = pre + rest + post;
-                    w = this.textW(shown);
-                }
-                if (sep > 0) line.append(' ');
-                line.append(shown);
-                lineW += sep + w;
-            }
-        }
-        if (line.length() > 0 || out.isEmpty()) out.add(new Wrapped(line.toString(), List.copyOf(links)));
-        return out;
+        this.chapterY.addAll(r.chapterY());
+        this.contentH = r.height();
     }
 
     private String ellipsis(String s, int w) {
-        if (this.textW(s) <= w) return s;
-        return this.trimTo(s, w - this.textW("…")) + "…";
+        return this.measure.ellipsis(s, w);
     }
 
     // ======================= 그리기·입력(버전 공통) =======================

@@ -66,6 +66,15 @@ public final class ReleaseNotes {
         return List.of();
     }
 
+    /**
+     * 지난번에 쓴 버전({@code seen}) 뒤에 보여 줄 노트. 처음 깐 사람에게는 없고, 이 기능 전 버전에서 올라온 사람(seen 이 빔)에게는 지금 버전 것 하나만.
+     */
+    public static List<Entry> whatsNew(List<Entry> all, String seen, String now, boolean existingUser) {
+        if (now.equals(seen) || seen.isEmpty() && !existingUser) return List.of();
+        List<Entry> entries = between(all, seen.isEmpty() ? "0" : seen, now);
+        return seen.isEmpty() && !entries.isEmpty() ? List.of(entries.get(0)) : entries;
+    }
+
     /** from 보다 높고 to 이하인 항목만(놓친 버전 전부), 최신이 먼저. */
     public static List<Entry> between(List<Entry> all, String fromExclusive, String toInclusive) {
         List<Entry> out = new ArrayList<>();

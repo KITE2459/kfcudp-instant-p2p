@@ -13,6 +13,18 @@ public final class RoomListFilter {
 
     private RoomListFilter() {}
 
+    /** 걸려 있는 조건의 수(필터 버튼에 표시) — 채널, 방송, 다른 버전 숨기기. */
+    public static int activeCount() {
+        return (P2PConfig.seesAllRooms() ? 0 : 1)
+                + (P2PConfig.getBroadcastFilter() != P2PConfig.BroadcastFilter.ALL ? 1 : 0)
+                + (P2PConfig.isHideOtherVersions() ? 1 : 0);
+    }
+
+    /** [조건 초기화]로 풀 수 있는 조건(검색어·방송·버전)이 있는가. 채널은 다른 사람과 맞춰 둔 내 설정이라 풀지 않는다. */
+    public static boolean resettable(String query) {
+        return !query.isBlank() || P2PConfig.getBroadcastFilter() != P2PConfig.BroadcastFilter.ALL || P2PConfig.isHideOtherVersions();
+    }
+
     /** 열린 순서(같으면 코드) — 새로 받아도 자리가 흔들리지 않게. */
     public static List<RoomEntry> sorted(Collection<RoomEntry> rooms) {
         return rooms.stream().sorted(Comparator.comparingLong(RoomEntry::openedAtMs).thenComparing(RoomEntry::code)).toList();
