@@ -35,8 +35,8 @@ public final class QuicProbe {
     private static final String DEFAULT_TURN =
             System.getProperty("kfcudp.turn", "turn:kite-private-cloud.kro.kr:3490");
     // 계정은 jar 에 두지 않는다(P2PConfig.TURN_USERNAME 주석) — 중계를 시험할 땐 -D 로 넘긴다.
-    private static final String TURN_USER = System.getProperty("kfcudp.turn.user");
-    private static final String TURN_PASS = System.getProperty("kfcudp.turn.pass");
+    private static String TURN_USER = System.getProperty("kfcudp.turn.user");
+    private static String TURN_PASS = System.getProperty("kfcudp.turn.pass");
     /** 게임에서는 GUI 체크박스(P2PConfig.isRelayOnly)가 이 값을 정한다. 하니스는 설정 파일을
      * 읽지 않으므로 JVM 속성으로 받는다. */
     private static final boolean RELAY_ONLY = Boolean.getBoolean("kfcudp.ice.relayonly");
@@ -45,14 +45,26 @@ public final class QuicProbe {
 
     /** 게임 밖 하니스용 최소 환경 — 번역은 키 그대로, 인증은 없음. */
     private static final class ProbeEnv implements kfc.udp.core.CoreEnv {
-        @Override public String modVersion() { return "probe"; }
+        @Override public String modVersion() { return System.getProperty("kfcudp.probe.version", "1.8"); } // 서버가 너무 낡은 버전(426)은 거절한다
         @Override public String mcVersion() { return "probe"; }
         @Override public String signalingUrl() { return DEFAULT_SIGNALING; }
         @Override public String signalingHttpUrl() { return DEFAULT_SIGNALING.replaceFirst("^ws", "http"); }
         @Override public String stunUrl() { return DEFAULT_STUN; }
         @Override public String turnUrl() { return DEFAULT_TURN; }
         @Override public boolean relayOnly() { return RELAY_ONLY; }
+        // 환경변수 KFC_DEV_UUID/KFC_DEV_TOKEN(정품 세션)이 있으면 게임과 같은 방식으로 인증한다 — 실제 서버와 TURN 중계까지 시험할 수 있다
         @Override public kfc.udp.core.AuthProvider auth() {
+            String uuid = System.getenv("KFC_DEV_UUID"), tok = System.getenv("KFC_DEV_TOKEN");
+            if (uuid != null && !uuid.isEmpty() && tok != null && !tok.isEmpty()) {
+                java.util.UUID id = java.util.UUID.fromString(uuid.contains("-") ? uuid : uuid.substring(0, 8) + "-" + uuid.substring(8, 12) + "-" + uuid.substring(12, 16) + "-" + uuid.substring(16, 20) + "-" + uuid.substring(20));
+                return new kfc.udp.core.auth.SessionAuth(this::signalingHttpUrl,
+                        () -> TURN_USER != null ? new String[]{TURN_USER, TURN_PASS} : null,
+                        new kfc.udp.core.auth.McSession() {
+                            @Override public java.util.UUID uuid() { return id; }
+                            @Override public String accessToken() { return tok; }
+                            @Override public String name() { return System.getenv().getOrDefault("KFC_DEV_NAME", "probe"); }
+                        });
+            }
             return new kfc.udp.core.AuthProvider() {
                 @Override public String ensureToken() { return null; }
                 @Override public void invalidate() {}
@@ -61,14 +73,14 @@ public final class QuicProbe {
             };
         }
         @Override public String t(String key) { return key; }
-        @Override public String clientInfo() { return "v=probe"; }
+        @Override public String clientInfo() { return "v=" + modVersion() + "&mc=probe&j=" + Runtime.version() + "&jf=1"; } // jf=1: 서버의 Java 보안 점검(javaguard)을 통과시키려는 신호 — 이 JDK 는 패치돼 있다
         @Override public HostHooks hostHooks() {
             return new HostHooks() {
                 @Override public boolean relayOnlyNow() { return RELAY_ONLY; }
                 @Override public void registerTunnelPort(int p, String ip) {}
                 @Override public void unregisterTunnelPort(int p) {}
                 @Override public void registerConnectionType(String ip, boolean relay) {}
-                @Override public String onlinePlayerHashes(String r) { return ""; }
+                @Override public String onlinePlayerHashes(String r) { return ""; } @Override public String authToken() { return kfc.udp.core.Core.env().auth().ensureToken(); } @Override public String clientInfo() { return "v=" + System.getProperty("kfcudp.probe.version", "1.8") + "&mc=probe&j=" + Runtime.version() + "&jf=1"; }
             };
         }
         @Override public kfc.udp.core.PublicRoomEnv publicRoom() {
@@ -89,6 +101,11 @@ public final class QuicProbe {
         }
         String mode = args[0];
         String room = args[1];
+        if (System.getenv("KFC_DEV_TOKEN") != null) { var au = kfc.udp.core.Core.env().auth(); System.out.println("[probe] 토큰 " + (au.ensureToken() != null ? "받음" : "못 받음: " + (au instanceof kfc.udp.core.auth.SessionAuth sa ? sa.lastError() : "?"))); }
+        if (TURN_USER == null && System.getenv("KFC_DEV_TOKEN") != null) { // 정품 세션이 있으면 서버가 토큰과 맞바꿔 주는 중계 계정을 쓴다(게임과 같은 길)
+            String[] tc = kfc.udp.core.Core.env().auth().turnCredentials();
+            if (tc != null) { TURN_USER = tc[0]; TURN_PASS = tc[1]; }
+        }
         System.out.println("signaling=" + DEFAULT_SIGNALING);
         System.out.println("stun=" + DEFAULT_STUN);
         System.out.println("turn=" + DEFAULT_TURN);
@@ -105,7 +122,7 @@ public final class QuicProbe {
                         @Override public void registerTunnelPort(int p, String ip) {}
                         @Override public void unregisterTunnelPort(int p) {}
                         @Override public void registerConnectionType(String ip, boolean relay) {}
-                        @Override public String onlinePlayerHashes(String r) { return ""; }
+                        @Override public String onlinePlayerHashes(String r) { return ""; } @Override public String authToken() { return kfc.udp.core.Core.env().auth().ensureToken(); } @Override public String clientInfo() { return "v=" + System.getProperty("kfcudp.probe.version", "1.8") + "&mc=probe&j=" + Runtime.version() + "&jf=1"; }
                     });
             host.start();
             System.out.println("[probe] host 대기 " + waitSec + "초 — 그 사이 join 을 붙이세요");
@@ -129,7 +146,7 @@ public final class QuicProbe {
                         @Override public void registerTunnelPort(int p, String ip) {}
                         @Override public void unregisterTunnelPort(int p) {}
                         @Override public void registerConnectionType(String ip, boolean relay) {}
-                        @Override public String onlinePlayerHashes(String r) { return ""; }
+                        @Override public String onlinePlayerHashes(String r) { return ""; } @Override public String authToken() { return kfc.udp.core.Core.env().auth().ensureToken(); } @Override public String clientInfo() { return "v=" + System.getProperty("kfcudp.probe.version", "1.8") + "&mc=probe&j=" + Runtime.version() + "&jf=1"; }
                     });
             host.start();
             System.out.println("[probe] host 대기 중 (room=" + room + "). Ctrl+C 로 종료.");
@@ -137,15 +154,67 @@ public final class QuicProbe {
             return;
         }
 
-        if (!"join".equals(mode) && !"soak".equals(mode)) {
-            System.out.println("모드는 host / join / soak");
+        if (!"join".equals(mode) && !"soak".equals(mode) && !"bench".equals(mode)) {
+            System.out.println("모드는 host / join / soak / bench");
             System.exit(1);
         }
 
         int localPort = 25599;
         QuicClient client = new QuicClient(room, localPort, DEFAULT_SIGNALING, DEFAULT_STUN,
                 DEFAULT_TURN, TURN_USER, TURN_PASS, RELAY_ONLY);
+        client.authToken = kfc.udp.core.Core.env().auth().ensureToken();
+        client.info = "v=" + System.getProperty("kfcudp.probe.version", "1.8") + "&mc=probe&j=" + Runtime.version() + "&jf=1";
         client.start();
+
+        // bench: 터널 성능 — (1) 8바이트 왕복 지연(마크 패킷처럼 작은 것을 20Hz 로) (2) 큰 덩어리 동시 업/다운 처리량(echo 를 거쳐 MB/s).
+        // 사용: QuicProbe bench <방코드> [지연 측정 초=10] [덩어리 MB=32]
+        if ("bench".equals(mode)) {
+            int sec = args.length > 2 ? Integer.parseInt(args[2]) : 10;
+            int mb = args.length > 3 ? Integer.parseInt(args[3]) : 32;
+            try (Socket s = new Socket("127.0.0.1", localPort)) {
+                s.setTcpNoDelay(true);
+                s.setSoTimeout(60_000);
+                OutputStream out = s.getOutputStream();
+                InputStream in = s.getInputStream();
+                byte[] b = new byte[8];
+                java.util.ArrayList<Long> rtts = new java.util.ArrayList<>();
+                StringBuilder slow = new StringBuilder(); long benchStart = System.nanoTime();
+                long end = System.currentTimeMillis() + sec * 1000L;
+                for (long i = 0; System.currentTimeMillis() < end; i++) {
+                    long t0 = System.nanoTime();
+                    out.write(java.nio.ByteBuffer.allocate(8).putLong(i).array());
+                    out.flush();
+                    if (in.readNBytes(b, 0, 8) != 8) break;
+                    long us = (System.nanoTime() - t0) / 1000;
+                    if (i >= 5) { rtts.add(us); if (us > 20_000) slow.append(String.format(" %.1fs:%dms", (System.nanoTime() - benchStart) / 1e9, us / 1000)); } // 처음 몇 개는 경로 데워지는 중
+                    Thread.sleep(50);
+                }
+                java.util.Collections.sort(rtts);
+                java.util.function.DoubleFunction<Long> pct = p -> rtts.isEmpty() ? 0L : rtts.get((int) Math.min(rtts.size() - 1, Math.floor(p * rtts.size())));
+                System.out.printf("[bench] 지연(왕복, 8B) n=%d 최소 %.1fms 중앙 %.1fms p95 %.1fms p99 %.1fms 최대 %.1fms%n", rtts.size(),
+                        pct.apply(0) / 1000.0, pct.apply(0.5) / 1000.0, pct.apply(0.95) / 1000.0, pct.apply(0.99) / 1000.0, pct.apply(0.9999) / 1000.0);
+                // 방장 → 접속자(게임에서 청크가 흐르는 방향) 처리량 — 새 스트림을 열어 방장이 mb MB 를 흘려 보내게 한다
+                if (slow.length() > 0) System.out.println("[bench] 20ms 넘은 왕복(시각:지연)" + slow);
+                long total = mb * 1024L * 1024L;
+                try (Socket d = new Socket("127.0.0.1", localPort)) {
+                    d.setTcpNoDelay(true);
+                    d.setSoTimeout(60_000);
+                    long t0 = System.nanoTime();
+                    d.getOutputStream().write(java.nio.ByteBuffer.allocate(8).put((byte) 'G').put((byte) 'E').put((byte) 'T').put((byte) '!').putInt(mb).array());
+                    d.getOutputStream().flush();
+                    long got = 0;
+                    byte[] rb = new byte[64 * 1024];
+                    InputStream din = d.getInputStream();
+                    while (got < total) { int n = din.read(rb); if (n < 0) break; got += n; }
+                    double secs = (System.nanoTime() - t0) / 1e9;
+                    System.out.printf("[bench] 처리량(방장→접속자 %dMB) %.1f초 → %.1f MB/s (%.0f Mbps)%s%n", mb, secs, got / 1048576.0 / secs, got * 8 / 1e6 / secs,
+                            got < total ? " — 끝까지 못 받음 " + got : "");
+                    System.exit(got >= total ? 0 : 1);
+                }
+            } finally {
+                client.close();
+            }
+        }
 
         // soak: 연결을 N초 붙잡고 50ms 마다 주고받으며 "echo 가 안 온 가장 긴 공백"을 잰다 — 게임 중 경로가
         // 바뀌어도(가짜 NAT 로 포트를 바꾸거나 끊음) 연결이 이어지는지, 몇 초 만에 되살아나는지 본다.
@@ -222,7 +291,16 @@ public final class QuicProbe {
                              OutputStream out = sock.getOutputStream()) {
                             byte[] buf = new byte[4096];
                             int n;
-                            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); out.flush(); }
+                            while ((n = in.read(buf)) > 0) {
+                                if (n == 8 && buf[0] == 0x47 && buf[1] == 0x45 && buf[2] == 0x54 && buf[3] == 0x21) { // "GET!"+MB(4바이트): 방장 → 접속자 방향 처리량 시험용으로 그만큼 흘려 보낸다
+                                    long total = (long) java.nio.ByteBuffer.wrap(buf, 4, 4).getInt() * 1024 * 1024;
+                                    byte[] chunk = new byte[16 * 1024];
+                                    for (long sent = 0; sent < total; sent += chunk.length) out.write(chunk);
+                                    out.flush();
+                                    continue;
+                                }
+                                out.write(buf, 0, n); out.flush();
+                            }
                         } catch (IOException ignored) {}
                     }, "probe-echo-conn").start();
                 } catch (IOException e) {
