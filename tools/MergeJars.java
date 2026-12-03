@@ -243,13 +243,81 @@ public class MergeJars {
         }
         Files.createDirectories(out.toAbsolutePath().getParent());
         try (JarOutputStream jo = new JarOutputStream(Files.newOutputStream(out), mf)) {
+            jo.setLevel(java.util.zip.Deflater.BEST_COMPRESSION); // 한 번 만드는 파일이라 느려도 가장 작게
             for (var e : merged.entrySet()) {
                 jo.putNextEntry(new ZipEntry(e.getKey()));
-                jo.write(e.getValue());
+                jo.write(e.getKey().endsWith(".class") ? shrinkClass(e.getKey(), e.getValue()) : e.getValue());
                 jo.closeEntry();
             }
         }
+        recompress7z(out);
         System.out.println("  → " + out + " (" + Files.size(out) / 1024 + "KB, 묶음 " + groups.size() + "개)");
+    }
+
+    /**
+     * 7-Zip 이 있으면 jar 를 한 번 더 압축한다(Deflate 그대로, 표준 zip — Java·Fabric·NeoForge 가 똑같이 읽는다. 약 2.5% 더 작다).
+     * 없거나 실패하면 그대로 둔다. 시간·접근·생성 시각은 빼서 항목 머리가 커지지 않게 하고, META-INF/MANIFEST.MF 를 맨 앞에 둔다.
+     * 개발용 빌드처럼 빨리 만들고 싶을 때는 환경변수 KFC_NO_7Z=1. 7z 위치는 SEVENZIP 으로 바꿀 수 있다.
+     */
+    static void recompress7z(Path jar) {
+        if (System.getenv("KFC_NO_7Z") != null) return;
+        Path z = Path.of(System.getenv().getOrDefault("SEVENZIP", "C:/Program Files/7-Zip/7z.exe"));
+        if (!Files.isRegularFile(z)) return;
+        Path tmp = null;
+        try {
+            tmp = Files.createTempDirectory("mergejars7z");
+            List<String> names = new ArrayList<>();
+            try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(jar.toFile())) {
+                for (var e : java.util.Collections.list(zf.entries())) if (!e.isDirectory()) names.add(e.getName());
+            }
+            names.remove("META-INF/MANIFEST.MF");
+            Files.write(tmp.resolve("rest.txt"), names, StandardCharsets.UTF_8);
+            Path files = tmp.resolve("files");
+            run(tmp, z.toString(), "x", "-y", "-bd", "-o" + files, jar.toAbsolutePath().toString());
+            Path re = tmp.resolve("re.jar");
+            String[] opt = {"-tzip", "-mx=9", "-mm=Deflate", "-mfb=258", "-mpass=15", "-mmt=off", "-mtm=off", "-mtc=off", "-mta=off", "-bd", "-scsUTF-8"};
+            List<String> c1 = new ArrayList<>(List.of(z.toString(), "a")); c1.addAll(List.of(opt)); c1.addAll(List.of(re.toString(), "META-INF/MANIFEST.MF"));
+            run(files, c1.toArray(new String[0]));
+            List<String> c2 = new ArrayList<>(List.of(z.toString(), "a")); c2.addAll(List.of(opt)); c2.addAll(List.of(re.toString(), "@" + tmp.resolve("rest.txt")));
+            run(files, c2.toArray(new String[0]));
+            if (Files.size(re) < Files.size(jar)) {
+                Files.move(re, jar, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                System.out.println("  7-Zip 재압축 → " + Files.size(jar) / 1024 + "KB");
+            }
+        } catch (Exception e) {
+            System.out.println("  7-Zip 재압축 건너뜀: " + e);
+        } finally {
+            if (tmp != null) try (var w = Files.walk(tmp)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); } catch (IOException ignored) {}
+        }
+    }
+
+    private static void run(Path dir, String... cmd) throws Exception {
+        Process p = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        if (p.waitFor() != 0) throw new IOException("실패: " + cmd[0] + " " + cmd[1]);
+    }
+
+    /** 묶음마다 복제되는 클래스(Fabric g·NeoForge n 묶음과 그 믹스인) — 한 벌뿐인 core·kwik·플러그인과 구분한다. */
+    static final java.util.regex.Pattern PER_GROUP = java.util.regex.Pattern.compile("^kfc/udp/(?:[gn]\\d+|mixins/[gn]\\d+)/.*");
+
+    /**
+     * 클래스 크기를 줄인다. 지역 변수 이름 표(LocalVariableTable·LocalVariableTypeTable)는 어디서나 뺀다 — 디버거용이라 실행에 안 쓰인다
+     * (우리 믹스인은 지역 변수를 이름으로 잡지 않고, 잡더라도 표는 대상 마크 클래스의 것이다).
+     * 줄 번호(LineNumberTable)는 20벌씩 복제되는 묶음 클래스에서만 뺀다 — core·kwik(전송·시그널링)과 플러그인은 한 벌뿐이라 남겨서 그쪽
+     * 버그 제보의 스택 트레이스에는 줄이 나온다. 묶음 클래스도 클래스·메서드 이름은 그대로 나온다.
+     */
+    static byte[] shrinkClass(String entry, byte[] cls) {
+        boolean dropLines = PER_GROUP.matcher(entry).matches();
+        ClassReader cr = new ClassReader(cls);
+        ClassWriter cw = new ClassWriter(0);
+        cr.accept(new ClassVisitor(Opcodes.ASM9, cw) {
+            @Override public org.objectweb.asm.MethodVisitor visitMethod(int acc, String n, String d, String sig, String[] ex) {
+                return new org.objectweb.asm.MethodVisitor(Opcodes.ASM9, super.visitMethod(acc, n, d, sig, ex)) {
+                    @Override public void visitLocalVariable(String name, String desc, String sig2, org.objectweb.asm.Label st, org.objectweb.asm.Label en, int idx) { }
+                    @Override public void visitLineNumber(int line, org.objectweb.asm.Label start) { if (!dropLines) super.visitLineNumber(line, start); }
+                };
+            }
+        }, 0);
+        return cw.toByteArray();
     }
 
     /** kfc/udp 아래 클래스 중 옮길 것(런타임 선택 코드 kfc/udp/merged 는 제외). */

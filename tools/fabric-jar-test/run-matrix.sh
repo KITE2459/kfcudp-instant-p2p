@@ -63,7 +63,7 @@ loom { runs { named("client") {
 EOF
   fi
   kill_all
-  rm -rf $D/run; mkdir -p $D/run; cp versions/26.3-neoforge/run-bg/options.txt $D/run/ 2>/dev/null
+  rm -rf $D/run; mkdir -p $D/run; cp versions/26.3-neoforge/run-bg/options.txt $D/run/ 2>/dev/null; for k in master music record weather block hostile neutral player ambient voice; do sed -i "/^soundCategory_$k:/d" $D/run/options.txt 2>/dev/null; echo "soundCategory_$k:0.0" >> $D/run/options.txt; done  # 시험 클라이언트는 소리 0
   (./gradlew -p $D runClient > /tmp/fjt-client.log 2>&1 &)
   for i in $(seq 1 120); do grep -aqE "Sound engine started|FATAL|Crash" $D/run/logs/latest.log 2>/dev/null && break; grep -q "BUILD FAILED" /tmp/fjt-client.log && break; sleep 3; done
   sleep 8
