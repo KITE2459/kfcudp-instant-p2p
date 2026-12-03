@@ -9,6 +9,7 @@ import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.connection.PluginMessageEvent;
 import com.velocitypowered.api.event.connection.PreLoginEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyReloadEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -113,6 +114,11 @@ public final class KfcudpVelocity {
     @Subscribe
     public void onLogin(PostLoginEvent e) {
         HostEventLog.join(e.getPlayer().getUniqueId().toString(), e.getPlayer().getUsername()); // 접속·퇴장은 프록시가 만든다(백엔드는 건너뛴다)
+    }
+
+    /** 플레이어가 백엔드 서버에 실제로 붙었다 — 인원은 이때부터 센다(로그인만 하고 백엔드에 못 붙은 사람은 세지 않는다). */
+    @Subscribe
+    public void onServerPostConnect(ServerPostConnectEvent e) {
         countChanged();
     }
 
@@ -193,7 +199,7 @@ public final class KfcudpVelocity {
             return proxy.getPlayer(name).map(p -> p.getRemoteAddress() instanceof InetSocketAddress a ? a.getPort() : null).orElse(null);
         }
 
-        @Override public int onlinePlayers() { return proxy.getPlayerCount(); } // 프록시에 실제 접속한 사람 전부
+        @Override public int onlinePlayers() { return (int) proxy.getAllPlayers().stream().filter(p -> p.getCurrentServer().isPresent()).count(); } // 어느 백엔드든 지금 서버에 붙어 있는 사람 전부(백엔드 합계)
 
         @Override public int maxPlayers() { return proxy.getConfiguration().getShowMaxPlayers(); }
 

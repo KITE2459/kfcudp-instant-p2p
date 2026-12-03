@@ -97,7 +97,6 @@ final class ServerCoreEnv implements CoreEnv {
             java.util.Map.entry("err.reject.until", "(until %s)"));
     @Override public String t(String key) { return EN.getOrDefault(key, key); }
     @Override public HostHooks hostHooks() { return hooks; }
-    @Override public boolean serverMode() { return true; }
 
     @Override public String clientInfo() {
         return "v=" + enc(platform.modVersion())

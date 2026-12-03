@@ -86,4 +86,15 @@ class HostRoomTest {
         assertNull(HostNotices.noticeKey("update"));
         assertNull(HostNotices.rejectText(false, "401"));
     }
+
+    @Test
+    void 인원은_서버가_센_전체_수에서_방장을_뺀_게스트_수로_둔다() {
+        HostRoom.activePublicRoom = false;
+        HostRoom.setPlayerCount(4); // 방장 + 게스트 3
+        assertEquals(3, HostRoom.activeGuestCount);
+        HostRoom.setPlayerCount(1); // 방장만
+        assertEquals(0, HostRoom.activeGuestCount);
+        HostRoom.setPlayerCount(0); // 세는 도중 방장도 목록에 없을 때 음수가 되지 않는다
+        assertEquals(0, HostRoom.activeGuestCount);
+    }
 }

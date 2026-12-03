@@ -35,10 +35,13 @@ public final class HostRoom {
 
     private HostRoom() {}
 
-    /** 방장이 아닌 사람이 들어왔다/나갔다 — 공개 방이면 목록의 인원(방장 포함)을 다시 알린다. */
-    public static void guestCount(int delta) {
-        activeGuestCount = Math.max(0, activeGuestCount + delta);
-        if (activePublicRoom) kfc.udp.core.quic.QuicBridge.updatePublicRoomPlayerCount(activeGuestCount + 1, activeMaxPlayers);
+    /**
+     * 서버 스레드가 센 지금 게임 안 인원(방장 포함) — 공개 방이면 목록에 알린다. 접속·퇴장 때마다 실제 플레이어 목록을 다시 세므로 한 번 어긋나도 이어지지 않는다
+     * (서버 어댑터와 같은 방식, P2PBanManager.syncPlayerCount).
+     */
+    public static void setPlayerCount(int total) {
+        activeGuestCount = Math.max(0, total - 1);
+        if (activePublicRoom) kfc.udp.core.quic.QuicBridge.updatePublicRoomPlayerCount(total, activeMaxPlayers);
     }
 
     public static boolean isRoomActive() { return activeInviteCode != null; }

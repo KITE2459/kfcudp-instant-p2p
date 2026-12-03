@@ -44,7 +44,7 @@ public final class SignalingMsg {  // QUIC 전송도 같은 시그널링을 쓴�
      * 안 실리므로 code를 본문에 직접 담는다. */
     public static String roomUpdate(String code, String title, String nickname, String channel, boolean channelAnd,
                               int currentPlayers, int maxPlayers, String version, String hostUuid,
-                              String bannedHashes, long hostRttMs, long openedAtMs, boolean serverMode) {
+                              String bannedHashes, long hostRttMs, long openedAtMs) {
         return "{\"room_update\":{"
                 + "\"code\":\"" + escape(code) + "\","
                 + "\"title\":\"" + escape(title) + "\","
@@ -58,7 +58,6 @@ public final class SignalingMsg {  // QUIC 전송도 같은 시그널링을 쓴�
                 + "\"banned_hashes\":\"" + escape(bannedHashes) + "\","
                 + "\"host_rtt_ms\":" + hostRttMs + ","
                 + "\"opened_at_ms\":" + openedAtMs
-                + (serverMode ? ",\"srv\":true" : "")
                 + "}}";
     }
 

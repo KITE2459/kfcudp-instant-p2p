@@ -17,7 +17,7 @@ rm -rf $B $D; mkdir -p $B $D/plugins
 # 백엔드 — Paper(우리 플러그인 설치). 처음 한 번 띄워 설정을 만든 뒤 Velocity 전달을 켠다
 PURL=$(python -c "import json,urllib.request;g=lambda u:json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'dev-test'}),timeout=60));print(g('https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds/latest')['downloads']['server:default']['url'])")
 curl -sL -o $B/paper.jar "$PURL"
-mkdir -p $B/plugins/instant-p2p; cp ${UJAR:-paper/build/libs/instant-p2p-paper.jar} $B/plugins/instant-p2p.jar
+mkdir -p $B/plugins/instant-p2p; cp ${UJAR:-src/paper/build/libs/instant-p2p-paper.jar} $B/plugins/instant-p2p.jar
 echo "eula=true" > $B/eula.txt
 cat > $B/server.properties <<EOF
 server-port=25588
@@ -27,27 +27,27 @@ gamemode=creative
 difficulty=peaceful
 view-distance=4
 EOF
-(cd $B && "$JV" -Xmx1200M -jar paper.jar --nogui > gen.log 2>&1 < /dev/null &)
+(cd $B && "$JV" -Xmx1200M -Dkfcudp.e2e=pv-paper -jar paper.jar --nogui > gen.log 2>&1 < /dev/null &)
 for i in $(seq 1 90); do grep -aq "Done (" $B/gen.log 2>/dev/null && break; sleep 2; done
 say "paper standalone gen: $(grep -a 'Done (' $B/gen.log | cut -c1-60)"
-powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*paper.jar*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1
+powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*kfcudp.e2e=pv-paper*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1
 sleep 3
 python "$SP/fix_paper_global.py" "$(cygpath -w $B/config/paper-global.yml)"
 say "paper-global velocity: $(grep -A3 '^  velocity:' $B/config/paper-global.yml | tr '\n' ' ' | cut -c1-140)"
 cat > $B/plugins/instant-p2p/p2p-server.json <<EOF
 {"enabled":true,"inviteCode":"","target":"","publicRoom":false,"offlineName":"KITE2459Player1"}
 EOF
-(cd $B && "$JV" -Xmx1200M -Dkfcudp.signaling=$SIG -jar paper.jar --nogui > server.log 2>&1 < /dev/null &)
+(cd $B && "$JV" -Xmx1200M -Dkfcudp.e2e=pv-paper -Dkfcudp.signaling=$SIG -jar paper.jar --nogui > server.log 2>&1 < /dev/null &)
 # Velocity — 한 번 띄워 설정을 만든 뒤 고친다
 URL=$(python -c "import json,urllib.request;g=lambda u:json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'dev-test'})));print(g('https://fill.papermc.io/v3/projects/velocity/versions/$VEL/builds/latest')['downloads']['server:default']['url'])")
 curl -sL -o $D/velocity.jar "$URL"
-cp ${UJAR:-velocity/build/libs/instant-p2p-velocity.jar} $D/plugins/
+cp ${UJAR:-src/velocity/build/libs/instant-p2p-velocity.jar} $D/plugins/
 $SSH 'cd /home/opc/instant-p2p-test && cp offline-hosts.json offline-hosts.json.snap-vel && sed -i "s/\]}/, \"KITE2459Player1\", \"KITE2459Player4\"]}/" offline-hosts.json && sudo systemctl restart mc-signaling-test' && say "server: names appended (snapshot kept)"
 sleep 3
-(cd $D && "$JV" -Xmx512M -jar velocity.jar > gen.log 2>&1 < /dev/null &)
+(cd $D && "$JV" -Xmx512M -Dkfcudp.e2e=pv-vel -jar velocity.jar > gen.log 2>&1 < /dev/null &)
 for i in $(seq 1 60); do [ -f $D/velocity.toml ] && break; sleep 2; done
 sleep 8
-powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*velocity.jar*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1
+powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*kfcudp.e2e=pv-vel*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1
 sleep 2
 python - "$(cygpath -w $D/velocity.toml)" <<'PY'
 import re,sys
@@ -70,7 +70,7 @@ for i in $(seq 1 60); do grep -aq "Done (" $B/server.log 2>/dev/null && break; s
 say "velocity version: $VEL"
 say "backend: $(grep -a 'Done (' $B/server.log | cut -c12-60)"
 : > $D/in.txt
-(cd $D && tail -n +1 -f in.txt | "$JV" -Xmx512M -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dkfcudp.signaling=$SIG -jar velocity.jar > velocity.log 2>&1 &)
+(cd $D && tail -n +1 -f in.txt | "$JV" -Xmx512M -Dkfcudp.e2e=pv-vel -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dkfcudp.signaling=$SIG -jar velocity.jar > velocity.log 2>&1 &)
 for i in $(seq 1 90); do grep -aq "초대 코드" $D/velocity.log 2>/dev/null && break; sleep 2; done
 CODE=$(grep -aoE "초대 코드 [A-Z0-9]{10}" $D/velocity.log | head -1 | sed 's/.* //')
 say "velocity: $(grep -aE 'instant-p2p|Done|Listening' $D/velocity.log | head -4 | cut -c1-150 | tr '\n' ';') code=$CODE"
@@ -98,6 +98,6 @@ say "paper sees player: $(grep -a 'KITE2459Player4' $B/server.log | head -2 | cu
 say "velocity errors: $(grep -aE 'ERROR|Exception' $D/velocity.log | head -3 | cut -c1-160)"
 cmd "end" 5
 killmc KITE2459Player4
-powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*velocity.jar*' -or (\$_.CommandLine -like '*paper.jar*') }  | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }; Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*tail*in.txt*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1
+powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*kfcudp.e2e=pv*' }  | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }; Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*tail*in.txt*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1
 $SSH 'cd /home/opc/instant-p2p-test && cp offline-hosts.json.snap-vel offline-hosts.json && sudo systemctl restart mc-signaling-test && cat offline-hosts.json' && say "server restored from snapshot"
 say "DONE"

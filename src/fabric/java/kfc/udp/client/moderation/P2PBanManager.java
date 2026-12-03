@@ -533,6 +533,14 @@ public class P2PBanManager {
         return onlinePlayers(server).size();
     }
 
+    /**
+     * 접속자가 들어오거나 나갔다 — 서버 스레드에서 실제 플레이어 목록을 다시 세어 공개 방 인원으로 알린다(서버 어댑터와 같은 방식).
+     * 접속 이벤트는 목록에 들어가기 전에 올 수 있어 한 틱 더 미루고, 퇴장 이벤트는 그 사람이 목록에서 빠지기 전에 오므로(둘 다 시험으로 확인) {@code leaving} 은 세지 않는다. 증감으로 세지 않으니 한 번 어긋나도 이어지지 않는다.
+     */
+    public static void syncPlayerCount(MinecraftServer server, Object leaving) {
+        server.execute(() -> server.execute(() -> kfc.udp.core.room.HostRoom.setPlayerCount((int) onlinePlayers(server).stream().filter(p -> p != leaving).count())));
+    }
+
     // -------------------------------------------------------------------------
     // 로그인(LOGIN) 단계 밴 체크 — PlayerManagerMixin 에서 호출
     // -------------------------------------------------------------------------

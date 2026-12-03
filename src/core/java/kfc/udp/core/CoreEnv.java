@@ -46,9 +46,6 @@ public interface CoreEnv {
     PublicRoomEnv publicRoom();
 
     // ---- 선택 값 ----
-    /** 서버 어댑터(Fabric 서버·Velocity)면 true — 공개 방 공지의 인원을 서버에 실제 접속한 사람 수로 보고한다(시그널링이 P2P 접속자 수 대신 이 값을 쓴다). 클라이언트 모드는 false. */
-    default boolean serverMode() { return false; }
-
     // ---- 선택 콜백 ----
     /** 방장 또는 접속자 세션을 시작하기 직전 — 역할 배지 같은 것을 미리 받아 두는 자리. */
     default void onSessionStart() {}

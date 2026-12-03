@@ -252,21 +252,19 @@ public class KfcudpClient implements ClientModInitializer {
         // 공개 방 목록의 인원(현재/최대) 표기 갱신용 — 위 마커 전송과 달리 매번(첫
         // 접속자뿐 아니라 계속) 걸어야 하므로 별개 리스너로 둔다. 실제 재발행은
         // PublicRoomAnnouncer가 디바운스하므로 여기서 매번 불러도 부담 없다.
-        // server.getPlayerList().size()를 그 자리에서 스냅샷하지 않고 activeGuestCount를
-        // 직접 증감시키는 이유는 그 필드 선언부 주석 참고 — 인원 변경 시 목록이 간헐적으로
-        // 잘못 갱신되던 문제의 원인이었다.
+        // 접속·퇴장 때마다 서버 스레드에서 실제 플레이어 목록을 다시 센다(P2PBanManager.syncPlayerCount) — GUI 스레드에서 읽지 않고, 증감으로 세지 않는다.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             kfc.udp.client.chatguard.ChatGuard.noteServer(server);
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             kfc.udp.client.moderation.AdmitGate.onJoin(server, handler.player); // 켜 둔 방이면 새 접속자는 관전으로 시작한다
             kfc.udp.core.hostlog.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
-            guestCount(1);
+            P2PBanManager.syncPlayerCount(server, null);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             kfc.udp.client.chatguard.ChatGuard.forget(P2PBanManager.profileId(handler.player.getGameProfile())); // 채팅 도배 기록은 나가면 지운다
             kfc.udp.client.moderation.AdmitGate.onLeave(server, P2PBanManager.profileId(handler.player.getGameProfile()));
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
-            guestCount(-1);
+            P2PBanManager.syncPlayerCount(server, handler.player);
             kfc.udp.core.hostlog.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
 
         });
@@ -498,21 +496,19 @@ public class KfcudpClient implements ClientModInitializer {
         // 공개 방 목록의 인원(현재/최대) 표기 갱신용 — 위 마커 전송과 달리 매번(첫
         // 접속자뿐 아니라 계속) 걸어야 하므로 별개 리스너로 둔다. 실제 재발행은
         // PublicRoomAnnouncer가 디바운스하므로 여기서 매번 불러도 부담 없다.
-        // server.getPlayerManager().getPlayerList().size()를 그 자리에서 스냅샷하지
-        // 않고 activeGuestCount를 직접 증감시키는 이유는 그 필드 선언부 주석 참고 —
-        // 인원 변경 시 목록이 간헐적으로 잘못 갱신되던 문제의 원인이었다.
+        // 접속·퇴장 때마다 서버 스레드에서 실제 플레이어 목록을 다시 센다(P2PBanManager.syncPlayerCount) — GUI 스레드에서 읽지 않고, 증감으로 세지 않는다.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             kfc.udp.client.chatguard.ChatGuard.noteServer(server);
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
             kfc.udp.client.moderation.AdmitGate.onJoin(server, handler.player); // 켜 둔 방이면 새 접속자는 관전으로 시작한다
             kfc.udp.core.hostlog.HostEventLog.join(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile())); // 방장 기록(공개 방만)
-            guestCount(1);
+            P2PBanManager.syncPlayerCount(server, null);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             kfc.udp.client.chatguard.ChatGuard.forget(P2PBanManager.profileId(handler.player.getGameProfile())); // 채팅 도배 기록은 나가면 지운다
             kfc.udp.client.moderation.AdmitGate.onLeave(server, P2PBanManager.profileId(handler.player.getGameProfile()));
             if (activeInviteCode == null || P2PBanManager.isHost(server, handler.player)) return;
-            guestCount(-1);
+            P2PBanManager.syncPlayerCount(server, handler.player);
             kfc.udp.core.hostlog.HostEventLog.leave(P2PBanManager.profileId(handler.player.getGameProfile()).toString(), P2PBanManager.profileName(handler.player.getGameProfile()));
 
         });
