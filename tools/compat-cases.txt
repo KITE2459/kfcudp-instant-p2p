@@ -1,0 +1,21 @@
+# 공방 호환 기준(방 목록을 나누는 규칙)의 고정 사례 — 한 줄: <묶음> <모드 버전> <호환 기준 버전> <그 기준의 SHA-256 앞 8바이트(로비 태그)>
+# 규칙이 세 곳에 따로 있다: 루트 모드(src/core PublicRoomIds), 1.7.4.x 줄(minor/core PublicRoomIds), 시그널링 서버(Go roomindex.go compatVersion). 이 파일이 셋을 묶는다.
+#   common      루트 모드 + 서버 — 1.8 이후: 앞 두 자리가 같으면 한 목록
+#   minor_line  minor/ 모드 + 서버 — 1.7.4.x 줄은 앞 세 자리, 1.7.2 이하·1.6·1.5 는 버전마다 따로
+#   server_only 서버만 — 1.7.3 이상 1.8 미만을 "1.7.4" 한 목록으로 합친다(1.7.3 과 1.7.4.x 의 접속 패킷이 같다)
+# 검사: ./gradlew :core:test (common) · minor/tools/CompatCheck.java (minor_line) · 서버 go test (전부). 규칙을 바꾸면 여기와 세 곳을 같이 고친다.
+common 1.8 1.8 a97b042d7bd59d92
+common 1.8.1 1.8 a97b042d7bd59d92
+common 1.8.0.2 1.8 a97b042d7bd59d92
+common 1.9.2 1.9 eca06fdd26e513a7
+common 2.0.3 2.0 d84bdb34d4eeef40
+common 26.3 26.3 5d805a7cfe680236
+minor_line 1.7.4 1.7.4 b4767a7b3482b4c3
+minor_line 1.7.4.1 1.7.4 b4767a7b3482b4c3
+minor_line 1.7.4.3 1.7.4 b4767a7b3482b4c3
+minor_line 1.7.2 1.7.2 12cc1e14b3ecb756
+minor_line 1.6.3 1.6.3 f267ab0a52474998
+minor_line 1.5.1 1.5.1 9c50cdf6b7b54ba5
+server_only 1.7.3 1.7.4 b4767a7b3482b4c3
+server_only 1.7.3.1 1.7.4 b4767a7b3482b4c3
+server_only 1.7.5 1.7.4 b4767a7b3482b4c3

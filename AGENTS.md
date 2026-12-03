@@ -58,7 +58,7 @@ Repo root is a **Stonecutter** controller; `src/` is the editable source for the
 - Version splits use `//? if <cond> { ... //?}`; per-version dependency values are in `stonecutter.properties.toml`
   (`mod.version` is set there too). Keep `.github/workflows/build.yml` in sync with `settings.gradle.kts`.
 - **Mod version = `a.b` or `a.b.c`** (release.main.minor, from 1.8 on; comparison and the update manifest take up to 4 numeric parts).
-  Public rooms (공방) are compatible when the **first two parts match** (`PublicRoomIds.compatVersion`; the lobby hash uses only those),
+  Public rooms (공방) are compatible when the **first two parts match** (`PublicRoomIds.compatVersion`; the lobby hash uses only those; the signaling server computes the same rule from the host's `?v=` in `roomindex.go` `compatVersion` and also merges 1.7.3+ into the 1.7.4 list; the rule lives in three places - root mod, `minor/`, Go - tied by the shared cases `tools/compat-cases.txt`: `:core:test`, `minor/tools/CompatCheck.java`, server `go test`; change all four together),
   so `1.8.1` sees `1.8` rooms and `1.9` is separate. UI fixes and bug hotfixes go in the third part (`1.8.1`, `1.8.2` …); bump the second
   part when the protocol or features change. The first line of every release note, `a.b.x간에 공방이 호환됩니다` (en: `Public rooms are compatible across a.b.x.`), is added from the version number — never write it in `changelog.json`: `tools/release-notes.jq` adds it to the update manifest (so old jars see it), `ReleaseNotes.withCompatLine` to the notes bundled in the jar (change both together). (The 1.7.4.x line in
   `minor/` keeps its old rule: first three parts.)

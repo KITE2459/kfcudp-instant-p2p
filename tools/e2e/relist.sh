@@ -11,10 +11,13 @@ wait_listed() { local i; for i in $(seq 1 $(( $1 / 2 ))); do listed && return 0;
 kill_all; prep_server
 trap 'kill_all; restore_server' EXIT
 rm -f versions/$V/run-bg/config/instant-p2p/{banned-players,ops}.json
-start_host $V $V -Dkfcudp.dev.public=true
+start_host $V $V -Dkfcudp.dev.public=true ${E2E_TMP:+-Djava.io.tmpdir=$E2E_TMP} # E2E_TMP: 다른 마크가 떠 있어 LWJGL 임시 폴더(freetype.dll)가 잠길 때 시험 클라이언트만 다른 폴더를 쓴다
 check "방이 열려 초대 코드가 나옴" test -n "$CODE"
 if [ -n "$CODE" ]; then
   check "공개 방이 목록에 뜸(재시작 전)" wait_listed 60
+  # 관리 API(저널)가 같은 사실을 내려주는지 — 관리자 화면의 "공방 목록" 칸(liststatus.go). 서버 안 루프백에서만 열려 있다.
+  jstate() { $SSH "curl -s -m 8 'http://127.0.0.1:8091/api/v1/journal?kind=host&open=1&code=$CODE'" | grep -aoE '"listing":\{[^}]*\}' | tail -1; }
+  check "관리 API 가 이 방을 '목록에 있음'으로 보여 줌" bash -c "$(declare -f jstate); SSH='$SSH' CODE=$CODE; jstate | grep -aq '\"state\":\"listed\"'"
   T0=$(date +%s)
   $SSH "sudo systemctl restart mc-signaling-test" && say "서버 재시작"
   sleep 3
