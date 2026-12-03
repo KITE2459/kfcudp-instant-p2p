@@ -63,7 +63,9 @@ public final class LoginGate {
             LOG.info("[instant-p2p] login refused (expelled): {}", name);
             return Refusal.plain("instant-p2p.msg.still_expelled");
         }
-        if (!WhiteList.canJoin(uuid)) {
+        // 개발자(roles.json, 서버 서명 확인됨)는 화이트리스트를 무시하고 들어간다 — 자기가 호스트가 아닌 어떤 방에도. 자기 주장이 아니라
+        // 서버가 서명한 UUID 목록이라 클라이언트가 흉내 낼 수 없다(Roles 클래스 주석). 밴·추방·IP 밴·정원은 그대로 적용된다.
+        if (!WhiteList.canJoin(uuid) && !kfc.udp.core.room.Roles.isDev(id)) {
             LOG.info("[instant-p2p] login refused (not whitelisted): {}", name);
             return Refusal.plain("instant-p2p.msg.not_whitelisted");
         }

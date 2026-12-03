@@ -80,6 +80,11 @@ public final class Roles {
 
     private Roles() {}
 
+    /** 테스트 전용 — 서명 검증을 거치는 진짜 경로(apply)를 거치지 않고 dev 목록을 직접 둔다. */
+    static void testSetDev(Set<UUID> ids) {
+        dev = ids;
+    }
+
     public static boolean isDev(UUID id) {
         return id != null && dev.contains(id);
     }
