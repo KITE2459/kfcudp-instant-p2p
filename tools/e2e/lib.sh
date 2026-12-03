@@ -82,3 +82,9 @@ grant_perk() { $SSH "cd $TESTDIR && cp roles.json roles.json.snap-e2e && sed -i 
 revoke_perk() { $SSH "cd $TESTDIR && [ -f roles.json.snap-e2e ] && cp roles.json.snap-e2e roles.json"; }
 # before <파일> <정규식1> <정규식2> — 둘 다 있고 1 이 2 보다 먼저 나온다
 before() { local a b; a=$(grep -anE "$2" "$1" | head -1 | cut -d: -f1); b=$(grep -anE "$3" "$1" | head -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; }
+# 공개 방 목록 인원: cur 는 방(CODE)의 현재 인원, want <n> <초> 는 그 값이 될 때까지 기다림, kill_guest 는 접속자 클라이언트만 끈다
+COMPAT=$(echo "$MODVER" | awk -F. '{print $1"."$2}'); TAG=$(printf %s "$COMPAT" | sha256sum | cut -c1-16)
+URL="https://kite-private-cloud.kro.kr:444/api/v1/rooms?v=$TAG"
+cur() { curl -s -m 8 "$URL" | grep -aoE "\"[^{}]*\"$CODE\"[^{}]*" | grep -aoE '"current":[0-9]+' | head -1 | cut -d: -f2; }
+want() { local n=$1 i; for i in $(seq 1 $(( $2 / 3 ))); do [ "$(cur)" = "$n" ] && return 0; sleep 3; done; return 1; }
+kill_guest() { powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*KnotClient*' -and \$_.CommandLine -like '*kfc-udplib*' -and \$_.CommandLine -like '*KITE2459Player4*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1; }

@@ -49,7 +49,12 @@ loom {
     findProperty("signaling")?.let { n -> runs.named("client") { vmArg("-Dkfcudp.signaling=$n") } }
     // 개발 클라이언트 닉네임 고정 — 기본 KITE2459Player(-PdevName=다른이름 으로 바꾼다). 마크 기본은 실행마다 PlayerNNN 이라 서버의 정품 인증 예외 목록(offline-hosts.json)에 못 넣는다.
     val devName = (findProperty("devName") ?: "KITE2459Player").toString()
-    runs.named("client") { programArgs("--username", devName) }
+    // 실제 계정으로 시험할 때(온라인 모드 서버 접속 등) — 환경변수 KFC_DEV_UUID/KFC_DEV_TOKEN 이 있으면 정품 세션으로 실행한다(-PdevName 도 그 계정 이름으로)
+    val devUuid = System.getenv("KFC_DEV_UUID"); val devToken = System.getenv("KFC_DEV_TOKEN")
+    runs.named("client") {
+        programArgs("--username", devName)
+        if (!devUuid.isNullOrEmpty() && !devToken.isNullOrEmpty()) programArgs("--uuid", devUuid, "--accessToken", devToken, "--userType", "msa")
+    }
     // 개발 클라이언트가 켜지자마자 싱글플레이 세계로 들어가게(-PquickPlay="New World") — 화면을 만지지 않고 시험할 때(백그라운드 실행).
     findProperty("quickPlay")?.let { n -> runs.named("client") { programArgs("--quickPlaySingleplayer", n.toString()) } }
     // 실행 폴더 분리(-PrunDir=run-guest) — 클라이언트 두 개(방장·접속자)를 같이 띄울 때 설정·동의 기록·로그가 섞이지 않게(server/ops/README.md 로컬 시험).

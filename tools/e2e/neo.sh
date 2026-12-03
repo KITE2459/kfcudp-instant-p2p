@@ -45,6 +45,9 @@ else
     for i in $(seq 1 100); do has "$NL" "KITE2459Player4.*joined the game" && break; sleep 3; done; sleep 8
     mkdir -p /tmp/e2e-logs; cp $NL /tmp/e2e-logs/neo-$V-$ROLE-neo.log; cp "$GL" /tmp/e2e-logs/neo-$V-$ROLE-fabric.log
     check "Fabric 접속자가 NeoForge 방에 들어옴" has "$NL" "KITE2459Player4.*joined the game"
+    check "NeoForge 방 목록 인원 2" want 2 45
+    kill_guest
+    check "접속자가 나가면 목록 인원 1" want 1 90
     check "NeoForge 방장 쪽 오류 없음" lacks "$NL" "NoClassDefFound|NullPointer|ClassCast|AbstractMethod|IllegalAccess|InvalidInjection|Mixin.*(fail|error)|FATAL"
   fi
 fi

@@ -3,11 +3,6 @@
 # 사용: tools/e2e/count.sh <마크 버전>
 source "$(dirname "$0")/lib.sh"
 V=${1:-26.3}
-COMPAT=$(echo "$MODVER" | awk -F. '{print $1"."$2}'); TAG=$(printf %s "$COMPAT" | sha256sum | cut -c1-16)
-URL="https://kite-private-cloud.kro.kr:444/api/v1/rooms?v=$TAG"
-cur() { curl -s -m 8 "$URL" | grep -aoE "\"[^{}]*\"$CODE\"[^{}]*" | grep -aoE '"current":[0-9]+' | head -1 | cut -d: -f2; }
-want() { local n=$1 i; for i in $(seq 1 $(( $2 / 3 ))); do [ "$(cur)" = "$n" ] && return 0; sleep 3; done; return 1; }
-kill_guest() { powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*KnotClient*' -and \$_.CommandLine -like '*kfc-udplib*' -and \$_.CommandLine -like '*KITE2459Player4*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1; }
 kill_all; prep_server
 trap 'kill_all; restore_server' EXIT
 rm -f versions/$V/run-bg/config/instant-p2p/{banned-players,ops}.json
