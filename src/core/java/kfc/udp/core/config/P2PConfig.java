@@ -717,11 +717,6 @@ public final class P2PConfig {
         return kfc.udp.core.PublicRoomIds.lobbyId(channel, shard, MOD_VERSION);
     }
 
-    /** 채널 이름(대소문자 무시)의 SHA-256 앞 8바이트 — lobby 이름용. */
-    private static String channelTag(String channel) {
-        return sha256Prefix8(channel.toLowerCase(java.util.Locale.ROOT));
-    }
-
     /** MOD_VERSION의 SHA-256 앞 8바이트 — publicRoomsLobbyId 주석 참고. 마인크래프트 버전은
      * 일부러 안 섞는다(같은 주석). */
     private static String versionTag() {

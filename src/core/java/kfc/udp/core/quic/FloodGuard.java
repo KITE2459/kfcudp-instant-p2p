@@ -63,7 +63,4 @@ final class FloodGuard {
         return ++c[0] <= PER_IP_PPS;
     }
 
-    synchronized boolean defending(long now) {
-        return now < defenseUntil;
-    }
 }

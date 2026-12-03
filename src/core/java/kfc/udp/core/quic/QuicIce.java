@@ -229,8 +229,6 @@ final class QuicIce {
     int localPort() { return socket.getLocalPort(); }
     InetSocketAddress validated() { return validated; }
     String validatedType() { return validatedType; }
-    /** host 후보가 아니라 공인 주소로 통했는지 — 진짜 NAT 통과 여부. */
-    boolean traversedNat() { return !"host".equals(validatedType); }
     /**
      * 중계(TURN)를 거치는 경로인지. 상대 후보 타입이 아니라 <b>우리가 allocation 을 거쳐 보내는지</b>로
      * 판단한다 — 중계 강제일 때 상대 후보는 실주소(srflx)이지만 경로는 중계이기 때문이다.
@@ -722,9 +720,6 @@ final class QuicIce {
         }
         return out;
     }
-
-    /** 우리가 스스로 닫는 중인지 — kwik 의 "Socket closed" 경고를 노이즈로 걸러내는 데 쓴다. */
-    boolean isClosing() { return closed.get(); }
 
     private Candidate firstResponsive(List<Candidate> cands) {
         for (Candidate c : cands) {

@@ -98,8 +98,6 @@ final class Turn {
 
     static int method(byte[] b, int off) { return messageType(b, off) & 0x0FFF; }
     static boolean isSuccess(byte[] b, int off) { return (messageType(b, off) & 0x0110) == CLASS_SUCCESS; }
-    static boolean isError(byte[] b, int off) { return (messageType(b, off) & 0x0110) == CLASS_ERROR; }
-
     private static int messageType(byte[] b, int off) {
         return ((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF);
     }

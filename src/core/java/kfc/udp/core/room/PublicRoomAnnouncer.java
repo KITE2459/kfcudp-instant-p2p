@@ -232,8 +232,4 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
         } catch (RejectedExecutionException ignored) {}
     }
 
-    /** 방 목록 화면이 자기 관전 세션을 구분하기 위한 무작위 "b" peer 이름. */
-    static String randomBrowserPeerName() {
-        return "b" + Integer.toHexString(ThreadLocalRandom.current().nextInt(0x10000, 0x100000));
-    }
 }

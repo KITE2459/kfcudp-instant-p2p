@@ -131,12 +131,6 @@ public final class SignalingMsg {  // QUIC 전송도 같은 시그널링을 쓴�
         return out;
     }
 
-    /** delta.full — true면 joined가 "지금 전원"(기존 걸 버리고 통째로 갈아끼워야 함)이라는 뜻. */
-    static boolean isFullDelta(String json) {
-        String delta = object(json, "delta");
-        return delta != null && "true".equals(field(delta, "full"));
-    }
-
     /** {key: [ {..}, {..} ]} 형태의 오브젝트 배열 → [name, remote] 목록. peers/joined가 공유. */
     private static List<String[]> peerObjects(String json, String key) {
         return objectsOf(json, key, "name", "remote");
