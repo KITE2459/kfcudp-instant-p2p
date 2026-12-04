@@ -19,7 +19,6 @@ class RolesLoginGateTest {
 
     private static final class Room implements LoginGate.Room {
         @Override public boolean isHost(UUID id, String name) { return false; }
-        @Override public void refreshRoles() {}
         @Override public boolean hasPerk(UUID id) { return false; }
         @Override public int countedPlayers() { return 0; }
     }

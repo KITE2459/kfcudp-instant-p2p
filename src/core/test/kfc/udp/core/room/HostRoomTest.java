@@ -77,11 +77,17 @@ class HostRoomTest {
 
     @Test
     void 상태와_알림은_번역_키로() {
-        assertEquals("instant-p2p.msg.signaling_recovered", HostNotices.signalingKey(true, null));
-        assertEquals("instant-p2p.msg.host_restricted", HostNotices.signalingKey(false, "403"));
-        assertEquals("instant-p2p.msg.signaling_unreachable", HostNotices.signalingKey(false, null));
-        assertEquals("instant-p2p.msg.host_outdated", HostNotices.startFailureKey("rendezvous 426"));
-        assertEquals("instant-p2p.msg.host_failed", HostNotices.startFailureKey(null));
+        assertEquals("instant-p2p.msg.signaling_recovered", HostNotices.signalingKey(true, null, null));
+        assertEquals("instant-p2p.msg.host_restricted", HostNotices.signalingKey(false, "403", null));
+        assertEquals("instant-p2p.msg.signaling_unreachable", HostNotices.signalingKey(false, null, null));
+        assertEquals("instant-p2p.msg.host_outdated", HostNotices.startFailureKey(new java.io.IOException("handshake failed: HTTP/1.1 426"), null));
+        assertEquals("instant-p2p.msg.host_failed", HostNotices.startFailureKey(new IllegalStateException(), null));
+        var unauthorized = new java.io.IOException("handshake failed: HTTP/1.1 401 Unauthorized");
+        assertEquals("instant-p2p.msg.host_need_premium", HostNotices.startFailureKey(unauthorized, null));
+        assertEquals("instant-p2p.msg.host_relogin", HostNotices.startFailureKey(unauthorized, "relogin"));
+        assertEquals("instant-p2p.msg.host_server_error", HostNotices.startFailureKey(new java.io.IOException("handshake failed: HTTP/1.1 502 Bad Gateway"), null));
+        assertEquals("instant-p2p.msg.host_unreachable", HostNotices.startFailureKey(new java.net.ConnectException("refused"), "network"));
+        assertEquals("instant-p2p.msg.host_mojang_down", HostNotices.signalingKey(false, "401", "mojang"));
         assertEquals("instant-p2p.msg.room_nolog", HostNotices.noticeKey("nolog"));
         assertNull(HostNotices.noticeKey("update"));
         assertNull(HostNotices.rejectText(false, "401"));

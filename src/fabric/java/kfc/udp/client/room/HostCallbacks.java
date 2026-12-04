@@ -77,7 +77,7 @@ public final class HostCallbacks {
     /*public static void onSignalingState(boolean up, String reason) {
         Minecraft c = Minecraft.getInstance();
         String text = HostNotices.rejectText(up, reason); // 서버가 알려 준 사유(제재 등)를 이유와 함께 보여 준다
-        c.execute(() -> kfcudp$tell(c, text != null ? Component.literal(text) : Component.translatable(HostNotices.signalingKey(up, reason))));
+        c.execute(() -> kfcudp$tell(c, text != null ? Component.literal(text) : Component.translatable(HostNotices.signalingKey(up, reason, kfc.udp.core.signaling.MojangAuth.failure()))));
     }
     // 서버가 방 제목을 걸러냈다 — 목록에 옛 제목이 남아 보이지 않게 공개를 끈다(제목을 고쳐 다시 켜면 된다).
     private static void forcePublicOff() {
@@ -162,7 +162,7 @@ public final class HostCallbacks {
     public static void onSignalingState(boolean up, String reason) {
         MinecraftClient c = MinecraftClient.getInstance();
         String text = HostNotices.rejectText(up, reason); // 서버가 알려 준 사유(제재 등)를 이유와 함께 보여 준다
-        c.execute(() -> kfcudp$tell(c, text != null ? Text.literal(text) : Text.translatable(HostNotices.signalingKey(up, reason))));
+        c.execute(() -> kfcudp$tell(c, text != null ? Text.literal(text) : Text.translatable(HostNotices.signalingKey(up, reason, kfc.udp.core.signaling.MojangAuth.failure()))));
     }
     // 서버가 방 제목을 걸러냈다 — 목록에 옛 제목이 남아 보이지 않게 공개를 끈다(제목을 고쳐 다시 켜면 된다).
     private static void forcePublicOff() {

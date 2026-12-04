@@ -559,7 +559,6 @@ public class P2PBanManager {
         // 판정은 core(LoginGate) — 여기는 게임이 아는 것을 알려 주고 거절 사유를 게임 문장으로 바꾼다.
         LoginGate.Refusal no = LoginGate.check(profileId(profile), profileName(profile), address, new LoginGate.Room() {
             @Override public boolean isHost(UUID id, String name) { return P2PBanManager.isHost(server, profile); }
-            @Override public void refreshRoles() { RoomRoles.ensureFreshForLogin(server); }
             @Override public boolean hasPerk(UUID id) { return kfc.udp.core.room.Ranks.hasPerk(id); }
             @Override public int countedPlayers() { return P2PBanManager.countedPlayers(server); }
         });

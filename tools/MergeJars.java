@@ -306,7 +306,7 @@ public class MergeJars {
      * 버그 제보의 스택 트레이스에는 줄이 나온다. 묶음 클래스도 클래스·메서드 이름은 그대로 나온다.
      */
     static byte[] shrinkClass(String entry, byte[] cls) {
-        boolean dropLines = PER_GROUP.matcher(entry).matches();
+        boolean dropLines = PER_GROUP.matcher(entry).matches() && !entry.contains("mixin"); // Mixin 은 필드 초깃값을 줄 번호로 찾는다 — 지우면 조용히 null 이 된다
         ClassReader cr = new ClassReader(cls);
         ClassWriter cw = new ClassWriter(0);
         cr.accept(new ClassVisitor(Opcodes.ASM9, cw) {

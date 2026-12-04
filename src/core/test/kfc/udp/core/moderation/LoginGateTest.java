@@ -16,10 +16,8 @@ class LoginGateTest {
         UUID host;
         boolean perk;
         int count;
-        int refreshed;
 
         @Override public boolean isHost(UUID id, String name) { return id.equals(host); }
-        @Override public void refreshRoles() { refreshed++; }
         @Override public boolean hasPerk(UUID id) { return perk; }
         @Override public int countedPlayers() { return count; }
     }
@@ -50,7 +48,6 @@ class LoginGateTest {
     @Test
     void 평범한_접속은_통과() {
         assertNull(check(UUID.randomUUID()));
-        assertEquals(1, room.refreshed);
     }
 
     @Test
@@ -69,7 +66,6 @@ class LoginGateTest {
         assertEquals("msg.login_banned", r.key());
         assertArrayEquals(new Object[]{"사유"}, r.args());
         assertNotNull(r.fallback());
-        assertEquals(0, room.refreshed);
     }
 
     @Test

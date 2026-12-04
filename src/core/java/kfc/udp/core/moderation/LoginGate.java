@@ -24,9 +24,6 @@ public final class LoginGate {
     public interface Room {
         boolean isHost(UUID id, String name);
 
-        /** 등급 목록(roles)을 이 순간 최신으로 — 짧게 기다릴 수 있다. */
-        void refreshRoles();
-
         /** 정원을 무시하는 특권(제작자·서포터). */
         boolean hasPerk(UUID id);
 
@@ -73,13 +70,10 @@ public final class LoginGate {
             LOG.info("[instant-p2p] login refused (ip banned): {}", name);
             return Refusal.of("msg.login_ip_banned", "§cYour IP is banned: %s", getIpBanReason(realIp));
         }
-        // 밴·추방·화이트리스트·IP 밴으로 이미 거절될 사람 앞에서는 아래의 새로고침을 기다리지 않는다 — 접속을 반복해 방장의 서버 스레드를 붙들지 못하게
         if (loginTooOften(id)) {
             LOG.info("[instant-p2p] login refused (rejoining too often): {}", name);
             return Refusal.of("msg.login_throttled", "§cYou are reconnecting too often — please wait a couple of minutes");
         }
-        // 아래 정원 판정과 바로 뒤에 캐시되는 탭 목록 배지가 이 순간의 등급 목록으로 결정되므로 여기서 짧게 맞춘다
-        room.refreshRoles();
         // 정원 초과도 같은 지점에서 막아야 참여·퇴장 로그가 안 남는다 — 제작자·서포터는 정원을 무시한다
         int max = getRoomMaxPlayers();
         if (max > 0 && !room.hasPerk(id) && room.countedPlayers() >= max) {

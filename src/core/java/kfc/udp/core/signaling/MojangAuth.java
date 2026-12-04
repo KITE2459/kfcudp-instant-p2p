@@ -52,6 +52,8 @@ public final class MojangAuth {
 
     public static String lastError() { return AUTH.lastError(); }
 
+    public static String failure() { return AUTH.failure(); }
+
     /** 서버가 이 토큰을 거절했다(401) — 버려서 다음 {@link #ensureToken}이 새로 받게 한다. */
     public static void invalidate() { AUTH.invalidate(); }
 

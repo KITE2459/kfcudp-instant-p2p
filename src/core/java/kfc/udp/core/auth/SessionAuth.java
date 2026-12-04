@@ -57,6 +57,24 @@ public final class SessionAuth implements AuthProvider {
     private volatile long expiresAtMs;
     /** 마지막 실패 이유 — 방을 못 올릴 때 사용자에게 보여줄 값. null 이면 문제 없음. */
     private volatile String lastError;
+    /** 마지막 실패의 종류 — 방 열기 안내문을 고르는 데 쓴다({@code HostNotices}). relogin/mojang/server/network/blocked, 모르거나 문제 없으면 null. */
+    private volatile String failure;
+
+    public String failure() {
+        return failure;
+    }
+
+    /** joinServer 실패가 로그인 만료인지(relogin), 모장에 닿지 못한 것인지(mojang). 계정 제재 같은 다른 거절은 null. authlib 은 코어에 없어 이름으로 본다. */
+    static String joinFailure(Exception e) {
+        String type = e.getClass().getSimpleName();
+        if (type.equals("InvalidCredentialsException") || type.equals("AuthenticationException")) return "relogin";
+        if (type.equals("AuthenticationUnavailableException")) return "mojang";
+        if (e instanceof java.io.IOException) {
+            String m = String.valueOf(e.getMessage()); // McSession 기본 구현: "joinServer HTTP 403"
+            return m.endsWith(" 401") || m.endsWith(" 403") ? "relogin" : "mojang";
+        }
+        return null;
+    }
 
 
     /** 지금 쓸 수 있는 토큰, 없으면 null. */
@@ -162,6 +180,7 @@ public final class SessionAuth implements AuthProvider {
         String t = token;
         if (t != null && System.currentTimeMillis() < expiresAtMs - RENEW_BEFORE_MS) return t;
 
+        failure = null;
         try {
             String challenge = fetchChallenge();
             if (challenge == null) return null;
@@ -170,13 +189,18 @@ public final class SessionAuth implements AuthProvider {
                 // 오프라인 계정이어도 서버에 한 번 묻는다 — 서버의 정품 인증 예외 목록(offline-hosts.json)에
                 // 있으면 토큰이 나온다(offline=1 이면 서버는 모장에 묻지 않는다). 아니면 401 이고, 보여줄 이유는 위의 것 그대로다.
                 String why = lastError;
+                String kind = failure;
                 String offlineToken = verify(challenge, true);
-                if (offlineToken == null) lastError = why;
+                if (offlineToken == null) {
+                    lastError = why;
+                    failure = kind;
+                }
                 return offlineToken;
             }
             return verify(challenge, false);
         } catch (Exception e) {
             lastError = e.getMessage() != null ? e.getMessage() : e.toString();
+            if (e instanceof java.io.IOException) failure = "network";
             LOG.warn("[auth] 계정 확인 실패: {}", lastError);
             return null;
         }
@@ -192,11 +216,13 @@ public final class SessionAuth implements AuthProvider {
         }
         if (res.statusCode() != 200) {
             lastError = "challenge 발급 실패(" + res.statusCode() + ")";
+            failure = "server";
             return null;
         }
         String c = SignalingMsg.field(res.body(), "challenge");
         if (c == null || c.isBlank()) {
             lastError = "challenge 응답 형식 오류";
+            failure = "server";
             return null;
         }
         return c;
@@ -208,6 +234,7 @@ public final class SessionAuth implements AuthProvider {
         String accessToken = session.accessToken();
         if (id == null || accessToken == null || accessToken.isBlank()) {
             lastError = "정품 계정으로 로그인되어 있지 않습니다";
+            failure = "relogin";
             return false;
         }
         try {
@@ -216,6 +243,7 @@ public final class SessionAuth implements AuthProvider {
         } catch (Exception e) {
             // 오프라인 계정·토큰 만료 등. 사용자에게 보여줄 문구는 위에서 정해진다.
             lastError = "모장 서버에 계정 확인을 등록하지 못했습니다";
+            failure = joinFailure(e);
             LOG.debug("[auth] joinServer 실패: {}", e.toString());
             return false;
         }
@@ -231,10 +259,12 @@ public final class SessionAuth implements AuthProvider {
                 + "?username=" + enc(name) + "&challenge=" + enc(challenge) + (offline ? "&offline=1" : ""));
         if (res.statusCode() == 403) {
             lastError = "이 계정은 공개 방 등록이 차단되었습니다";
+            failure = "blocked";
             return null;
         }
         if (res.statusCode() != 200) {
             lastError = "계정 확인 실패(" + res.statusCode() + ")";
+            if (res.statusCode() != 401) failure = "server";
             return null;
         }
         String t = SignalingMsg.field(res.body(), "token");
@@ -251,6 +281,7 @@ public final class SessionAuth implements AuthProvider {
         token = t;
         expiresAtMs = System.currentTimeMillis() + ttl * 1000L;
         lastError = null;
+        failure = null;
         // UUID·토큰은 로그에 남기지 않는다.
         LOG.info("[auth] 계정 확인 완료 — 공개 방 등록 가능 ({}분)", ttl / 60);
         return t;

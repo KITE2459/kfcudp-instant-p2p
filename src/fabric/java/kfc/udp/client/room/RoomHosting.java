@@ -178,7 +178,7 @@ public final class RoomHosting {
      *   <li>방을 여는 순간 — 방장은 이미 싱글플레이로 로그인해 있던 상태에서 방만 여는 거라, 최초
      *       계산 시점엔 DevBadge.isHostPlayer가 아직 false였다. 그래서 방장 본인의 📶가 이름표·
      *       채팅엔 바로 붙어도(둘 다 매번 새로 계산됨) 탭 목록엔 안 붙었다.</li>
-     *   <li>roles.json이 바뀌어 등급 배지가 달라졌을 때(RoomRoles.ensureFreshForLogin).</li>
+     *   <li>roles.json이 바뀌어 등급 배지가 달라졌을 때(RoomRoles.refreshForLogin).</li>
      * </ul>
      */
     //? if >=26.1 {
@@ -299,8 +299,8 @@ public final class RoomHosting {
             kfc.udp.core.hostlog.HostEventLog.beatNow(); // 첫 하트비트를 바로 — 타이머를 기다리면 서버의 유예 시간(20초)을 넘길 수 있다
         } catch (Exception e) {
             LOG.error("[instant-p2p] Failed to start host: {}", e.getMessage(), e);
-            // 랑데부 서버가 방장 연결을 거절한 경우 — 401 정품 인증 안 됨, 403 차단된 계정.
-            kfcudp$tell(client, P2PBanManager.msgKey(HostNotices.startFailureKey(e.getMessage())));
+            // 원인(로그인 만료·모장·우리 서버·인터넷·차단·옛 버전)에 맞는 안내를 고른다.
+            kfcudp$tell(client, P2PBanManager.msgKey(HostNotices.startFailureKey(e, kfc.udp.core.signaling.MojangAuth.failure())));
             return;
         }
         // 방 제목을 비워뒀으면 "Room - 방장 닉네임" — 초대 코드는 목록·채팅에 드러나지 않게 쓰지 않는다.

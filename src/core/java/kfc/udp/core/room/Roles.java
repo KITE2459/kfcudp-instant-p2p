@@ -34,7 +34,7 @@ import java.util.concurrent.Executors;
  * 부르지만(매 프레임 가능) 이건 그냥 메모리 Set.contains라 네트워크와 무관 — 실제 새로고침은
  * 주기적 타이머가 아니라 명시적 호출로만 일어난다 — 방을 열거나 들어갈 때
  * ({@code QuicBridge.startHost}/{@code start})의 {@link #refreshAsync()}, 그리고 방장이 접속
- * 요청을 처리하기 직전의 {@link #refreshBlocking}({@code RoomRoles.ensureFreshForLogin})뿐이다.
+ * 로그인을 시작할 때의 {@link #refreshForLogin}({@code RoomRoles.refreshForLogin})뿐이다.
  * 방을 안 켜고 있는 동안은 네트워크를 아예 안 탄다.
  * <p>
  * 로컬 파일 캐시는 일부러 안 둔다 — 새로고침이 실패해도(성공했을 때만 덮어쓰므로) 그 세션
@@ -133,26 +133,17 @@ public final class Roles {
     }
 
     /**
-     * 지금 새로고침하고 <b>최대 timeoutMs까지만</b> 기다린다 — 방장이 접속 요청(LOGIN)을 처리하기
-     * 직전에 부른다. 그 순간의 목록으로 정원 무시 입장 허용이 결정되고 탭 목록 배지가 계산돼
-     * 캐시되기 때문에, 여기서 최신값을 못 받으면 "첫 접속만 어긋나고 두 번째 접속부터 맞는"
-     * 증상이 난다(RoomRoles 클래스 주석 참고).
-     * <p>
-     * HTTP 자체 타임아웃(5초)만큼 서버 스레드를 붙잡으면 안 되니 전용 스레드에 올리고 여기서만
-     * 짧게 기다린다. 시간이 넘으면 캐시값으로 그냥 진행하고, 뒤늦게 도착한 결과도 onChanged로
-     * 똑같이 반영된다 — 그래서 늦어도 결국은 맞춰진다.
+     * 지금 새로고침하고, 그 결과를 기다릴 수 있는 future 를 돌려준다(<b>부르는 스레드는 막지 않는다</b>) — 방장이 접속자의 로그인을
+     * 이것이 끝날 때까지만 미룬다. 접속 판정의 정원 무시 입장과 탭 목록 배지가 그 순간의 목록으로 굳기 때문이다.
+     * timeoutMs 가 지나면 끝난 것으로 쳐서 캐시값으로 진행하고, 뒤늦게 도착한 결과는 onChanged 로 반영된다.
      */
-    public static void refreshBlocking(long timeoutMs, Runnable onChanged) {
+    public static java.util.concurrent.CompletableFuture<?> refreshForLogin(long timeoutMs, Runnable onChanged) {
         java.util.concurrent.CompletableFuture<Boolean> f =
                 java.util.concurrent.CompletableFuture.supplyAsync(Roles::refreshNow, EXECUTOR);
         f.thenAccept(changed -> {
             if (changed) onChanged.run();
         });
-        try {
-            f.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
-        } catch (Exception e) {
-            LOG.warn("[roles] blocking refresh did not finish in {}ms, using cached values", timeoutMs);
-        }
+        return f.copy().completeOnTimeout(false, timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     /** @return 목록이 실제로 바뀌었으면 true(실패·무변화는 false). */

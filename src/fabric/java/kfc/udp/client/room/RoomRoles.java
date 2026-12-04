@@ -63,9 +63,14 @@ public final class RoomRoles {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
                 P2PNet.UpdateHint.ID, (payload, context) -> kfc.udp.client.update.UpdateNotifier.onHostHint(payload.latest()));
 
+        // 방장 쪽: 접속 판정 전에 등급 목록을 받아 둔다(refreshForLogin).
+        net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents.QUERY_START.register((handler, server, sender, synchronizer) -> {
+            if (kfc.udp.core.room.HostRoom.isRoomActive()) synchronizer.waitFor(refreshForLogin(server));
+        });
+
         // 방장 쪽: 접속자 구성이 바뀌었으니 전원에게 새로 뿌린다. 목록이 "접속 중인 등급자"라서
         // 새로 들어온 사람을 기존 접속자들도 알아야 한다. roles.json 새로고침은 이 시점이 아니라
-        // 더 앞(LOGIN, ensureFreshForLogin)에서 이미 끝나 있다.
+        // 더 앞(로그인 시작, refreshForLogin)에서 이미 끝나 있다.
         // 접속자 쪽: 접속이 끝난 순간 방장에게 방 상태를 직접 요청한다.
         // <b>방장이 ServerPlayConnectionEvents.JOIN에서 먼저 보내는 것만으로는 안 됐다</b> — 그
         // 시점엔 아직 커스텀 페이로드가 접속자에게 확실히 전달되지 않아서, 정원 표기·방장 배지·
@@ -82,28 +87,27 @@ public final class RoomRoles {
         });
     }
 
-    /** LOGIN 직전 새로고침을 얼마까지 기다릴지 — 시그널링 서버는 같은 배포라 보통 수십 ms면
-     * 끝난다. 넘으면 캐시값으로 진행하고 뒤늦게 도착한 값으로 다시 맞춘다. */
+    /** 로그인을 새로고침 때문에 얼마까지 미룰지 — 시그널링 서버는 보통 수십 ms 면 답한다. 넘으면 캐시값으로 진행한다. */
     private static final long LOGIN_REFRESH_TIMEOUT_MS = 700;
     private static long lastLoginRefresh;
+    private static java.util.concurrent.CompletableFuture<?> loginRefresh = java.util.concurrent.CompletableFuture.completedFuture(null);
 
     /**
-     * 방장이 접속 요청(LOGIN)을 처리하기 <b>직전에</b> roles.json을 최신으로 맞춘다 —
-     * {@code P2PBanManager.checkCanJoin}이 부른다.
+     * 접속자의 로그인이 시작될 때 roles.json 을 최신으로 맞춘다 — 돌려준 future 가 끝날 때까지 <b>그 접속자의 로그인만</b> 미뤄지고
+     * 서버 틱은 계속 돈다(예전엔 서버 스레드가 최대 0.7초 멈췄다).
      * <p>
-     * 이게 없으면 새로고침이 비동기라 LOGIN 판정(정원 무시 입장 허용)과 그 순간 계산돼 캐시되는
-     * 탭 목록 배지가 낡은 값으로 굳는다 — 방을 연 뒤 roles.json에서 등급을 뺏긴 사람이 첫 접속엔
-     * 그대로 개발자로 보이고, 두 번째 접속부터야 맞게 보이던 원인이다.
+     * 이게 없으면 LOGIN 판정(정원 무시 입장 허용)과 그 순간 계산돼 캐시되는 탭 목록 배지가 낡은 값으로 굳는다 — 방을 연 뒤
+     * roles.json 에서 등급을 뺏긴 사람이 첫 접속엔 그대로 개발자로 보이고, 두 번째 접속부터야 맞게 보이던 원인이다.
+     * NeoForge 에선 네트워크 스레드에서 불리므로 synchronized.
      */
-    public static void ensureFreshForLogin(MinecraftServer server) {
-        if (!kfc.udp.core.room.HostRoom.isRoomActive()) return;
+    private static synchronized java.util.concurrent.CompletableFuture<?> refreshForLogin(MinecraftServer server) {
         long now = System.currentTimeMillis();
-        if (now - lastLoginRefresh < 5_000) { // 접속이 연달아 와도 서버 스레드를 매번 붙들지 않는다(5초 안의 값은 충분히 새롭다) — 등급 목록은 그래도 바로 뿌린다
-            broadcast(server);
-            return;
+        if (now - lastLoginRefresh < 5_000) { // 접속이 연달아 오면 다시 받지 않고 앞사람의 것을 같이 기다린다 — 등급 목록은 그래도 바로 뿌린다
+            server.execute(() -> broadcast(server));
+            return loginRefresh;
         }
         lastLoginRefresh = now;
-        Roles.refreshBlocking(LOGIN_REFRESH_TIMEOUT_MS, () -> server.execute(() -> {
+        return loginRefresh = Roles.refreshForLogin(LOGIN_REFRESH_TIMEOUT_MS, () -> server.execute(() -> {
             broadcast(server);
             // 탭 목록 이름은 접속 시점에 한 번만 계산돼 전송되므로(DevBadgeMixin 주석) 등급이
             // 바뀌면 다시 보내야 옛 배지가 안 남는다.
