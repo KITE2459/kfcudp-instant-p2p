@@ -132,7 +132,8 @@ The merged jar carries `core` once; only the per-platform code is duplicated per
 - `KfcudpClient` (`ClientModInitializer`, event wiring only) adds `RoomListScreen` (opened from the Multiplayer screen; invite codes are typed there)
   and the "Custom Room" button (pause menu = `gui/room/PauseMenu`, singleplayer). `room/RoomHosting.startCustomRoom(...)` opens the world to LAN (`openToLan`), makes a
   10-char invite code (`core.room.HostRoom.generateCode`) (uppercase + digits without look-alikes) and calls
-  `QuicBridge.startHost(code, "127.0.0.1:<lanPort>")`. On disconnect it waits ~2s before stopping the transport so vanilla's `0x1B`
+  `QuicBridge.startHost(code, "127.0.0.1:<lanPort>")` **on a background thread** (`openingAttempt`; it waits on the network, up to ~27s when STUN/TURN do not answer, so
+  never call it or other blocking network from the render thread; `finishOpening` continues on the client thread and a world quit meanwhile discards the attempt). The join side does the same through `QuicClient.prepare`. On disconnect it waits ~2s (not when quitting a world with no guests) before stopping the transport so vanilla's `0x1B`
   Disconnect packet is not lost (ghost players) — keep that delay.
 - Ban checks run at **LOGIN** (`PlayerManagerMixin` → `PlayerManager.checkCanJoin`) so rejection causes no join/leave chat spam.
   Tunneled joiners arrive as `127.0.0.1`; `QuicHost` maps tunnel-local-port → real IP (kwik's

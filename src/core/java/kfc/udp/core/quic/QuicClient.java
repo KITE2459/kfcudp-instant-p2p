@@ -81,9 +81,9 @@ public final class QuicClient {
     private static final long[] ROOM_BUSY_WAITS_MS = {2_000, 3_000, 4_000, 5_000, 6_000};
 
     private final boolean relayOnly;
-    private final String turnUrl;
-    private final String turnUser;
-    private final String turnPass;
+    private String turnUrl;
+    private String turnUser;
+    private String turnPass;
     private final String signalingUrl;
     private final String stunUrl;
     private final String roomId;
@@ -106,6 +106,14 @@ public final class QuicClient {
     public volatile java.util.function.BiConsumer<Integer, Integer> onRoomBusy;
     /** 서버가 authToken 을 거절했을 때(401) 부른다 — 모드는 여기서 토큰을 버려 다음 접속이 새로 받게 한다(QuicProbe 는 비워 둔다). */
     public volatile Runnable onAuthRejected;
+    /** 첫 연결 직전에 연결 스레드에서 한 번 부른다 — 네트워크를 기다려 받아야 하는 값(토큰·중계 계정)을 채운다. 부른 쪽(화면 스레드)을 막지 않으려고. */
+    public volatile Runnable prepare;
+
+    public void useTurn(String url, String user, String pass) {
+        turnUrl = url;
+        turnUser = user;
+        turnPass = pass;
+    }
 
     /** 접속하려는(접속한) 방 코드 — 신고가 어느 방 일인지 알리는 데 쓴다. */
     public String roomId() { return roomId; }
@@ -335,6 +343,11 @@ public final class QuicClient {
     private synchronized QuicClientConnection ensureConnected() throws Exception {
         QuicClientConnection conn = quic;
         if (conn != null && conn.isConnected()) return conn;
+        Runnable p = prepare;
+        if (p != null) {
+            prepare = null;
+            p.run();
+        }
         Exception prev = lastTimeoutFailure;
         if (prev != null && System.currentTimeMillis() - lastTimeoutFailureAt < TIMEOUT_FAILURE_REUSE_MS) throw prev;
         lastTimeoutFailure = null;

@@ -215,6 +215,7 @@
   "instant-p2p.msg.not_whitelisted": "§cYou are not on this server's whitelist",
   "instant-p2p.msg.singleplay_only": "§cOnly available in singleplayer",
   "instant-p2p.msg.prev_invite_expired": "§cThe previous invite has expired",
+  "instant-p2p.msg.room_opening": "§7Opening the room…",
   "instant-p2p.msg.host_failed": "§cFailed to start host",
   "instant-p2p.msg.host_need_premium": "§cOnly verified (premium) accounts can open a room",
   "instant-p2p.msg.host_relogin": "§cAccount check failed §f— make sure you own the game, then log out and back in from your launcher and restart",

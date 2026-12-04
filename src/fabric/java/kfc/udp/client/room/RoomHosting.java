@@ -199,6 +199,15 @@ public final class RoomHosting {
     }
     //?}
 
+    /** 방 터널을 여는 뒤 스레드 — 하나라서 여는 일끼리 겹치지 않는다. */
+    private static final java.util.concurrent.ExecutorService OPENER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "instant-p2p-room-open");
+        t.setDaemon(true);
+        return t;
+    });
+    /** 지금 여는 중인 시도(없으면 null). 클라이언트 스레드가 바꾼다. */
+    private static volatile Object openingAttempt;
+
     /**
      * CustomRoomScreen에서 Start 누를 때 호출
      */
@@ -220,6 +229,11 @@ public final class RoomHosting {
         IntegratedServer server = kfcudp$hostServer(client);
         if (server == null) {
             kfcudp$tell(client, P2PBanManager.msgKey("instant-p2p.msg.singleplay_only"));
+            return;
+        }
+
+        if (openingAttempt != null) { // 앞서 누른 것이 아직 여는 중
+            kfcudp$tell(client, P2PBanManager.msgKey("instant-p2p.msg.room_opening"));
             return;
         }
 
@@ -294,15 +308,50 @@ public final class RoomHosting {
         // 초대 코드 생성
         String code = generateCode();
 
-        try {
-            QuicBridge.startHost(code, "127.0.0.1:" + finalPort);
-            kfc.udp.core.hostlog.HostEventLog.beatNow(); // 첫 하트비트를 바로 — 타이머를 기다리면 서버의 유예 시간(20초)을 넘길 수 있다
-        } catch (Exception e) {
-            LOG.error("[instant-p2p] Failed to start host: {}", e.getMessage(), e);
-            // 원인(로그인 만료·모장·우리 서버·인터넷·차단·옛 버전)에 맞는 안내를 고른다.
-            kfcudp$tell(client, P2PBanManager.msgKey(HostNotices.startFailureKey(e, kfc.udp.core.signaling.MojangAuth.failure())));
-            return;
-        }
+        // 터널 열기(계정 확인·중계 자리·STUN·시그널링)는 네트워크를 기다리므로 뒤 스레드에서 한다 — 중계 서버가 응답이 없으면 화면이 27초 멈췄다.
+        // 단계 순서(같은 소켓)는 startHost 안에서 그대로다. 결과가 오면 클라이언트 스레드에서 finishOpening 이 이어 받는다.
+        Object attempt = new Object();
+        openingAttempt = attempt;
+        kfcudp$tell(client, P2PBanManager.msgKey("instant-p2p.msg.room_opening"));
+        kfcudp$closeScreenAndGrab(client);
+        final String openTitle = title;
+        OPENER.execute(() -> {
+            Exception error = null;
+            try {
+                QuicBridge.startHost(code, "127.0.0.1:" + finalPort);
+            } catch (Exception e) {
+                LOG.error("[instant-p2p] Failed to start host: {}", e.getMessage(), e);
+                error = e;
+            }
+            final Exception failed = error;
+            final Object host = failed == null ? QuicBridge.currentHostToken() : null;
+            client.execute(() -> {
+                // 여는 사이에 월드를 나갔으면 방금 연 터널을 닫고 끝낸다(그 사이 새로 연 것은 건드리지 않는다).
+                if (openingAttempt != attempt || client.player == null || kfcudp$hostServer(client) != server) {
+                    if (openingAttempt == attempt) openingAttempt = null;
+                    QuicBridge.stopHostIfCurrent(host);
+                    return;
+                }
+                openingAttempt = null;
+                if (failed != null) { // 원인(로그인 만료·모장·우리 서버·인터넷·차단·옛 버전)에 맞는 안내를 고른다.
+                    kfcudp$tell(client, P2PBanManager.msgKey(HostNotices.startFailureKey(failed, kfc.udp.core.signaling.MojangAuth.failure())));
+                    return;
+                }
+                finishOpening(client, server, code, gameMode, maxPlayers, allowCheats, publicRoom, openTitle);
+            });
+        });
+    }
+
+    //? if >=26.1 {
+    /*private static void finishOpening(Minecraft client, IntegratedServer server, String code,
+                                      GameType gameMode, int maxPlayers, boolean allowCheats,
+                                      boolean publicRoom, String title) {
+    *///?} else {
+    private static void finishOpening(MinecraftClient client, IntegratedServer server, String code,
+                                      GameMode gameMode, int maxPlayers, boolean allowCheats,
+                                      boolean publicRoom, String title) {
+    //?}
+        kfc.udp.core.hostlog.HostEventLog.beatNow(); // 첫 하트비트를 바로 — 타이머를 기다리면 서버의 유예 시간(20초)을 넘길 수 있다
         // 방 제목을 비워뒀으면 "Room - 방장 닉네임" — 초대 코드는 목록·채팅에 드러나지 않게 쓰지 않는다.
         title = titleOrDefault(publicRoom, title, client.player.getName().getString());
         // 새로 여는 방이라 게스트는 아직 없다(startCustomRoom이 방장만 남을 때까지
@@ -347,8 +396,6 @@ public final class RoomHosting {
         // 과거 버전이면 알린다 — 서버에 지금 물어보고(UpdateNotifier.gate) 답이 오면 채팅·토스트로.
         kfc.udp.client.update.UpdateNotifier.gate(); // 서버에 지금 물어보고 새 버전이면 채팅·토스트
         if (publicRoom) kfcudp$sendPublicRoomNotice(client, title);
-
-        kfcudp$closeScreenAndGrab(client);
     }
 
     /**
@@ -752,6 +799,7 @@ public final class RoomHosting {
     // ServerDisconnectStopMixin(서버 스레드, 안전망)이 호출한다. Mixin이 들고 있는
     // 서버 인스턴스를 그대로 받는다(통합 서버를 다시 조회하면 이미 null로 비워진 뒤일 수 있다).
     public static void kfcudp$onWorldStopping(IntegratedServer explicitServer) {
+        openingAttempt = null; // 여는 중이던 방은 버린다
         if (activeInviteCode != null) cancelInvite(explicitServer, false);
     }
 
@@ -761,6 +809,7 @@ public final class RoomHosting {
     // (렌더 루프 자체가 우리 sleep 안에 갇히므로) — 블로킹 전에 그 화면을 먼저
     // 강제로 한 프레임 그려서 바닐라가 종료할 때와 똑같이 보이게 한다.
     public static void kfcudp$onIntegratedServerStopping(IntegratedServer explicitServer) {
+        openingAttempt = null; // 여는 중이던 방은 버린다
         if (activeInviteCode == null) return;
         kfcudp$showSavingLevelScreen();
         cancelInvite(explicitServer, true);
@@ -781,6 +830,7 @@ public final class RoomHosting {
      * true로 넘어온다 — 그 전에는 절대 렌더 스레드를 블로킹하면 안 된다.
      */
     public static void closeRoomGracefully(IntegratedServer explicitServer, boolean waitForClose) {
+        boolean[] hadGuests = {false};
         try {
             IntegratedServer server = explicitServer != null ? explicitServer : kfcudp$hostServer(kfcudp$client());
             if (server != null) {
@@ -793,6 +843,7 @@ public final class RoomHosting {
                 kfcudp$submitAndJoin(finalServer, () -> {
                     try {
                         kfc.udp.client.moderation.AdmitGate.reset(finalServer); // 관전 대기자의 게임 모드를 되돌린다 — 연결을 끊기 전에(끊기면 관전 모드가 저장된다)
+                        hadGuests[0] = kfcudp$playerCount(finalServer) > 1;
                         kfcudp$disconnectGuests(finalServer, "instant-p2p.msg.room_closed");
                         kfc.udp.client.moderation.P2POpManager.revokeFromServer(finalServer); // 이번 방에서 올린 OP 만 월드 OP 목록에서 내린다
                     } catch (Exception e) {
@@ -803,7 +854,7 @@ public final class RoomHosting {
         } catch (Exception e) {
             LOG.warn("[instant-p2p] closeRoomGracefully failed: {}", e.getMessage());
         }
-        kfcudp$delayedStopHost(waitForClose);
+        kfcudp$delayedStopHost(waitForClose && hadGuests[0], waitForClose);
     }
 
     // 연달아 새 방을 열면 startCustomRoom → QuicBridge.startHost가 이미 이전
@@ -811,10 +862,11 @@ public final class RoomHosting {
     // 여전히 현재 호스트일 때만) 실제로 멈춘다. waitForClose면("Saving level" 화면을
     // 이미 그려 둔 월드 종료 경로) 이 지연 자체가 호출자를 블로킹하고, 아니면(방
     // 재생성) 별도 스레드로 흘려보내 게임을 안 멈추게 한다.
-    private static void kfcudp$delayedStopHost(boolean waitForClose) {
+    private static void kfcudp$delayedStopHost(boolean flush, boolean waitForClose) {
         Object hostToken = QuicBridge.currentHostToken();
         if (waitForClose) {
-            try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+            // 끊는 패킷을 받을 접속자가 없으면 기다리지 않는다
+            if (flush) try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
             QuicBridge.stopHostIfCurrent(hostToken);
             return;
         }

@@ -73,12 +73,14 @@ public final class QuicBridge {
         int port = findFreePort();
         LOG.debug("[QUIC] starting client port={}", port);
         CoreEnv env = Core.env();
-        String[] turn = env.auth().turnCredentials(); // 보통 미리 받아 둔 값이라 바로 온다
-        QuicClient c = new QuicClient(roomId, port, env.signalingUrl(), env.stunUrl(),
-                turn != null ? env.turnUrl() : null, turn != null ? turn[0] : null, turn != null ? turn[1] : null,
+        QuicClient c = new QuicClient(roomId, port, env.signalingUrl(), env.stunUrl(), null, null, null,
                 env.relayOnly());   // 「중계 통신 강제」 체크박스 값
         c.info = env.clientInfo();
-        c.authToken = env.auth().ensureToken(); // 서버가 접속자에게도 토큰을 요구한다 — 남아 있으면 네트워크 없이 그대로 준다
+        c.prepare = () -> { // 화면 스레드에서 부르는 곳이라 네트워크를 기다리는 두 가지는 연결 스레드로 넘긴다(보통은 미리 받아 둔 값이라 바로 온다)
+            String[] turn = env.auth().turnCredentials();
+            if (turn != null) c.useTurn(env.turnUrl(), turn[0], turn[1]);
+            c.authToken = env.auth().ensureToken(); // 서버가 접속자에게도 토큰을 요구한다 — 남아 있으면 네트워크 없이 그대로 준다
+        };
         c.onRoomBusy = env::onRoomBusyWait; // 방 입장 대기를 접속 화면에
         c.onAuthRejected = env.auth()::invalidate; // 서버가 토큰을 거절하면(401) 버려서 다음 접속이 새로 받게
         client = c;
