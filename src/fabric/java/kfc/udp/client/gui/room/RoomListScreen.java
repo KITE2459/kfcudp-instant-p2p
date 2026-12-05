@@ -119,8 +119,8 @@ public class RoomListScreen extends Screen {
     private static final int COLS = 2;
     /** 목록과 그 오른쪽 세로 스크롤바 사이 간격. */
     private static final int VBAR_GAP = 4;
-    /** 방 목록 좌우 최소 여백 — 세로 스크롤바 자리까지 넣고도 480 폭(1080p 기본 배율)에 3칸이 들어가게 LIST_MARGIN보다 좁다. */
-    private static final int ROOM_LIST_MARGIN = 8;
+    /** 방 목록 좌우 최소 여백 — 오른쪽에 세로 스크롤바({@link #VBAR_GAP} + {@link #SCROLLBAR_W})가 들어갈 만큼은 있어야 한다. */
+    private static final int ROOM_LIST_MARGIN = 12;
     /** 목록 좌우 최소 여백(차단 목록 화면). */
     static final int LIST_MARGIN = 10;
     /** 방 칸 안쪽 여백 — 글자가 테두리에 붙어 답답해 보이지 않게(2026-11-21 좌우 5·위아래 6, 4줄을 넣으려고 위아래 5로 줄임). */
@@ -1042,9 +1042,9 @@ public class RoomListScreen extends Screen {
         return (this.filteredRooms.size() + COLS - 1) / COLS;
     }
 
-    /** 칸 폭 — 좌우 여백·세로 스크롤바 자리를 뺀 폭을 두 칸이 나눠 쓴다(최대 CELL_W). */
+    /** 칸 폭 — 좌우 여백(오른쪽 여백에 세로 스크롤바가 들어간다)을 뺀 폭을 두 칸이 나눠 쓴다(최대 CELL_W). */
     private void layoutCols() {
-        int avail = this.width - 2 * ROOM_LIST_MARGIN - (SCROLLBAR_W + VBAR_GAP);
+        int avail = this.width - 2 * ROOM_LIST_MARGIN;
         this.cellW = Math.min(CELL_W, (avail - (COLS - 1) * CELL_GAP) / COLS);
     }
 
@@ -1081,9 +1081,9 @@ public class RoomListScreen extends Screen {
         return COLS * this.cellW + (COLS - 1) * CELL_GAP;
     }
 
-    /** 목록과 그 오른쪽 세로 스크롤바를 한 덩어리로 화면 가운데에 둔다. */
+    /** 목록 칸을 화면 가운데에 둔다 — 세로 스크롤바는 오른쪽 여백에 그려서 중심에 넣지 않는다. */
     private int listX() {
-        return (this.width - this.listW() - VBAR_GAP - SCROLLBAR_W) / 2;
+        return (this.width - this.listW()) / 2;
     }
 
     /** 세로 스크롤바 — 목록 바로 오른쪽, 첫 줄 위부터 마지막 줄 아래까지를 트랙으로 쓴다. */
