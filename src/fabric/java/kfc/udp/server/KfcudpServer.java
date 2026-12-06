@@ -66,6 +66,7 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> s.execute(this::playersChanged));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> s.execute(() -> s.execute(this::playersChanged)));
         registerLoginCheck();
+        ClientTickServer.register();             // 클라이언트 틱 따라가기 — 방을 열지 않는 백엔드에서도 동작한다
         ProxyChannel.register();                 // 프록시 뒤 백엔드가 방장 기록을 보내는 통로
         ServerHostLog.register(() -> service);   // 방장 기록 수집
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
@@ -104,9 +105,12 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
     //? if >=26.1 {
     /*private void registerCommands(CommandDispatcher<CommandSourceStack> d) {
         // 하위 명령의 뜻은 Paper·Velocity 와 같은 P2pConsole — 여기는 브리가디어로 낱말만 넘긴다.
-        d.register(Commands.literal("p2p").requires(src -> src.getEntity() == null)
-                .executes(c -> run(c.getSource(), ""))
+        // clienttick 만 권한 2(op·데이터팩 함수), 나머지는 콘솔 전용 그대로
+        d.register(Commands.literal("p2p").requires(d.getRoot().getChild("give").getRequirement())
+                .executes(c -> c.getSource().getEntity() == null ? run(c.getSource(), "") : 0)
+                .then(ClientTickServer.command())
                 .then(Commands.argument("args", StringArgumentType.greedyString())
+                        .requires(src -> src.getEntity() == null)
                         .suggests((c, b) -> {
                             P2pConsole.SUBS.forEach(b::suggest);
                             return b.buildFuture();
@@ -133,9 +137,12 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
     *///?} else {
     private void registerCommands(CommandDispatcher<ServerCommandSource> d) {
         // 하위 명령의 뜻은 Paper·Velocity 와 같은 P2pConsole — 여기는 브리가디어로 낱말만 넘긴다.
-        d.register(CommandManager.literal("p2p").requires(src -> src.getEntity() == null)
-                .executes(c -> run(c.getSource(), ""))
+        // clienttick 만 권한 2(op·데이터팩 함수), 나머지는 콘솔 전용 그대로
+        d.register(CommandManager.literal("p2p").requires(d.getRoot().getChild("give").getRequirement())
+                .executes(c -> c.getSource().getEntity() == null ? run(c.getSource(), "") : 0)
+                .then(ClientTickServer.command())
                 .then(CommandManager.argument("args", StringArgumentType.greedyString())
+                        .requires(src -> src.getEntity() == null)
                         .suggests((c, b) -> {
                             P2pConsole.SUBS.forEach(b::suggest);
                             return b.buildFuture();

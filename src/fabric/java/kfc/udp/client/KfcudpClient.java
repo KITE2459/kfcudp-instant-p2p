@@ -122,6 +122,8 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.server.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
         kfc.udp.core.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.room.RoomRoles.register();
+        kfc.udp.server.ClientTickServer.register(); // 클라이언트 틱 따라가기(방장 쪽)
+        kfc.udp.client.room.ClientTickSync.register();
         kfc.udp.client.room.SessionRosterEvents.register();
         kfc.udp.client.chatguard.ChatContextEvents.register();
         kfc.udp.client.update.UpdateNotifier.register(); // 새 버전 알림: 채팅 [업데이트] 명령·10분 주기 확인
@@ -380,6 +382,8 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.server.HostEvents.register(); // 방장(서버) 쪽 사건 기록 — 블록 부수기·보관함 열기·사망(공개 방에서만 서버로 나간다)
         kfc.udp.core.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.room.RoomRoles.register();
+        kfc.udp.server.ClientTickServer.register(); // 클라이언트 틱 따라가기(방장 쪽)
+        kfc.udp.client.room.ClientTickSync.register();
         kfc.udp.client.room.SessionRosterEvents.register();
         kfc.udp.client.chatguard.ChatContextEvents.register();
         kfc.udp.client.update.UpdateNotifier.register(); // 새 버전 알림: 채팅 [업데이트] 명령·10분 주기 확인
