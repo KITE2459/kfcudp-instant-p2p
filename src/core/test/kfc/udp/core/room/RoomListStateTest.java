@@ -37,6 +37,15 @@ class RoomListStateTest {
     }
 
     @Test
+    void 삭제됨은_시간이_지나도_저절로_치워지지_않는다() {
+        state.update(snap(1, 30, "A", "B"), 1, 0, null);
+        state.update(snap(1, 30, "A"), 1, 100, null);
+        List<RoomEntry> later = state.update(snap(1, 30, "A"), 1, 600_000, null);
+        assertEquals(List.of("A", "B"), codes(later));
+        assertTrue(state.isRemoved("B", 600_000));
+    }
+
+    @Test
     void 사라진_방은_유예_뒤에_삭제됨이고_치우기_전까지_남는다() {
         state.update(snap(1, 30, "A", "B"), 1, 0, null);
         List<RoomEntry> after = state.update(snap(1, 30, "A"), 1, 100, null);

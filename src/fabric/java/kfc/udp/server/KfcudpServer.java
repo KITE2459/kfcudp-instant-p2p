@@ -105,12 +105,11 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
     //? if >=26.1 {
     /*private void registerCommands(CommandDispatcher<CommandSourceStack> d) {
         // 하위 명령의 뜻은 Paper·Velocity 와 같은 P2pConsole — 여기는 브리가디어로 낱말만 넘긴다.
-        // clienttick 만 권한 2(op·데이터팩 함수), 나머지는 콘솔 전용 그대로
-        d.register(Commands.literal("p2p").requires(d.getRoot().getChild("give").getRequirement())
-                .executes(c -> c.getSource().getEntity() == null ? run(c.getSource(), "") : 0)
-                .then(ClientTickServer.command())
+        // 서버 자신(콘솔·서버가 돌리는 데이터팩 함수)만 — 접속자는 OP 여도, 명령 블록으로도 못 쓴다(ClientTickServer.fromServer)
+        d.register(Commands.literal("p2p").requires(ClientTickServer.fromServer())
+                .executes(c -> run(c.getSource(), ""))
+                .then(ClientTickServer.command(ClientTickServer.fromServer()))
                 .then(Commands.argument("args", StringArgumentType.greedyString())
-                        .requires(src -> src.getEntity() == null)
                         .suggests((c, b) -> {
                             P2pConsole.SUBS.forEach(b::suggest);
                             return b.buildFuture();
@@ -137,12 +136,11 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
     *///?} else {
     private void registerCommands(CommandDispatcher<ServerCommandSource> d) {
         // 하위 명령의 뜻은 Paper·Velocity 와 같은 P2pConsole — 여기는 브리가디어로 낱말만 넘긴다.
-        // clienttick 만 권한 2(op·데이터팩 함수), 나머지는 콘솔 전용 그대로
-        d.register(CommandManager.literal("p2p").requires(d.getRoot().getChild("give").getRequirement())
-                .executes(c -> c.getSource().getEntity() == null ? run(c.getSource(), "") : 0)
-                .then(ClientTickServer.command())
+        // 서버 자신(콘솔·서버가 돌리는 데이터팩 함수)만 — 접속자는 OP 여도, 명령 블록으로도 못 쓴다(ClientTickServer.fromServer)
+        d.register(CommandManager.literal("p2p").requires(ClientTickServer.fromServer())
+                .executes(c -> run(c.getSource(), ""))
+                .then(ClientTickServer.command(ClientTickServer.fromServer()))
                 .then(CommandManager.argument("args", StringArgumentType.greedyString())
-                        .requires(src -> src.getEntity() == null)
                         .suggests((c, b) -> {
                             P2pConsole.SUBS.forEach(b::suggest);
                             return b.buildFuture();

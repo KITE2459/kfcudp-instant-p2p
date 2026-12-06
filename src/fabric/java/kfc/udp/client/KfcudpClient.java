@@ -123,6 +123,8 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.core.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.room.RoomRoles.register();
         kfc.udp.server.ClientTickServer.register(); // 클라이언트 틱 따라가기(방장 쪽)
+        kfc.udp.server.ClientTickServer.onFollowOn = s -> P2PBanManager.tellHostFb(s, "instant-p2p.msg.clienttick_warn",
+                "Note: the p2p.ctick scoreboard is reported by each player's mod and can be forged — do not use it for rewards or limits.");
         kfc.udp.client.room.ClientTickSync.register();
         kfc.udp.client.room.SessionRosterEvents.register();
         kfc.udp.client.chatguard.ChatContextEvents.register();
@@ -383,6 +385,8 @@ public class KfcudpClient implements ClientModInitializer {
         kfc.udp.core.hostlog.HostEventLog.start();   // 하트비트·블록 요약 타이머
         kfc.udp.client.room.RoomRoles.register();
         kfc.udp.server.ClientTickServer.register(); // 클라이언트 틱 따라가기(방장 쪽)
+        kfc.udp.server.ClientTickServer.onFollowOn = s -> P2PBanManager.tellHostFb(s, "instant-p2p.msg.clienttick_warn",
+                "Note: the p2p.ctick scoreboard is reported by each player's mod and can be forged — do not use it for rewards or limits.");
         kfc.udp.client.room.ClientTickSync.register();
         kfc.udp.client.room.SessionRosterEvents.register();
         kfc.udp.client.chatguard.ChatContextEvents.register();

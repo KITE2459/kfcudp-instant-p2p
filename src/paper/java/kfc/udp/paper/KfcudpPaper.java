@@ -31,7 +31,7 @@ import java.util.function.Supplier;
 /**
  * Paper 플러그인 — 서버의 포트를 고정 초대 코드의 QUIC 터널로 열어, 포트 포워딩 없이 접속하게 한다. 동작은 Fabric 서버 어댑터와 같다: 마인크래프트를 아는
  * 부분은 이 모듈뿐이고, 방 열기·설정·하트비트·로그인·동의·IP 밴은 코어(core.server)가 한다. 설정은 {@code plugins/instant-p2p/p2p-server.json},
- * 명령은 콘솔에서만 쓴다({@code /p2p status|reload|regenerate|login|logout|consent|ipban|ipunban|iplist}; 예외: {@code clienttick} 은 op·명령 블록도).
+ * 명령은 콘솔에서만 쓴다({@code /p2p status|reload|regenerate|login|logout|consent|ipban|ipunban|iplist}; {@code clienttick} 도 콘솔 전용).
  * <p>
  * 두 가지로 쓴다. <b>단독</b>: 이 서버가 터널을 열고 방장 기록(채팅·명령어·블록·표지판·책 등, {@link HostLogListener})을 시그널링에 올린다. <b>Velocity 연동</b>:
  * 프록시 뒤에 있으면(Paper 설정에서 Velocity 전달 또는 BungeeCord 모드가 켜져 있거나 설정의 role 이 backend) 터널·하트비트·기록 전송은 프록시의 플러그인이
@@ -152,13 +152,12 @@ public final class KfcudpPaper extends JavaPlugin implements Listener {
     private final class P2pCommand implements CommandExecutor {
         @Override
         public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-            if (args.length > 0 && args[0].equals("clienttick") && (sender.isOp() || sender instanceof ConsoleCommandSender
-                    || sender instanceof org.bukkit.command.BlockCommandSender)) { // 이것만 op·명령 블록도
-                clientTick.command(sender, args);
-                return true;
-            }
             if (!(sender instanceof ConsoleCommandSender)) { // 플레이어는 못 쓴다 — 권한 시스템이 서버마다 달라서 일단 콘솔만
                 sender.sendMessage("This command is console-only.");
+                return true;
+            }
+            if (args.length > 0 && args[0].equals("clienttick")) { // 서버 자신(콘솔·함수)만 — 접속자는 OP 여도 못 쓴다
+                clientTick.command(sender, args);
                 return true;
             }
             kfc.udp.core.server.P2pConsole.run(service, args, new kfc.udp.core.server.P2pConsole.Out() {

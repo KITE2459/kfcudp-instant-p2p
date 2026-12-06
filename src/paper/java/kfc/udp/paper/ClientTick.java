@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /**
  * 클라이언트 틱 따라가기의 Paper 쪽 — 접속자의 모드와 플러그인 메시지로 말한다(모양은 Fabric 쪽 server.ClientTickServer 와 같다: 켜짐 = boolean
- * 1바이트, 보고 = varint). 명령 {@code /p2p clienttick follow|vanilla}(콘솔·op), 실제 틱은 점수판 {@code p2p.ctick}. 판단은 core(ClientTickHost).
+ * 1바이트, 보고 = varint). 명령 {@code /p2p clienttick follow|vanilla}(콘솔 전용), 실제 틱은 점수판 {@code p2p.ctick}. 판단은 core(ClientTickHost).
  */
 final class ClientTick implements Listener {
     private static final String STATE = "instant-p2p:client_tick";
@@ -43,10 +43,15 @@ final class ClientTick implements Listener {
         var messenger = plugin.getServer().getMessenger();
         messenger.registerOutgoingPluginChannel(plugin, STATE);
         messenger.registerIncomingPluginChannel(plugin, REPORT, (channel, player, message) -> {
-            if (message.length == 1 && message[0] >= 0) host.report(player.getUniqueId(), message[0]); // 100 이하라 varint 는 1바이트
+            if (message.length == 1 && message[0] >= 0) host.report(player.getUniqueId(), player.getName(), message[0], out); // 100 이하라 varint 는 1바이트
         });
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> host.tick(System.currentTimeMillis(), ClientTick::online, out), 1, 1);
+    }
+
+    /** 접속자의 모드가 이 채널을 듣기 시작했다(들어온 직후) — 켜져 있으면 그 사람에게만 알린다. */
+    @EventHandler
+    public void onRegister(org.bukkit.event.player.PlayerRegisterChannelEvent e) {
+        if (STATE.equals(e.getChannel())) host.joined(e.getPlayer().getUniqueId(), out);
     }
 
     @EventHandler
@@ -63,7 +68,9 @@ final class ClientTick implements Listener {
         }
         boolean on = mode.equals("follow");
         if (on) objective();
-        host.set(on, online(), System.currentTimeMillis(), out);
+        if (host.set(on, online(), out) && on) {
+            plugin.getLogger().warning("[instant-p2p] 참고: 점수판 p2p.ctick 은 접속자의 모드가 직접 알려 주는 값이라 조작될 수 있다 — 보상·제한 판정에 쓰지 마라");
+        }
         sender.sendMessage(on ? "Client tick now follows the server tick rate." : "Client tick is vanilla again.");
     }
 

@@ -10,7 +10,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ClientTickHostTest {
-    @Test void sendsEverySecondAndScoresOnlyChanges() {
+    @Test void sendsOnEventsAndScoresOnlyChanges() {
         UUID a = new UUID(0, 1);
         Map<UUID, String> online = Map.of(a, "a");
         List<String> log = new ArrayList<>();
@@ -19,14 +19,13 @@ class ClientTickHostTest {
             @Override public void score(String name, int tps) { log.add(name + "=" + tps); }
         };
         ClientTickHost host = new ClientTickHost();
-        host.report(a, 60); // 꺼져 있을 때의 보고는 버린다
-        host.set(true, online, 0, out);
-        host.tick(500, () -> online, out);  // 1초 전
-        host.report(a, 999);
-        host.tick(1000, () -> online, out);
-        host.tick(2000, () -> online, out);
-        host.set(false, online, 2500, out);
-        host.tick(9000, () -> online, out);
-        assertEquals(List.of("send true", "a=20", "send true", "a=100", "send true", "send false", "a=20"), log);
+        host.joined(a, out); // 꺼져 있으면 아무 일 없다
+        host.report(a, "a", 60, out);
+        host.set(true, online, out);
+        host.report(a, "a", 999, out);
+        host.report(a, "a", 999, out); // 같은 값은 다시 쓰지 않는다
+        host.joined(a, out);
+        host.set(false, online, out);
+        assertEquals(List.of("send true", "a=20", "a=100", "send true", "send false", "a=20"), log);
     }
 }

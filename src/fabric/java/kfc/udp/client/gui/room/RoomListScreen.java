@@ -686,7 +686,7 @@ public class RoomListScreen extends Screen {
         this.selectedCode = null;
     }
 
-    /** "삭제됨" 방을 목록에서 뺀다 — 마우스가 목록 밖에 있을 때(trackListHover)와 스크롤할 때. */
+    /** "삭제됨" 방을 목록에서 뺀다 — 스크롤할 때만(새로고침·화면에 새로 들어올 때는 목록을 통째로 새로 받는다). 시간이 지나도 저절로 빼지 않는다. */
     private void cleanupRemoved() {
         this.listState.cleanupRemoved(System.currentTimeMillis());
     }
@@ -869,12 +869,6 @@ public class RoomListScreen extends Screen {
             return true;
         }
         return false;
-    }
-
-    /** 매 프레임 — 마우스가 방 목록 밖에 있으면 "삭제됨" 방을 정리한다. 목록 위에 있는 동안은 그대로 둬서 누르려던
-     * 순간 칸이 밀리지 않는다(예전엔 이 정리를 '삭제된 방 정리' 버튼으로 손수 했다). */
-    private void trackListHover(int mouseX, int mouseY) {
-        if (this.listState.hasMissing() && !this.inListArea(mouseX, mouseY)) this.cleanupRemoved();
     }
 
     /** [필터] 버튼에 붙는 켜 둔 조건 수 — 태그·채널(기본 채널이 아니면), 방송 필터(전체가 아니면), 다른 버전 숨기기. */
@@ -1324,7 +1318,6 @@ public class RoomListScreen extends Screen {
     /*@Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         int realX = mouseX, realY = mouseY;
-        this.trackListHover(realX, realY);
         if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.font, this.width, mouseX, mouseY, true);
@@ -1431,7 +1424,6 @@ public class RoomListScreen extends Screen {
     /*@Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         int realX = mouseX, realY = mouseY;
-        this.trackListHover(realX, realY);
         if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.render(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
@@ -1538,7 +1530,6 @@ public class RoomListScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         int realX = mouseX, realY = mouseY;
-        this.trackListHover(realX, realY);
         if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
         super.render(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);

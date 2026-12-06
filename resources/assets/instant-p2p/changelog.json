@@ -16,6 +16,7 @@
         "**방 열기에 실패하면 원인을 알려 줍니다.** 다시 로그인해야 하는지, 모장 인증 서버나 P2P 서버의 문제인지, 인터넷 연결 문제인지 나눠서 안내합니다.",
         "**누가 방에 들어올 때 방장의 게임이 잠깐 멈추던 문제**를 고쳤습니다.",
         "**방을 열거나 들어갈 때 화면이 멈추던 문제**를 고쳤습니다. 접속자 없이 월드를 나갈 때의 1.5초 멈춤도 없앴습니다.",
+        "**삭제된 방**이 시간이 지나도 저절로 사라지지 않습니다. 새로고침, 다른 화면에서 방 목록으로 다시 들어올 때, 스크롤할 때만 정리됩니다.",
         "**클라이언트 틱 따라가기**: 방장(전용 서버는 관리자)이 `/p2p clienttick follow`를 켜면, 서버 틱이 20보다 높을 때 접속자 모두의 클라이언트 틱이 따라갑니다(최대 100). 기본은 꺼짐입니다. 데이터팩은 점수판 `p2p.ctick`으로 사람마다 실제로 잰 클라이언트 틱을 읽을 수 있습니다."
       ],
       "en": [
@@ -31,6 +32,7 @@
         "**Failing to open a room now says why**: you need to log in again, Mojang's authentication server or the P2P server has a problem, or your internet connection does.",
         "Fixed the host's game **briefly freezing when someone joined** the room.",
         "Fixed the **screen freezing while opening or joining a room**, and removed the 1.5 s pause when leaving a world with no guests.",
+        "**Deleted rooms** no longer vanish from the room list on their own; they are cleared only on refresh, when you come back to the list from another screen, or when you scroll.",
         "**Client tick follow**: when the host (the administrator on a dedicated server) runs `/p2p clienttick follow` and the server tick rate is above 20, every player's client tick follows it (up to 100). Off by default. Data packs can read each player's measured client tick rate from the `p2p.ctick` scoreboard."
       ]
     },

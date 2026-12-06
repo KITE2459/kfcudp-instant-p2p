@@ -219,6 +219,7 @@
   "instant-p2p.msg.clienttick_on": "§eThe host turned on client tick follow.",
   "instant-p2p.msg.clienttick_follow": "Client tick now follows the server tick rate.",
   "instant-p2p.msg.clienttick_vanilla": "Client tick is vanilla again.",
+  "instant-p2p.msg.clienttick_warn": "§eNote: the p2p.ctick scoreboard is reported by each player's mod and can be forged — do not use it for rewards or limits.",
   "instant-p2p.msg.host_failed": "§cFailed to start host",
   "instant-p2p.msg.host_need_premium": "§cOnly verified (premium) accounts can open a room",
   "instant-p2p.msg.host_relogin": "§cAccount check failed §f— make sure you own the game, then log out and back in from your launcher and restart",

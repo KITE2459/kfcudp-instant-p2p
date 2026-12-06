@@ -219,6 +219,7 @@
   "instant-p2p.msg.clienttick_on": "§e방장이 클라이언트 틱 따라가기를 켰습니다.",
   "instant-p2p.msg.clienttick_follow": "클라이언트 틱이 서버 틱을 따라갑니다.",
   "instant-p2p.msg.clienttick_vanilla": "클라이언트 틱을 바닐라로 되돌렸습니다.",
+  "instant-p2p.msg.clienttick_warn": "§e참고: p2p.ctick 점수는 접속자의 모드가 직접 알려 주는 값이라 조작될 수 있습니다. 보상·제한 판정에 쓰지 마세요.",
   "instant-p2p.msg.host_failed": "§c호스트 실행에 실패했습니다",
   "instant-p2p.msg.host_need_premium": "§c정품 인증된 계정만 방을 열 수 있습니다",
   "instant-p2p.msg.host_relogin": "§c계정 확인에 실패했습니다 §f— 정품 계정인지 확인하고, 런처에서 로그아웃한 뒤 다시 로그인해 게임을 다시 켜 주세요",

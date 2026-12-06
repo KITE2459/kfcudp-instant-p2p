@@ -659,9 +659,9 @@ public class P2PBanManager {
                         .executes(ctx -> executeDeop(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "player")))));
 
-        // /p2p clienttick — 권한 2 판정은 바닐라 /give 의 것을 그대로 쓴다(권한 API 가 버전마다 다르다). 방장은 치트를 껐어도 쓸 수 있다.
-        dispatcher.register(literal("p2p").requires(dispatcher.getRoot().getChild("give").getRequirement().or(requireHost()))
-                .then(kfc.udp.server.ClientTickServer.command()));
+        // /p2p clienttick — 방장과 서버가 돌리는 데이터팩 함수만(접속자는 OP·치트 허용이어도, 명령 블록으로도 못 쓴다)
+        dispatcher.register(literal("p2p").requires(kfc.udp.server.ClientTickServer.fromServerOr(requireHost()))
+                .then(kfc.udp.server.ClientTickServer.command(kfc.udp.server.ClientTickServer.fromServerOr(requireHost()))));
 
         // "ban"/"ban-ip"/"pardon"/"pardon-ip"/"kick"/"op"/"deop"은 바닐라도 등록하는
         // 이름이라, 위 .requires()가 addChild() 병합 과정에서 조용히 버려지고 바닐라 쪽

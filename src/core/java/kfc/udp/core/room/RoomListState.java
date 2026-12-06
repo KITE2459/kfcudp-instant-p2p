@@ -13,7 +13,7 @@ import kfc.udp.core.room.PublicRoomBrowser.Snapshot;
  * 공개 방 목록에 "지금 보여 줄 방" — 서버 답을 그대로 따라가되 화면이 흔들리지 않게 다듬는다. 한 화면(렌더 스레드)이 하나씩 갖는다.
  * <ul>
  *   <li>사라진 방은 바로 빼지 않는다: 인원이 바뀌어 재공지하느라 잠깐 끊겼다 붙으므로 {@link #FLICKER_GRACE_MS} 동안은 그대로 두고, 그 뒤에는 "삭제됨"으로 자리에 남긴다.
- *       빼는 것은 {@link #cleanupRemoved}(마우스가 목록 밖이거나 스크롤할 때) — 고르려던 방이 멋대로 자리를 옮기지 않게.</li>
+ *       빼는 것은 {@link #cleanupRemoved}(스크롤할 때)와 목록을 통째로 새로 받을 때(새로고침·화면 진입)뿐이다 — 시간이 지나도 저절로 빠지지 않는다.</li>
  *   <li>새 방은 바로 넣는다. 단 <b>무더기로 쏟아질 때만</b>(도배) 잠깐 붙잡는다. 정상 사용자의 방은 늦어지지 않는다.</li>
  *   <li>질문이 바뀐 뒤의 첫 답(새 기준 — 검색어·필터·새로고침)은 통째로 갈아 끼운다. 그 답에 없는 방은 닫힌 게 아니라 범위 밖일 수 있다.</li>
  * </ul>
@@ -118,11 +118,6 @@ public final class RoomListState {
     /** 서버가 "그 방은 없다"고 답했다 — 유예 없이 바로 "삭제됨". */
     public void markRemoved(String code) {
         missingSince.put(code, 0L);
-    }
-
-    /** 답에서 빠진 방이 있는가(치울 것이 있을 수 있다). */
-    public boolean hasMissing() {
-        return !missingSince.isEmpty();
     }
 
     /** "삭제됨" 방을 목록에서 뺀다. */

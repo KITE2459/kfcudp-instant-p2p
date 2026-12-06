@@ -14,31 +14,35 @@ import net.minecraft.client.MinecraftClient;
 
 /**
  * 클라이언트 틱 따라가기의 접속자 쪽(방장 본인 포함) — 서버가 켜면 클라이언트 틱이 서버 틱을 따라간다(바닐라는 20에서 막는다, ClientTickMixin).
- * 1초마다 잰 실제 틱 수를 서버에 알린다. 서버는 켜져 있는 동안 1초마다 알려 주므로, 3초 넘게 소식이 없으면 바닐라로 돌아간다
+ * 1초마다 잰 실제 틱 수를 서버에 알린다. 서버에 들어올 때마다 바닐라로 초기화하고, 서버가 켜져 있으면 들어온 직후와 켜고 끌 때 알려 준다(주기 신호 없음)
  * (Velocity 로 다른 서버로 옮겨 가면 끊김 사건 없이 소식만 끊긴다). 서버 쪽은 server.ClientTickServer.
  */
 public final class ClientTickSync {
-    private static final long EXPIRE_MS = 3000;
-
     private ClientTickSync() {}
 
     private static boolean follow;
-    private static long heard;
+    private static boolean lastOn;
     private static int ticks, lastSent;
     private static long since;
 
     private static boolean following() {
-        return follow && System.currentTimeMillis() - heard < EXPIRE_MS;
+        return follow;
     }
 
     /** ClientTickMixin 이 프레임마다 부른다. */
     public static float targetMillis(float vanillaMillis, float serverMillis) {
-        return ClientTickRate.targetMillis(vanillaMillis, serverMillis, following());
+        boolean on = following();
+        if (on != lastOn) {
+            lastOn = on;
+            kfc.udp.client.KfcudpClient.LOG.info("[clienttick] 따라가기 {}", on ? "켜짐" : "꺼짐");
+        }
+        return ClientTickRate.targetMillis(vanillaMillis, serverMillis, on);
     }
 
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(ClientTickServer.State.ID, (payload, context) -> receive(payload.follow()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> follow = false);
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> follow = false); // 서버에 들어올 때마다(프록시로 서버를 옮길 때도) 20 에서 다시 시작 — 새 서버가 켜져 있으면 1초 안에 알려 준다
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             ticks++;
             long now = System.currentTimeMillis();
@@ -58,11 +62,10 @@ public final class ClientTickSync {
     private static void receive(boolean on) {
         boolean was = following();
         follow = on;
-        heard = System.currentTimeMillis();
         if (was == on) return;
         lastSent = 0;
         ticks = 0;
-        since = heard;
+        since = System.currentTimeMillis();
         if (on) tellClient(P2PBanManager.msgFb("instant-p2p.msg.clienttick_on",
                 "The host turned on client tick follow."));
     }

@@ -134,6 +134,11 @@ public final class DevAuto {
                     kfc.udp.client.room.HostCallbacks.devOpenScreen(MODE.substring(7));
                 }
             });
+        } else if (MODE.equals("act")) { // 아무 서버에 들어간 뒤(quickPlayMp) 채팅·명령어만 보낸다 — 전용 서버·프록시 시험용
+            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> actTicks = 160);
+            ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                if (actTicks > 0 && --actTicks == 0 && (!SAY.isEmpty() || !CMD.isEmpty())) act(client, SAY.isEmpty() ? null : SAY, CMD.isEmpty() ? null : CMD);
+            });
         } else if (MODE.startsWith("join:")) {
             String code = MODE.substring(5).trim();
             waitTicks = 300; // 타이틀 화면이 자리 잡을 때까지(약 15초)
