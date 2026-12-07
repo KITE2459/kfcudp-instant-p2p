@@ -61,6 +61,12 @@ public final class ServerRoomService implements P2pService {
             HostEventLog.setActive(() -> true);
             HostEventLog.setHeartbeat(false);
             HostEventLog.start();
+            timer = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "instant-p2p-server-room");
+                t.setDaemon(true);
+                return t;
+            });
+            timer.scheduleAtFixedRate(this::reportCountToProxy, 5, 30, TimeUnit.SECONDS); // 프록시는 90초 넘게 소식이 없으면 이 서버의 보고를 버린다
             platform.log("INFO", "프록시 뒤에서 돈다 — 터널은 프록시가 열고, 이 서버는 방장 기록만 프록시로 보낸다");
             return;
         }
@@ -123,12 +129,25 @@ public final class ServerRoomService implements P2pService {
 
     /** 접속자가 들어오거나 나갔다 — 공개 방 인원 표시를 바로 갱신한다. */
     public void playerCountChanged() {
+        if (backend) {
+            reportCountToProxy();
+            return;
+        }
         ServerConfig c = cfg;
         if (!running || c == null || !c.publicRoom) return;
         int max = c.maxPlayers > 0 ? c.maxPlayers : platform.maxPlayers();
         int now = platform.onlinePlayers();
         logCount(now, max);
         HostBridge.updatePublicRoomPlayerCount(now, max);
+    }
+
+    /** 프록시 뒤 백엔드 — 이 서버에 실제 접속한 사람 수(어느 프록시로 들어왔든)를 프록시로 알린다. 프록시는 백엔드마다 합산해 공개 방 인원으로 쓴다. */
+    private void reportCountToProxy() {
+        try {
+            if (backend) platform.sendToProxy(ProxyCounts.message(platform.onlinePlayers()));
+        } catch (RuntimeException e) {
+            platform.log("WARN", "인원 보고 실패: " + e);
+        }
     }
 
     /** 새 초대 코드로 바꿔 다시 연다 — 옛 코드는 바로 닫힌다. */

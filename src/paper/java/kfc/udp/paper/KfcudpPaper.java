@@ -47,7 +47,7 @@ public final class KfcudpPaper extends JavaPlugin implements Listener {
     private final Set<UUID> kicked = ConcurrentHashMap.newKeySet();
     /** 프록시 뒤일 때 방장 기록을 프록시로 보내는 플러그인 메시지 채널 — 프록시(Velocity 플러그인)가 받아 방장 연결로 올린다. */
     static final String CHANNEL = "instant-p2p:hostlog";
-    private final java.util.concurrent.ConcurrentLinkedQueue<String> pending = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final kfc.udp.core.server.ProxyOutbox outbox = new kfc.udp.core.server.ProxyOutbox();
 
     @Override
     public void onEnable() {
@@ -100,6 +100,12 @@ public final class KfcudpPaper extends JavaPlugin implements Listener {
         UUID id = e.getPlayer().getUniqueId();
         if (kicked.contains(id)) return;
         recount(1);
+    }
+
+    /** 접속자 연결이 프록시의 채널을 듣기 시작했다(입장 직후 늦게 온다) — 못 보낸 기록·인원 보고를 이제 보낸다. */
+    @EventHandler
+    public void onChannel(org.bukkit.event.player.PlayerRegisterChannelEvent e) {
+        if (CHANNEL.equals(e.getChannel())) flushPending();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -168,11 +174,17 @@ public final class KfcudpPaper extends JavaPlugin implements Listener {
         }
     }
 
+    /**
+     * 쌓인 메시지를 프록시로 보낸다 — 이 채널을 <b>듣는</b> 접속자 연결로만(프록시가 채널을 등록해야 그 연결의 접속자가 듣는다; 프록시가 둘이면 채널을 등록한 쪽 접속자만).
+     * 듣는 접속자가 없으면 대기열에 남겨 둔다(Paper 는 안 듣는 연결로 보낸 것을 조용히 버린다).
+     */
     private void flushPending() {
-        Player any = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
-        if (any == null) return;
-        String m;
-        while ((m = pending.poll()) != null) any.sendPluginMessage(this, CHANNEL, m.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Player to = Bukkit.getOnlinePlayers().stream().filter(p -> p.getListeningPluginChannels().contains(CHANNEL)).findFirst().orElse(null);
+        if (to == null) return;
+        outbox.drain(m -> {
+            to.sendPluginMessage(this, CHANNEL, m.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return true;
+        });
     }
 
     private List<String> withProxyNote(List<String> lines) {
@@ -202,7 +214,7 @@ public final class KfcudpPaper extends JavaPlugin implements Listener {
 
         /** 기록을 프록시로 — 플러그인 메시지는 접속자 연결을 타고 가므로 서버 스레드에서 보내고, 접속자가 없으면 쌓아 두었다 다음 접속 때 보낸다. */
         @Override public boolean sendToProxy(String eventJson) {
-            if (pending.size() < 500) pending.add(eventJson);
+            outbox.add(eventJson);
             if (isEnabled()) getServer().getScheduler().runTask(KfcudpPaper.this, KfcudpPaper.this::flushPending);
             return true;
         }

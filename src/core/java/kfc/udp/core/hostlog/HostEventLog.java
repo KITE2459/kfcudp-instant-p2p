@@ -102,7 +102,52 @@ public final class HostEventLog {
 
     private static void emit(JsonObject ev) {
         if (!active.getAsBoolean()) return;
+        noteChat(ev);
         sink.accept(ev.toString());
+    }
+
+    // 최근 채팅 — 신고 교차 확인(서버가 chatquery 로 묻는다)에 서버 어댑터·프록시가 답하려고 메모리에만 든다(디스크·외부 전송 없음).
+    private static final int RECENT_MAX = 600;
+    private static final long RECENT_KEEP_MS = 30 * 60_000L;
+    private static final java.util.ArrayDeque<long[]> recentAt = new java.util.ArrayDeque<>();
+    private static final java.util.ArrayDeque<String[]> recentLine = new java.util.ArrayDeque<>();
+
+    private static void noteChat(JsonObject ev) {
+        try {
+            if (!ev.has("k") || !"chat".equals(ev.get("k").getAsString()) || ev.has("blocked") || !ev.has("msg")) return; // 막힌 줄은 다른 사람에게 가지 않았다
+            long now = System.currentTimeMillis();
+            String nick = ev.has("nick") ? ev.get("nick").getAsString() : "";
+            synchronized (recentAt) {
+                recentAt.addLast(new long[]{now});
+                recentLine.addLast(new String[]{nick, ev.get("msg").getAsString()});
+                while (recentAt.size() > RECENT_MAX || (!recentAt.isEmpty() && now - recentAt.peekFirst()[0] > RECENT_KEEP_MS)) {
+                    recentAt.pollFirst();
+                    recentLine.pollFirst();
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /** 신고 교차 확인 답 — [fromMs, toMs] 의 채팅 JSON 배열(최근 150줄, 한 줄 200자까지; 클라이언트 모드의 QuicBridge.chatWindowJson 과 같은 모양). */
+    public static String chatWindowJson(long fromMs, long toMs) {
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        synchronized (recentAt) {
+            java.util.Iterator<long[]> t = recentAt.iterator();
+            java.util.Iterator<String[]> l = recentLine.iterator();
+            while (t.hasNext()) {
+                long at = t.next()[0];
+                String[] line = l.next();
+                if (at < fromMs || at > toMs) continue;
+                JsonObject o = new JsonObject();
+                o.addProperty("t", at);
+                o.addProperty("from", line[0]);
+                o.addProperty("line", clip(line[1], 200));
+                arr.add(o);
+                if (arr.size() > 150) arr.remove(0);
+            }
+        }
+        return arr.toString();
     }
 
     private static final java.util.Set<String> FORWARD_KINDS = java.util.Set.of("chat", "cmd", "blocks", "open", "sbreak", "death", "sign", "anvil", "book");
@@ -127,6 +172,7 @@ public final class HostEventLog {
                 }
                 if (++fwdCount > FORWARD_PER_MIN) return;
             }
+            noteChat(o);
             sink.accept(o.toString());
         } catch (RuntimeException ignored) { // 남이 보낸 값 — 이상하면 버린다
         }

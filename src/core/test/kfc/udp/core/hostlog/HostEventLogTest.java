@@ -91,4 +91,18 @@ class HostEventLogTest {
         HostEventLog.forward("이건 json 이 아니다");
         assertEquals(1, sent.size(), "이상한 입력은 버린다");
     }
+
+    @Test
+    void 최근_채팅을_신고_교차_확인_모양으로_돌려준다() {
+        long t0 = System.currentTimeMillis();
+        HostEventLog.chat("u1", "Alice", "안녕", false);
+        HostEventLog.chat("u2", "Bob", "막힌 말", true); // 막힌 줄은 다른 사람에게 가지 않았다
+        HostEventLog.forward("{\"k\":\"chat\",\"by\":\"u3\",\"nick\":\"Carol\",\"msg\":\"백엔드에서 온 줄\"}"); // 프록시 뒤 백엔드가 전달한 채팅
+        var arr = JsonParser.parseString(HostEventLog.chatWindowJson(t0 - 1, System.currentTimeMillis() + 1)).getAsJsonArray();
+        List<String> lines = new ArrayList<>();
+        arr.forEach(e -> lines.add(e.getAsJsonObject().get("from").getAsString() + ":" + e.getAsJsonObject().get("line").getAsString()));
+        assertTrue(lines.containsAll(List.of("Alice:안녕", "Carol:백엔드에서 온 줄")), lines.toString());
+        assertFalse(lines.contains("Bob:막힌 말"));
+        assertEquals("[]", HostEventLog.chatWindowJson(0, 1)); // 그 시간대엔 없다
+    }
 }

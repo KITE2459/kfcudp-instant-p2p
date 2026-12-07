@@ -19,6 +19,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import kfc.udp.core.hostlog.HostEventLog;
+import kfc.udp.core.server.ProxyCounts;
 import kfc.udp.core.server.ServerPlatform;
 import kfc.udp.core.server.ServerRoomService;
 import net.kyori.adventure.text.Component;
@@ -46,6 +47,8 @@ public final class KfcudpVelocity {
     private final Logger logger;
     private final Path dataDirectory;
     private volatile ServerRoomService service;
+    /** 백엔드가 알려 온 접속자 수 — 같은 백엔드에 다른 프록시로 들어온 사람도 세려고(공개 방 인원). */
+    private final ProxyCounts counts = new ProxyCounts();
 
     @Inject
     public KfcudpVelocity(ProxyServer proxy, Logger logger, @DataDirectory Path dataDirectory) {
@@ -107,8 +110,13 @@ public final class KfcudpVelocity {
     public void onPluginMessage(PluginMessageEvent e) {
         if (!HOSTLOG.equals(e.getIdentifier())) return;
         e.setResult(PluginMessageEvent.ForwardResult.handled());
-        if (!(e.getSource() instanceof ServerConnection)) return;
-        HostEventLog.forward(new String(e.getData(), java.nio.charset.StandardCharsets.UTF_8));
+        if (!(e.getSource() instanceof ServerConnection from)) return;
+        String json = new String(e.getData(), java.nio.charset.StandardCharsets.UTF_8);
+        if (json.length() < 64 && counts.accept(from.getServerInfo().getName(), json, System.currentTimeMillis())) { // 백엔드의 인원 보고
+            countChanged();
+            return;
+        }
+        HostEventLog.forward(json);
     }
 
     @Subscribe
@@ -199,7 +207,18 @@ public final class KfcudpVelocity {
             return proxy.getPlayer(name).map(p -> p.getRemoteAddress() instanceof InetSocketAddress a ? a.getPort() : null).orElse(null);
         }
 
-        @Override public int onlinePlayers() { return (int) proxy.getAllPlayers().stream().filter(p -> p.getCurrentServer().isPresent()).count(); } // 어느 백엔드든 지금 서버에 붙어 있는 사람 전부(백엔드 합계)
+        /** 백엔드마다 "프록시가 아는 사람"과 "백엔드가 알려 온 실제 접속자"(다른 프록시로 들어온 사람 포함) 중 큰 쪽을 더한다. */
+        @Override public int onlinePlayers() {
+            long now = System.currentTimeMillis();
+            java.util.Map<String, Integer> known = new java.util.HashMap<>();
+            for (var p : proxy.getAllPlayers()) p.getCurrentServer().ifPresent(c -> known.merge(c.getServerInfo().getName(), 1, Integer::sum));
+            int total = 0;
+            for (var s : proxy.getAllServers()) {
+                String name = s.getServerInfo().getName();
+                total += counts.count(name, known.getOrDefault(name, 0), now);
+            }
+            return total;
+        }
 
         @Override public int maxPlayers() { return proxy.getConfiguration().getShowMaxPlayers(); }
 
