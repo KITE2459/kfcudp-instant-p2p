@@ -46,6 +46,16 @@ class RoomListStateTest {
     }
 
     @Test
+    void 같은_방장이_같은_제목으로_다시_열면_옛_삭제됨은_치운다() {
+        state.update(snap(1, 30, "A"), 1, 0, null);
+        state.update(new Snapshot(List.of(), 1, 30, false, "", null), 1, 100, null);
+        assertEquals(List.of("A"), codes(state.update(new Snapshot(List.of(), 1, 30, false, "", null), 1, 200, null))); // 삭제됨으로 남음
+        RoomEntry reopened = new RoomEntry("Z", "tA", "h", "", false, 1, 8, "1.7.5", "u", "", 0, 1, false, false);
+        assertEquals(List.of("Z"), codes(state.update(new Snapshot(List.of(reopened), 1, 30, false, "", null), 1, 300, null)));
+        assertFalse(state.isRemoved("A", 600_000));
+    }
+
+    @Test
     void 사라진_방은_유예_뒤에_삭제됨이고_치우기_전까지_남는다() {
         state.update(snap(1, 30, "A", "B"), 1, 0, null);
         List<RoomEntry> after = state.update(snap(1, 30, "A"), 1, 100, null);

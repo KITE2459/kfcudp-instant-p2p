@@ -169,36 +169,6 @@ public final class RoomHosting {
     public record PendingRoom(GameMode gameMode, int maxPlayers, boolean allowCheats,
                                 boolean publicRoom, String title) {}
     //?}
-    /**
-     * 접속 중인 <b>전원</b>의 탭 목록 표시 이름을 다시 보낸다.
-     * <p>
-     * 탭 목록 이름은 접속 시점에 딱 한 번만 계산돼 전송된다(DevBadgeMixin 클래스 주석 참고) —
-     * 그 뒤에 배지가 달라지면 재전송 없이는 방이 닫힐 때까지 옛 배지가 그대로 남는다. 두 경우에 쓴다:
-     * <ul>
-     *   <li>방을 여는 순간 — 방장은 이미 싱글플레이로 로그인해 있던 상태에서 방만 여는 거라, 최초
-     *       계산 시점엔 DevBadge.isHostPlayer가 아직 false였다. 그래서 방장 본인의 📶가 이름표·
-     *       채팅엔 바로 붙어도(둘 다 매번 새로 계산됨) 탭 목록엔 안 붙었다.</li>
-     *   <li>roles.json이 바뀌어 등급 배지가 달라졌을 때(RoomRoles.refreshForLogin).</li>
-     * </ul>
-     */
-    //? if >=26.1 {
-    /*public static void kfcudp$refreshTabList(net.minecraft.server.MinecraftServer server) {
-        for (net.minecraft.server.level.ServerPlayer sp : server.getPlayerList().getPlayers()) {
-            server.getPlayerList().broadcastAll(
-                    new net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket(
-                            net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, sp));
-        }
-    }
-    *///?} else {
-    public static void kfcudp$refreshTabList(net.minecraft.server.MinecraftServer server) {
-        for (ServerPlayerEntity sp : server.getPlayerManager().getPlayerList()) {
-            server.getPlayerManager().sendToAll(
-                    new net.minecraft.network.packet.s2c.play.PlayerListS2CPacket(
-                            net.minecraft.network.packet.s2c.play.PlayerListS2CPacket.Action.UPDATE_DISPLAY_NAME, sp));
-        }
-    }
-    //?}
-
     /** 방 터널을 여는 뒤 스레드 — 하나라서 여는 일끼리 겹치지 않는다. */
     private static final java.util.concurrent.ExecutorService OPENER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "instant-p2p-room-open");
@@ -389,7 +359,6 @@ public final class RoomHosting {
         activeTitle = title;
         activeChannel = kfc.udp.core.config.P2PConfig.getChannelKey();
         QuicBridge.roomInfoChanged();
-        kfcudp$refreshTabList(server);
 
         // 초대 코드 자체는 채팅에 안 띄운다(화면 공유·방송으로 새지 않게) — 누르면 클립보드로만 복사된다.
         kfcudp$tell(client, kfcudp$inviteMessage(code));

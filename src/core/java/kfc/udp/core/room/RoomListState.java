@@ -105,8 +105,29 @@ public final class RoomListState {
                 missingSince.putIfAbsent(e.getKey(), now);
             }
         }
+        dropReopened(byCode);
         rebuild();
         return displayList;
+    }
+
+    /** 방장이 방을 닫았다 다시 열면 새 코드가 붙는다 — 같은 방장·같은 제목의 살아 있는 방이 있으면 옛 코드의 "삭제됨"은 치운다(같은 방이 둘로 보이지 않게). */
+    private void dropReopened(Map<String, RoomEntry> live) {
+        boolean changed = false;
+        for (var it = missingSince.keySet().iterator(); it.hasNext(); ) {
+            String code = it.next();
+            RoomEntry old = shown.get(code);
+            if (old == null || old.hostUuid() == null) continue;
+            for (RoomEntry r : live.values()) {
+                if (old.hostUuid().equals(r.hostUuid()) && java.util.Objects.equals(old.title(), r.title())) {
+                    shown.remove(code);
+                    firstSeen.remove(code);
+                    it.remove();
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (changed) held.retainAll(live.keySet());
     }
 
     /** 잠깐 끊긴 게 아니라 정말 사라진 방인가. */

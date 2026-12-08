@@ -96,7 +96,7 @@ public final class RoomRoles {
      * 접속자의 로그인이 시작될 때 roles.json 을 최신으로 맞춘다 — 돌려준 future 가 끝날 때까지 <b>그 접속자의 로그인만</b> 미뤄지고
      * 서버 틱은 계속 돈다(예전엔 서버 스레드가 최대 0.7초 멈췄다).
      * <p>
-     * 이게 없으면 LOGIN 판정(정원 무시 입장 허용)과 그 순간 계산돼 캐시되는 탭 목록 배지가 낡은 값으로 굳는다 — 방을 연 뒤
+     * 이게 없으면 LOGIN 판정(정원 무시 입장 허용)이 낡은 값으로 굳는다 — 방을 연 뒤
      * roles.json 에서 등급을 뺏긴 사람이 첫 접속엔 그대로 개발자로 보이고, 두 번째 접속부터야 맞게 보이던 원인이다.
      * NeoForge 에선 네트워크 스레드에서 불리므로 synchronized.
      */
@@ -109,9 +109,6 @@ public final class RoomRoles {
         lastLoginRefresh = now;
         return loginRefresh = Roles.refreshForLogin(LOGIN_REFRESH_TIMEOUT_MS, () -> server.execute(() -> {
             broadcast(server);
-            // 탭 목록 이름은 접속 시점에 한 번만 계산돼 전송되므로(DevBadgeMixin 주석) 등급이
-            // 바뀌면 다시 보내야 옛 배지가 안 남는다.
-            kfc.udp.client.room.RoomHosting.kfcudp$refreshTabList(server);
         }));
     }
 

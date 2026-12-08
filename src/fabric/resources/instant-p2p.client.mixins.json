@@ -16,7 +16,7 @@
     "ui.ScreenTitleAccessor",
     "ui.ClientTickMixin",
     "host.PlayerManagerMixin",
-    "ui.DevBadgeMixin",
+    "ui.TabNameMixin",
     "ui.DevNameMixin",
     "chat.SocialHideMixin",
     "chat.SecureChatMixin",
