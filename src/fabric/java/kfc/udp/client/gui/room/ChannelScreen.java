@@ -361,9 +361,17 @@ public class ChannelScreen extends Screen {
         this.tickSearch();
     }
 
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+        super.extractRenderState(context);
+    ^///?} else {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+    //?}
         int x = this.panelX();
         int w = this.panelW();
         context.centeredText(this.font, this.title, this.width / 2, this.titleY, 0xFFFFFFFF);

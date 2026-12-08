@@ -132,7 +132,7 @@ public class ChzzkLinkScreen extends Screen {
         // 지금 연동된 상태일 때만 보인다(refreshStatus에서 visible 토글).
         this.unlinkButton = Button.builder(UNLINK_TEXT, b -> this.onUnlinkClicked())
                 .bounds(this.width / 2 - UNLINK_BTN_W / 2, CORNER_MARGIN, UNLINK_BTN_W, CORNER_BTN_H).build();
-        this.unlinkButton.visible = false;
+        kfc.udp.client.gui.WidgetVis.visible(this.unlinkButton, false);
         this.addRenderableWidget(this.unlinkButton);
 
         this.statusText = new StringWidget(x, statusY, PANEL_W, 9, CHECKING_TEXT, this.font);
@@ -162,9 +162,17 @@ public class ChzzkLinkScreen extends Screen {
         this.minecraft.setScreenAndShow(this.parent);
     }
 
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+        super.extractRenderState(context);
+    ^///?} else {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+    //?}
         int x = this.panelX();
         context.centeredText(this.font, this.title, this.width / 2, TITLE_Y, 0xFFFFFFFF);
         int desc1Lines = this.font.split(DESC_TEXT, PANEL_W).size();
@@ -192,7 +200,7 @@ public class ChzzkLinkScreen extends Screen {
     }
 
     static void drawIcon(GuiGraphicsExtractor context, String sprite, int x, int y, int w, int h) {
-        context.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+        context.blitSprite(kfc.udp.client.gui.GuiPipe.TEX,
                 net.minecraft.resources.Identifier.fromNamespaceAndPath("instant-p2p", sprite), x, y, w, h);
     }
     *///?} else {
@@ -216,7 +224,7 @@ public class ChzzkLinkScreen extends Screen {
         // 지금 연동된 상태일 때만 보인다(refreshStatus에서 visible 토글).
         this.unlinkButton = ButtonWidget.builder(UNLINK_TEXT, b -> this.onUnlinkClicked())
                 .dimensions(this.width / 2 - UNLINK_BTN_W / 2, CORNER_MARGIN, UNLINK_BTN_W, CORNER_BTN_H).build();
-        this.unlinkButton.visible = false;
+        kfc.udp.client.gui.WidgetVis.visible(this.unlinkButton, false);
         this.addDrawableChild(this.unlinkButton);
 
         this.statusText = new TextWidget(x, statusY, PANEL_W, 9, CHECKING_TEXT, this.textRenderer);
@@ -348,7 +356,7 @@ public class ChzzkLinkScreen extends Screen {
         if (serverRefresh) this.lastServerRefreshMs = now;
         final boolean fromServer = serverRefresh;
         this.linked = false;
-        this.unlinkButton.visible = false;
+        kfc.udp.client.gui.WidgetVis.visible(this.unlinkButton, false);
         this.statusText.setX(this.panelX());
         this.statusText.setMessage(CHECKING_TEXT);
         //? if >=26.1 {
@@ -366,7 +374,7 @@ public class ChzzkLinkScreen extends Screen {
             // 아이콘을 그린다(render/extractRenderState의 this.linked 분기).
             this.linked = true;
             kfc.udp.core.streamer.StreamerRelay.refreshAndCheck(); // 연동으로 방송인 권한이 생겼으면 중계 통신 강제를 한 번 켠다
-            this.unlinkButton.visible = true;
+            kfc.udp.client.gui.WidgetVis.visible(this.unlinkButton, true);
             this.statusText.setX(this.panelX() + STATUS_ICON_SIZE + STATUS_ICON_GAP);
             //? if >=26.1 {
             /*Component line = Component.translatable("instant-p2p.chzzk_link.linked", status.channelName(), status.followerCount())

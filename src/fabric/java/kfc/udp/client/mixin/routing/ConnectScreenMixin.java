@@ -56,7 +56,7 @@ public class ConnectScreenMixin {
             QuicBridge.LOG.debug("[QUIC] Connecting via QUIC"); // 방 코드는 남기지 않는다(로그를 공유하면 남이 들어온다)
             try {
                 int localPort = QuicBridge.start(quicRoom);
-                ServerAddress localAddr = new ServerAddress("127.0.0.1", localPort);
+                ServerAddress localAddr = ServerAddress.parseString("127.0.0.1:" + localPort); // 26.4 에서 생성자에 쿼리 속성이 붙었다
                 ServerData localInfo = new ServerData(
                         serverInfo != null ? serverInfo.name : quicRoom,
                         "127.0.0.1:" + localPort,

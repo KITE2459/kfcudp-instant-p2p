@@ -40,7 +40,7 @@ public final class GuiDraw {
     // 스프라이트 한 장 그리기(ConfirmPopup 버튼 등) — API가 1.21.2·1.21.6·26.x에서 바뀌어 넷으로 나눈다.
     //? if >=26.1 {
     /*public static void drawSprite(GuiGraphicsExtractor context, String sprite, int x, int y, int w, int h) {
-        context.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+        context.blitSprite(kfc.udp.client.gui.GuiPipe.TEX,
                 net.minecraft.resources.Identifier.withDefaultNamespace(sprite), x, y, w, h);
     }
     *///?}
@@ -66,7 +66,7 @@ public final class GuiDraw {
     // 바뀌어 넷으로 나눈다(Gfx 의 구분선 그리기와 같은 호출).
     //? if >=26.1 {
     /*public static void drawTexture(GuiGraphicsExtractor context, String texture, int x, int y, int w, int h, int texW, int texH) {
-        context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+        context.blit(kfc.udp.client.gui.GuiPipe.TEX,
                 net.minecraft.resources.Identifier.withDefaultNamespace(texture), x, y, 0f, 0f, w, h, texW, texH);
     }
 
@@ -109,7 +109,7 @@ public final class GuiDraw {
         context.pose().pushMatrix();
         context.pose().translate(x + len, y);
         context.pose().rotate((float) (Math.PI / 2));
-        context.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+        context.blitSprite(kfc.udp.client.gui.GuiPipe.TEX,
                 net.minecraft.resources.Identifier.withDefaultNamespace(sprite), 0, 0, RoomListScreen.SCROLLBAR_W, len);
         context.pose().popMatrix();
     }

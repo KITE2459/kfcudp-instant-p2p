@@ -23,7 +23,7 @@ stonecutter {
         // Loom 플러그인도 net.fabricmc.fabric-loom-remap → net.fabricmc.fabric-loom(리매핑 없음)으로
         // 교체되고, Mojang 공식 매핑을 그대로 쓴다 — 완전히 다른 빌드 로직이 필요해서 별도
         // 빌드스크립트로 분리한다(Stonecutter의 .buildscript() 기능).
-        versions("26.1", "26.1.1", "26.1.2", "26.2", "26.3")
+        versions("26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4")
             .buildscript("gradle/build-fabric-26x.gradle.kts")
 
         // NeoForge — 같은 src/ 를 쓰는 별도 노드(프로젝트 이름 <버전>-neoforge, 마크 버전은 앞부분). 빌드는 build-neoforge.gradle.kts.

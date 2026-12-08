@@ -22,7 +22,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 같은 일을 ChatGuardCommandMixin 이 하므로 거기서는 로드하지 않는다(두 번 기록되지 않게). 서버 콘솔이 실행한 명령(플레이어 없음)은 대상이 아니다.
  */
 //? if >=26.1 {
-/*@Mixin(Commands.class)
+/*
+//? if >=26.4 {
+/^@Mixin(Commands.class)
+public abstract class ServerCommandLogMixin {
+    @Inject(method = "performCommand", at = @At("HEAD"))
+    private static void kfcudp$logCommand(CommandSourceStack source, net.minecraft.commands.ParseBox.Result result, String command, CallbackInfo ci) {
+        ServerPlayer p = source.getPlayer();
+        if (p == null) return;
+        HostEventLog.command(HostEvents.profileId(p.getGameProfile()).toString(), HostEvents.profileName(p.getGameProfile()), command);
+    }
+}
+^///?} else {
+@Mixin(Commands.class)
 public abstract class ServerCommandLogMixin {
     @Inject(method = "performCommand", at = @At("HEAD"))
     private void kfcudp$logCommand(ParseResults<CommandSourceStack> parseResults, String command, CallbackInfo ci) {
@@ -31,6 +43,7 @@ public abstract class ServerCommandLogMixin {
         HostEventLog.command(HostEvents.profileId(p.getGameProfile()).toString(), HostEvents.profileName(p.getGameProfile()), command);
     }
 }
+//?}
 *///?} else {
 @Mixin(CommandManager.class)
 public abstract class ServerCommandLogMixin {

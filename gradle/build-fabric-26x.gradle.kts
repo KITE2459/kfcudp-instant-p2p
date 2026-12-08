@@ -8,7 +8,7 @@
 //     리매핑이 우리 @Inject full-descriptor 타겟을 깨는 문제를 우회하려던 것이었는데,
 //     26.x는 애초에 리매핑을 안 하므로 그 문제 자체가 없다.
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.17-SNAPSHOT"
+    id("net.fabricmc.fabric-loom") version "1.19.7"
     id("maven-publish")
 }
 
@@ -67,9 +67,12 @@ loom {
     findProperty("quickPlayMp")?.let { a -> runs.named("client") { programArgs("--quickPlayMultiplayer", a.toString()) } }
 }
 
+// 26.4 개발 실행은 Fabric Loader 0.20 이상이 필요하다(Fabric API 모듈이 그렇게 선언한다) — 그 이전 버전은 그대로 둔다.
+val loaderVersion26x = if (stonecutter.current.version == "26.4") "0.20.1" else project.property("loader_version_26x").toString()
+
 dependencies {
     minecraft("com.mojang:minecraft:${stonecutter.current.version}")
-    implementation("net.fabricmc:fabric-loader:${project.property("loader_version_26x")}")
+    implementation("net.fabricmc:fabric-loader:$loaderVersion26x")
     implementation("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"] as String}")
 
     // 코어 — QUIC 터널·ICE·TURN·시그널링 전송(순수 Java, core/). QUIC(kwik)은 코어의 api 의존이라 같이 따라온다.
@@ -79,7 +82,7 @@ dependencies {
 
 tasks.named<ProcessResources>("processFabricResources") {
     val modVersion = project.version
-    val loaderDepends = ">=${project.property("loader_version_26x")}"
+    val loaderDepends = ">=${project.property("loader_version_26x")}" // 모드 자체의 요구치는 그대로 — 26.4 는 Fabric API 가 0.20 을 요구한다. 올리면 병합 jar 가 모든 버전에서 0.20 을 요구하게 된다
     // jar마다 자기 버전에만 설치되게 고정 — 범위로 두면 다른 버전용 jar가 로드돼 믹스인/API 불일치로 튕긴다.
     val minecraftDepends = stonecutter.current.version
     val javaDepends = ">=25"

@@ -47,11 +47,11 @@ loom { runs { named("client") {
 EOF
   else
     cat > $D/build.gradle.kts <<EOF
-plugins { id("net.fabricmc.fabric-loom") version "1.17-SNAPSHOT" }
+plugins { id("net.fabricmc.fabric-loom") version "1.19.7" }
 repositories { mavenCentral(); maven("https://maven.fabricmc.net/") }
 dependencies {
     minecraft("com.mojang:minecraft:$V")
-    implementation("net.fabricmc:fabric-loader:0.19.5")
+    implementation("net.fabricmc:fabric-loader:0.20.1")
     runtimeOnly("net.fabricmc.fabric-api:fabric-api:$FAPI")
     runtimeOnly(files("$JARP"))
 }

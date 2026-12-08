@@ -38,12 +38,12 @@ OOM the daemon on `buildAllVersions` — bump the heap (e.g. `-Xmx4G`) if you ne
 **Always run "Reset active project" before committing** — the working tree should reflect
 `vcsVersion`, not whatever version you last built/tested against.
 
-Two eras are wired up: 1.21–1.21.11 (obfuscated, Yarn, `gradle/build-fabric-1.21.gradle.kts`, Java 21) and 26.1–26.3
+Two eras are wired up: 1.21–1.21.11 (obfuscated, Yarn, `gradle/build-fabric-1.21.gradle.kts`, Java 21) and 26.1–26.4
 (unobfuscated, Mojang mappings, `gradle/build-fabric-26x.gradle.kts`, Java 25). Stitcher splits in `src/` are written
 relative to the 1.21.5 active source, so a new 1.21.x patch mostly compiles as-is and only needs a split
 where an API really changed (e.g. `ClickEvent`/`HoverEvent` became records in 1.21.5 — see
 `room/McClient.kfcudp$copyOnClick`). Each jar's `minecraft` dependency is pinned to its exact version.
-Keep the CI matrix in `.github/workflows/build.yml` in sync with `settings.gradle.kts`.
+Loom for 26.x is pinned to 1.19.7 (needs Gradle 9.8; 1.17/1.18 crash on LWJGL `3.4.3-mojang` in 26.4). Keep the CI matrix in `.github/workflows/build.yml` in sync with `settings.gradle.kts`.
 
 ## Build & run (single version / day-to-day dev)
 

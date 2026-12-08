@@ -28,7 +28,7 @@ final class RoomRowIcons {
     // 바뀌어 버전별로 나눈다. 툴팁 문구는 바닐라 서버 목록과 같은 번역 키("%s ms" / "Pinging...").
     //? if >=26.1 {
     /*static void drawPingSprite(GuiGraphicsExtractor context, String sprite, int x, int y) {
-        context.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+        context.blitSprite(kfc.udp.client.gui.GuiPipe.TEX,
                 net.minecraft.resources.Identifier.withDefaultNamespace(sprite), x, y, PING_W, PING_H);
     }
 

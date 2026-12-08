@@ -126,7 +126,7 @@ public class DiscordLinkScreen extends Screen {
     private void updateCodeWidgets() {
         if (this.codeButton == null) return;
         this.codeButton.setMessage(this.code == null ? GET_CODE_TEXT : NEW_CODE_TEXT);
-        this.copyButton.visible = this.code != null;
+        kfc.udp.client.gui.WidgetVis.visible(this.copyButton, this.code != null);
         this.copyButton.setMessage(COPY_TEXT);
     }
 
@@ -167,9 +167,17 @@ public class DiscordLinkScreen extends Screen {
         this.minecraft.setScreenAndShow(this.parent);
     }
 
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+        super.extractRenderState(context);
+    ^///?} else {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+    //?}
         int x = this.panelX();
         context.centeredText(this.font, this.title, this.width / 2, TITLE_Y, 0xFFFFFFFF);
         if (this.forRoom) this.drawWrapped(context, ROOM_REASON_TEXT, x, DESC_Y, 0xFFFFFF55);

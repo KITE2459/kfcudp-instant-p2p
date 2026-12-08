@@ -370,7 +370,7 @@ public class RoomListScreen extends Screen {
             Button btn = Button.builder(Component.empty(), b -> this.onRowClicked(slot))
                     .bounds(0, LIST_Y, this.cellW - BLOCK_INSET - BLOCK_BTN - 3, CELL_H) // 위치는 refreshRooms가 칸마다 잡는다
                     .build();
-            btn.visible = false;
+            kfc.udp.client.gui.WidgetVis.visible(btn, false);
             btn.setAlpha(0.0F); // 실제 렌더는 renderRows()가 서버 목록 스타일로 직접 그린다
             this.addRenderableWidget(btn);
             this.rowButtons.add(btn);
@@ -385,11 +385,11 @@ public class RoomListScreen extends Screen {
         // 불러오는 중일 때 안내 아래 줄의 점 애니메이션(바닐라 LAN 검색 표시와 같은 자리) — 보일지·모양은 refreshRooms가 정한다.
         this.loadingDots = new StringWidget(Component.literal(loadingFrame()), this.font);
         this.loadingDots.setY(this.listY() + 20);
-        this.loadingDots.visible = false;
+        kfc.udp.client.gui.WidgetVis.visible(this.loadingDots, false);
         this.addRenderableWidget(this.loadingDots);
         this.resetFiltersButton = Button.builder(RESET_FILTERS_TEXT, b -> this.resetFilters())
                 .bounds(cx - 50, this.listY() + 24, 100, 20).build();
-        this.resetFiltersButton.visible = false;
+        kfc.udp.client.gui.WidgetVis.visible(this.resetFiltersButton, false);
         this.addRenderableWidget(this.resetFiltersButton);
 
         // 초대코드 줄 — 입력란(왼쪽)과 [코드로 접속](오른쪽, 입력이 있을 때만 눌린다).
@@ -523,7 +523,7 @@ public class RoomListScreen extends Screen {
             ButtonWidget btn = ButtonWidget.builder(Text.empty(), b -> this.onRowClicked(slot))
                     .dimensions(0, LIST_Y, this.cellW - BLOCK_INSET - BLOCK_BTN - 3, CELL_H) // 위치는 refreshRooms가 칸마다 잡는다
                     .build();
-            btn.visible = false;
+            kfc.udp.client.gui.WidgetVis.visible(btn, false);
             btn.setAlpha(0.0F); // 실제 렌더는 renderRows()가 서버 목록 스타일로 직접 그린다
             this.addDrawableChild(btn);
             this.rowButtons.add(btn);
@@ -535,11 +535,11 @@ public class RoomListScreen extends Screen {
         this.addDrawableChild(this.emptyLabel);
         this.loadingDots = new TextWidget(Text.literal(loadingFrame()), this.textRenderer);
         this.loadingDots.setY(this.listY() + 20);
-        this.loadingDots.visible = false;
+        kfc.udp.client.gui.WidgetVis.visible(this.loadingDots, false);
         this.addDrawableChild(this.loadingDots);
         this.resetFiltersButton = ButtonWidget.builder(RESET_FILTERS_TEXT, b -> this.resetFilters())
                 .dimensions(cx - 50, this.listY() + 24, 100, 20).build();
-        this.resetFiltersButton.visible = false;
+        kfc.udp.client.gui.WidgetVis.visible(this.resetFiltersButton, false);
         this.addDrawableChild(this.resetFiltersButton);
 
         this.codeField = new TextFieldWidget(this.textRenderer, cx - 154, this.codeRowY, WIDE_FIELD_W, 20, CODE_LABEL_TEXT);
@@ -742,11 +742,11 @@ public class RoomListScreen extends Screen {
                 PublicRoomBrowser.RoomEntry room = rooms.get(idx);
                 this.rowRoom[i] = room;
                 this.rowRemoved[i] = this.isRemoved(room.code());
-                btn.visible = true;
+                kfc.udp.client.gui.WidgetVis.visible(btn, true);
             } else {
                 this.rowRoom[i] = null;
                 this.rowRemoved[i] = false;
-                btn.visible = false;
+                kfc.udp.client.gui.WidgetVis.visible(btn, false);
             }
         }
 
@@ -759,16 +759,16 @@ public class RoomListScreen extends Screen {
         boolean failed = this.browser.loadFailed();
         boolean loading = !failed && this.browser.awaitingAnswer();
         if (this.emptyLabel != null) {
-            this.emptyLabel.visible = rooms.isEmpty();
+            kfc.udp.client.gui.WidgetVis.visible(this.emptyLabel, rooms.isEmpty());
             this.setEmptyMessage(failed ? LOAD_FAILED_TEXT : loading ? LOADING_TEXT : !publicOn ? PUBLIC_OFF_TEXT
                     : filterCount() > 0 || !this.searchQuery.isBlank() ? NO_MATCH_TEXT : EMPTY_TEXT);
         }
         if (this.loadingDots != null) {
-            this.loadingDots.visible = rooms.isEmpty() && loading;
-            if (this.loadingDots.visible) this.setLoadingDots(loadingFrame());
+            kfc.udp.client.gui.WidgetVis.visible(this.loadingDots, rooms.isEmpty() && loading);
+            if (kfc.udp.client.gui.WidgetVis.visible(this.loadingDots)) this.setLoadingDots(loadingFrame());
         }
         if (this.resetFiltersButton != null) {
-            this.resetFiltersButton.visible = rooms.isEmpty() && publicOn && !failed && !loading && this.resettableFilterActive();
+            kfc.udp.client.gui.WidgetVis.visible(this.resetFiltersButton, rooms.isEmpty() && publicOn && !failed && !loading && this.resettableFilterActive());
         }
         if (this.filterButton != null) this.filterButton.setMessage(this.filterLabel());
     }
@@ -1315,11 +1315,23 @@ public class RoomListScreen extends Screen {
     }
 
     //? if >=26.1 {
-    /*@Override
+    /*
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+    ^///?} else {
+    @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+    //?}
         int realX = mouseX, realY = mouseY;
         if (this.popup.isOpen() || this.filterPopup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 위젯·툴팁이 호버되지 않게
+        //? if >=26.4 {
+        /^super.extractRenderState(context);
+        ^///?} else {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+        //?}
         MultiplayerTabs.render(context, this.font, this.width, mouseX, mouseY, true);
         GuiDraw.drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
         ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 2, this.termsBtnY + 2, 16, 16); // [디스코드 연동] 버튼 위 디스코드 그림

@@ -19,7 +19,6 @@ import net.minecraft.server.MinecraftServer;
 import com.mojang.brigadier.CommandDispatcher;
 //? if >=26.1 {
 /*import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
@@ -485,25 +484,48 @@ public class P2PBanManager {
 
 
     //? if >=26.1 {
-    /*private static final SuggestionProvider<CommandSourceStack> BANNED_PLAYER_NAMES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(bannedNames(), b);
+    /*
+    //? if >=26.4 {
+    /^// 26.4: 제안 제공자도 직렬화 가능한 형태(서버 전용 제안)여야 한다 — 서버는 인자로 받는다.
+    private static final SuggestionProvider<CommandSourceStack> BANNED_PLAYER_NAMES =
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> Suggest.suggest(bannedNames(), b));
     private static final SuggestionProvider<CommandSourceStack> BANNED_IPS_LIST =
-            (ctx, b) -> SharedSuggestionProvider.suggest(bannedIpList(), b);
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> Suggest.suggest(bannedIpList(), b));
     private static final SuggestionProvider<CommandSourceStack> OP_CANDIDATES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(commands(ctx.getSource().getServer()).opCandidates(), b);
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> Suggest.suggest(commands(server).opCandidates(), b));
     private static final SuggestionProvider<CommandSourceStack> BAN_CANDIDATES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(commands(ctx.getSource().getServer()).banCandidates(), b);
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> Suggest.suggest(commands(server).banCandidates(), b));
+    private static final SuggestionProvider<CommandSourceStack> PENDING_NAMES =
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> Suggest.suggest(AdmitList.pendingNames(), b));
+    private static final SuggestionProvider<CommandSourceStack> ADMITTED_NAMES =
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> Suggest.suggest(AdmitList.trustedNames(), b));
+    private static final SuggestionProvider<CommandSourceStack> OP_NAMES =
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> {
+                java.util.Set<String> all = new java.util.LinkedHashSet<>(java.util.Arrays.asList(server.getPlayerList().getOpNames()));
+                all.addAll(OpList.names());
+                return Suggest.suggest(all, b);
+            });
+    ^///?} else {
+    private static final SuggestionProvider<CommandSourceStack> BANNED_PLAYER_NAMES =
+            (ctx, b) -> Suggest.suggest(bannedNames(), b);
+    private static final SuggestionProvider<CommandSourceStack> BANNED_IPS_LIST =
+            (ctx, b) -> Suggest.suggest(bannedIpList(), b);
+    private static final SuggestionProvider<CommandSourceStack> OP_CANDIDATES =
+            (ctx, b) -> Suggest.suggest(commands(ctx.getSource().getServer()).opCandidates(), b);
+    private static final SuggestionProvider<CommandSourceStack> BAN_CANDIDATES =
+            (ctx, b) -> Suggest.suggest(commands(ctx.getSource().getServer()).banCandidates(), b);
     // 현재 OP인 플레이어 이름 자동완성 (deop 용)
     private static final SuggestionProvider<CommandSourceStack> PENDING_NAMES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(AdmitList.pendingNames(), b);
+            (ctx, b) -> Suggest.suggest(AdmitList.pendingNames(), b);
     private static final SuggestionProvider<CommandSourceStack> ADMITTED_NAMES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(AdmitList.trustedNames(), b);
+            (ctx, b) -> Suggest.suggest(AdmitList.trustedNames(), b);
     private static final SuggestionProvider<CommandSourceStack> OP_NAMES =
             (ctx, b) -> {
                 java.util.Set<String> all = new java.util.LinkedHashSet<>(java.util.Arrays.asList(ctx.getSource().getServer().getPlayerList().getOpNames()));
                 all.addAll(OpList.names());
-                return SharedSuggestionProvider.suggest(all, b);
+                return Suggest.suggest(all, b);
             };
+    //?}
     *///?} else {
     private static final SuggestionProvider<ServerCommandSource> BANNED_PLAYER_NAMES =
             (ctx, b) -> CommandSource.suggestMatching(bannedNames(), b);
@@ -572,12 +594,13 @@ public class P2PBanManager {
 
     /** openToLan 후 커맨드 매니저 재초기화로 날아간 명령어 재등록 */
     public static void reregisterToDispatcher(MinecraftServer server) {
-        //? if >=26.1 {
-        /*var dispatcher = server.getCommands().getDispatcher();
+        //? if >=26.4 {
+        /*// 26.4 의 명령 관리자는 만들 때 한 번 명령을 모으고 디스패처를 내놓지 않는다 — 등록 콜백이 이미 넣었다.
+        *///?} else if >=26.1 {
+        /*registerBanCommands(server.getCommands().getDispatcher());
         *///?} else {
-        var dispatcher = server.getCommandManager().getDispatcher();
+        registerBanCommands(server.getCommandManager().getDispatcher());
         //?}
-        registerBanCommands(dispatcher);
     }
 
     //? if >=26.1 {
@@ -587,39 +610,39 @@ public class P2PBanManager {
     //?}
         // ban <player> [<reason>]
         dispatcher.register(literal("ban")
-                .requires(requireAdminOrHost())
-                .then(argument("player", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireAdminOrHost()))
+                .then(argument("player", kfc.udp.server.Args.word())
                         .suggests(BAN_CANDIDATES)
                         .executes(ctx -> executeBan(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "player"), null))
-                        .then(argument("reason", StringArgumentType.greedyString())
+                        .then(argument("reason", kfc.udp.server.Args.greedyString())
                                 .executes(ctx -> executeBan(ctx.getSource(),
                                         StringArgumentType.getString(ctx, "player"),
                                         StringArgumentType.getString(ctx, "reason"))))));
 
         // ban-ip <player|ip> [<reason>]
         dispatcher.register(literal("ban-ip")
-                .requires(requireAdminOrHost())
-                .then(argument("target", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireAdminOrHost()))
+                .then(argument("target", kfc.udp.server.Args.word())
                         .executes(ctx -> executeBanIp(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "target"), null))
-                        .then(argument("reason", StringArgumentType.greedyString())
+                        .then(argument("reason", kfc.udp.server.Args.greedyString())
                                 .executes(ctx -> executeBanIp(ctx.getSource(),
                                         StringArgumentType.getString(ctx, "target"),
                                         StringArgumentType.getString(ctx, "reason"))))));
 
         // pardon <player>
         dispatcher.register(literal("pardon")
-                .requires(requireAdminOrHost())
-                .then(argument("player", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireAdminOrHost()))
+                .then(argument("player", kfc.udp.server.Args.word())
                         .suggests(BANNED_PLAYER_NAMES)
                         .executes(ctx -> executePardon(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "player")))));
 
         // pardon-ip <ip>
         dispatcher.register(literal("pardon-ip")
-                .requires(requireAdminOrHost())
-                .then(argument("ip", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireAdminOrHost()))
+                .then(argument("ip", kfc.udp.server.Args.word())
                         .suggests(BANNED_IPS_LIST)
                         .executes(ctx -> executePardonIp(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "ip")))));
@@ -628,39 +651,39 @@ public class P2PBanManager {
 
         // op <player> — 방장 전용(requireHost)
         dispatcher.register(literal("op")
-                .requires(requireHost())
-                .then(argument("player", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireHost()))
+                .then(argument("player", kfc.udp.server.Args.word())
                         .suggests(OP_CANDIDATES)
                         .executes(ctx -> executeOp(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "player")))));
 
         // admit / deny / unadmit <player> — 방장 전용: 관전 대기 중인 새 접속자를 허용·거절하고, 허용 목록에서 뺀다(AdmitGate)
         dispatcher.register(literal("admit")
-                .requires(requireHostNoConfirm())
-                .then(argument("player", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireHostNoConfirm()))
+                .then(argument("player", kfc.udp.server.Args.word())
                         .suggests(PENDING_NAMES)
                         .executes(ctx -> executeAdmit(ctx.getSource(), StringArgumentType.getString(ctx, "player"), 0))));
         dispatcher.register(literal("deny")
-                .requires(requireHostNoConfirm())
-                .then(argument("player", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireHostNoConfirm()))
+                .then(argument("player", kfc.udp.server.Args.word())
                         .suggests(PENDING_NAMES)
                         .executes(ctx -> executeAdmit(ctx.getSource(), StringArgumentType.getString(ctx, "player"), 1))));
         dispatcher.register(literal("unadmit")
-                .requires(requireHostNoConfirm())
-                .then(argument("player", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireHostNoConfirm()))
+                .then(argument("player", kfc.udp.server.Args.word())
                         .suggests(ADMITTED_NAMES)
                         .executes(ctx -> executeAdmit(ctx.getSource(), StringArgumentType.getString(ctx, "player"), 2))));
 
         // deop <player> — 방장 전용
         dispatcher.register(literal("deop")
-                .requires(requireHost())
-                .then(argument("player", StringArgumentType.word())
+                .requires(kfc.udp.server.Perm.of(requireHost()))
+                .then(argument("player", kfc.udp.server.Args.word())
                         .suggests(OP_NAMES)
                         .executes(ctx -> executeDeop(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "player")))));
 
         // /p2p clienttick — 방장과 서버가 돌리는 데이터팩 함수만(접속자는 OP·치트 허용이어도, 명령 블록으로도 못 쓴다)
-        dispatcher.register(literal("p2p").requires(kfc.udp.server.ClientTickServer.fromServerOr(requireHost()))
+        dispatcher.register(literal("p2p").requires(kfc.udp.server.Perm.of(kfc.udp.server.ClientTickServer.fromServerOr(requireHost())))
                 .then(kfc.udp.server.ClientTickServer.command(kfc.udp.server.ClientTickServer.fromServerOr(requireHost()))));
 
         // "ban"/"ban-ip"/"pardon"/"pardon-ip"/"kick"/"op"/"deop"은 바닐라도 등록하는
@@ -672,7 +695,7 @@ public class P2PBanManager {
         forceRequirement(dispatcher, "pardon", requireAdminOrHost());
         forceRequirement(dispatcher, "pardon-ip", requireAdminOrHost());
         forceRequirement(dispatcher, "kick", requireAdminOrHost());
-        // 예전엔 op/deop도 위와 같은 조건으로 덮어써서, 방장 전용이라는 .requires(requireHost())가 무시됐다.
+        // 예전엔 op/deop도 위와 같은 조건으로 덮어써서, 방장 전용이라는 .requires(kfc.udp.server.Perm.of(requireHost()))가 무시됐다.
         forceRequirement(dispatcher, "op", requireHost());
         forceRequirement(dispatcher, "deop", requireHost());
     }
@@ -680,12 +703,12 @@ public class P2PBanManager {
     //? if >=26.1 {
     /*private static void forceRequirement(CommandDispatcher<CommandSourceStack> dispatcher, String name,
                                          Predicate<CommandSourceStack> requirement) {
-        CommandNodes.setRequirement(dispatcher.getRoot().getChild(name), requirement);
+        CommandNodes.setRequirement(dispatcher.getRoot().getChild(name), kfc.udp.server.Perm.of(requirement));
     }
     *///?} else {
     private static void forceRequirement(CommandDispatcher<ServerCommandSource> dispatcher, String name,
                                          Predicate<ServerCommandSource> requirement) {
-        CommandNodes.setRequirement(dispatcher.getRoot().getChild(name), requirement);
+        CommandNodes.setRequirement(dispatcher.getRoot().getChild(name), kfc.udp.server.Perm.of(requirement));
     }
     //?}
 

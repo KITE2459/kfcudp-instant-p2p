@@ -54,7 +54,23 @@ public class P2PWhitelistManager {
     // -------------------------------------------------------------------------
 
     //? if >=26.1 {
-    /*private static final SuggestionProvider<CommandSourceStack> ONLINE_PLAYERS =
+    /*
+    //? if >=26.4 {
+    /^private static final SuggestionProvider<CommandSourceStack> ONLINE_PLAYERS =
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, builder) -> {
+                P2PBanManager.commands(server).whitelistCandidates().forEach(builder::suggest);
+                return builder.buildFuture();
+            });
+
+    private static final SuggestionProvider<CommandSourceStack> WHITELISTED_PLAYER_NAMES =
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, builder) -> {
+                for (JsonObject o : whitelist.values()) {
+                    if (o.has("name")) builder.suggest(o.get("name").getAsString());
+                }
+                return builder.buildFuture();
+            });
+    ^///?} else {
+    private static final SuggestionProvider<CommandSourceStack> ONLINE_PLAYERS =
             (ctx, builder) -> {
                 P2PBanManager.commands(ctx.getSource().getServer()).whitelistCandidates().forEach(builder::suggest);
                 return builder.buildFuture();
@@ -67,6 +83,7 @@ public class P2PWhitelistManager {
                 }
                 return builder.buildFuture();
             };
+    //?}
     *///?} else {
     private static final SuggestionProvider<ServerCommandSource> ONLINE_PLAYERS =
             (ctx, builder) -> {
@@ -89,7 +106,9 @@ public class P2PWhitelistManager {
 
     /** openToLan 후 커맨드 매니저 재초기화로 날아간 명령어 재등록 */
     public static void reregisterToDispatcher(MinecraftServer server) {
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*// 26.4 의 명령 관리자는 디스패처를 내놓지 않는다 — 등록 콜백이 이미 넣었다.
+        *///?} else if >=26.1 {
         /*registerCommands(server.getCommands().getDispatcher());
         *///?} else {
         registerCommands(server.getCommandManager().getDispatcher());
@@ -108,17 +127,17 @@ public class P2PWhitelistManager {
     private static void registerCommands(CommandDispatcher<ServerCommandSource> dispatcher) {
     //?}
         dispatcher.register(literal("whitelist")
-                .requires(P2PBanManager.requireAdminOrHost())
+                .requires(kfc.udp.server.Perm.of(P2PBanManager.requireAdminOrHost()))
                 .then(literal("on").executes(ctx -> executeSetEnabled(ctx.getSource(), true)))
                 .then(literal("off").executes(ctx -> executeSetEnabled(ctx.getSource(), false)))
                 .then(literal("list").executes(ctx -> executeList(ctx.getSource())))
                 .then(literal("add")
-                        .then(argument("player", StringArgumentType.word())
+                        .then(argument("player", kfc.udp.server.Args.word())
                                 .suggests(ONLINE_PLAYERS)
                                 .executes(ctx -> executeAdd(ctx.getSource(),
                                         StringArgumentType.getString(ctx, "player")))))
                 .then(literal("remove")
-                        .then(argument("player", StringArgumentType.word())
+                        .then(argument("player", kfc.udp.server.Args.word())
                                 .suggests(WHITELISTED_PLAYER_NAMES)
                                 .executes(ctx -> executeRemove(ctx.getSource(),
                                         StringArgumentType.getString(ctx, "player"))))));
@@ -126,7 +145,7 @@ public class P2PWhitelistManager {
         // "whitelist"도 바닐라가 등록하는 이름이라 위 .requires()가 addChild() 병합
         // 과정에서 조용히 버려질 수 있다 — 실제로 트리에 남은 노드를 찾아 강제로
         // 덮어쓴다. P2PBanManager.forceRequirement / CommandNodes 주석 참고.
-        CommandNodes.setRequirement(dispatcher.getRoot().getChild("whitelist"), P2PBanManager.requireAdminOrHost());
+        CommandNodes.setRequirement(dispatcher.getRoot().getChild("whitelist"), kfc.udp.server.Perm.of(P2PBanManager.requireAdminOrHost()));
     }
 
     // -------------------------------------------------------------------------

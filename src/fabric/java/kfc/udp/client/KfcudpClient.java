@@ -176,7 +176,7 @@ public class KfcudpClient implements ClientModInitializer {
                 Component vanillaTitle = screen.getTitle();
                 if (!vanillaTitle.getString().isEmpty()) {
                     for (net.minecraft.client.gui.components.AbstractWidget w : Screens.getWidgets(screen)) {
-                        if (!(w instanceof Button) && vanillaTitle.equals(w.getMessage())) w.visible = false;
+                        if (!(w instanceof Button) && vanillaTitle.equals(w.getMessage())) kfc.udp.client.gui.WidgetVis.visible(w, false);
                     }
                     ((kfc.udp.client.mixin.ui.ScreenTitleAccessor) screen).kfcudp$setTitle(Component.empty());
                 }
@@ -197,7 +197,7 @@ public class KfcudpClient implements ClientModInitializer {
                 // 가장 최근 등록분(token)만 그리게 해 두 번 겹쳐 그리지 않는다.
                 Object token = new Object();
                 kfcudp$tabRenderTokens.put(screen, token);
-                ScreenEvents.afterExtract(screen).register((s, context, mouseX, mouseY, delta) -> {
+                kfc.udp.client.gui.ScreenHooks.afterDraw(screen, (s, context, mouseX, mouseY) -> {
                     if (kfcudp$tabRenderTokens.get(s) == token) {
                         kfc.udp.client.gui.room.MultiplayerTabs.render(context, client.font, s.width, mouseX, mouseY, false);
                     }
@@ -429,7 +429,7 @@ public class KfcudpClient implements ClientModInitializer {
                 Text vanillaTitle = screen.getTitle();
                 if (!vanillaTitle.getString().isEmpty()) {
                     for (net.minecraft.client.gui.widget.ClickableWidget w : Screens.getButtons(screen)) {
-                        if (!(w instanceof ButtonWidget) && vanillaTitle.equals(w.getMessage())) w.visible = false;
+                        if (!(w instanceof ButtonWidget) && vanillaTitle.equals(w.getMessage())) kfc.udp.client.gui.WidgetVis.visible(w, false);
                     }
                     ((kfc.udp.client.mixin.ui.ScreenTitleAccessor) screen).kfcudp$setTitle(Text.empty());
                 }

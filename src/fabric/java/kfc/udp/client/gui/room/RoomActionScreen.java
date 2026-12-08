@@ -74,9 +74,17 @@ final class RoomActionScreen extends Screen {
                 .bounds(cx - 100, y + 60, 200, 20).build());
     }
 
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+        super.extractRenderState(context);
+    ^///?} else {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+    //?}
         int cx = this.width / 2, y = this.height / 2 - 30;
         context.centeredText(this.font, this.title, cx, y - 40, 0xFFFFFFFF);
         context.centeredText(this.font, Component.literal(this.hostName), cx, y - 26, 0xFFFFFF55);

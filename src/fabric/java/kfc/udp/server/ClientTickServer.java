@@ -165,7 +165,7 @@ public final class ClientTickServer {
 
     // clienttick follow|vanilla — 부르는 쪽이 p2p 아래에 단다.
     public static LiteralArgumentBuilder<CommandSourceStack> command(Predicate<CommandSourceStack> allowed) {
-        return Commands.literal("clienttick").requires(allowed)
+        return Commands.literal("clienttick").requires(Perm.of(allowed))
                 .then(Commands.literal("follow").executes(c -> set(c.getSource(), true)))
                 .then(Commands.literal("vanilla").executes(c -> set(c.getSource(), false)));
     }

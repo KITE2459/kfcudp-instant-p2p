@@ -307,7 +307,7 @@ public class CustomRoomScreen extends Screen {
             String activeTitle = kfc.udp.core.room.HostRoom.getActiveTitle();
             this.titleField.setValue(activeTitle != null ? activeTitle : "");
         }
-        this.titleField.visible = this.publicRoom;
+        kfc.udp.client.gui.WidgetVis.visible(this.titleField, this.publicRoom);
         this.addRenderableWidget(this.titleField);
         // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막는다 — 방 목록 칸보다 길면 칸에서 끝이 …로 줄어 보인다(RoomListScreen.fitTitle).
         this.titleField.setResponder(text -> this.refreshSettingsApplyButton());
@@ -320,7 +320,7 @@ public class CustomRoomScreen extends Screen {
                 .selected(this.publicRoom)
                 .onValueChange((cb, value) -> {
                     this.publicRoom = value;
-                    this.titleField.visible = value;
+                    kfc.udp.client.gui.WidgetVis.visible(this.titleField, value);
                     this.refreshSettingsApplyButton();
                 })
                 .build();
@@ -468,7 +468,7 @@ public class CustomRoomScreen extends Screen {
             String activeTitle = kfc.udp.core.room.HostRoom.getActiveTitle();
             this.titleField.setText(activeTitle != null ? activeTitle : "");
         }
-        this.titleField.visible = this.publicRoom;
+        kfc.udp.client.gui.WidgetVis.visible(this.titleField, this.publicRoom);
         this.addDrawableChild(this.titleField);
         // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막는다 — 방 목록 칸보다 길면 칸에서 끝이 …로 줄어 보인다(RoomListScreen.fitTitle).
         this.titleField.setChangedListener(text -> this.refreshSettingsApplyButton());
@@ -480,7 +480,7 @@ public class CustomRoomScreen extends Screen {
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(PUBLIC_TOOLTIP_TEXT))
                         .callback((cb, value) -> {
                             this.publicRoom = value;
-                            this.titleField.visible = value;
+                            kfc.udp.client.gui.WidgetVis.visible(this.titleField, value);
                             this.refreshSettingsApplyButton();
                         })
                         .build()
@@ -632,7 +632,7 @@ public class CustomRoomScreen extends Screen {
             String activeTitle = kfc.udp.core.room.HostRoom.getActiveTitle();
             this.titleField.setText(activeTitle != null ? activeTitle : "");
         }
-        this.titleField.visible = this.publicRoom;
+        kfc.udp.client.gui.WidgetVis.visible(this.titleField, this.publicRoom);
         this.addDrawableChild(this.titleField);
         // 제목은 글자 수(MAX_TITLE_LENGTH)로만 막는다 — 방 목록 칸보다 길면 칸에서 끝이 …로 줄어 보인다(RoomListScreen.fitTitle).
         this.titleField.setChangedListener(text -> this.refreshSettingsApplyButton());
@@ -644,7 +644,7 @@ public class CustomRoomScreen extends Screen {
                         .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(PUBLIC_TOOLTIP_TEXT))
                         .callback((cb, value) -> {
                             this.publicRoom = value;
-                            this.titleField.visible = value;
+                            kfc.udp.client.gui.WidgetVis.visible(this.titleField, value);
                             this.refreshSettingsApplyButton();
                         })
                         .build()
@@ -771,7 +771,7 @@ public class CustomRoomScreen extends Screen {
             var cb = this.optionCheckboxes.get(i);
             int rel = i / COLS - this.checkboxScrollIndex; // 한 줄에 2개: 0,1 / 2,3 / …
             boolean shown = rel >= 0 && rel < this.visibleRows();
-            cb.visible = shown;
+            kfc.udp.client.gui.WidgetVis.visible(cb, shown);
             if (shown) {
                 cb.setX(i % COLS == 0 ? left : right);
                 cb.setY(LIST_Y + rel * this.rowStep());
@@ -1129,9 +1129,21 @@ public class CustomRoomScreen extends Screen {
     }
 
     //? if >=26.1 {
-    /*@Override
+    /*
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+    ^///?} else {
+    @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+    //?}
+        //? if >=26.4 {
+        /^super.extractRenderState(context);
+        ^///?} else {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+        //?}
         int cx = this.width / 2;
 
         context.centeredText(this.font, this.title, cx, TITLE_Y, 0xFFFFFFFF);

@@ -106,14 +106,11 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
     /*private void registerCommands(CommandDispatcher<CommandSourceStack> d) {
         // 하위 명령의 뜻은 Paper·Velocity 와 같은 P2pConsole — 여기는 브리가디어로 낱말만 넘긴다.
         // 서버 자신(콘솔·서버가 돌리는 데이터팩 함수)만 — 접속자는 OP 여도, 명령 블록으로도 못 쓴다(ClientTickServer.fromServer)
-        d.register(Commands.literal("p2p").requires(ClientTickServer.fromServer())
+        d.register(Commands.literal("p2p").requires(Perm.of(ClientTickServer.fromServer()))
                 .executes(c -> run(c.getSource(), ""))
                 .then(ClientTickServer.command(ClientTickServer.fromServer()))
-                .then(Commands.argument("args", StringArgumentType.greedyString())
-                        .suggests((c, b) -> {
-                            P2pConsole.SUBS.forEach(b::suggest);
-                            return b.buildFuture();
-                        })
+                .then(Commands.argument("args", kfc.udp.server.Args.greedyString())
+                        .suggests(kfc.udp.server.Args.suggestions(P2pConsole.SUBS))
                         .executes(c -> run(c.getSource(), StringArgumentType.getString(c, "args")))));
     }
 
@@ -140,7 +137,7 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
         d.register(CommandManager.literal("p2p").requires(ClientTickServer.fromServer())
                 .executes(c -> run(c.getSource(), ""))
                 .then(ClientTickServer.command(ClientTickServer.fromServer()))
-                .then(CommandManager.argument("args", StringArgumentType.greedyString())
+                .then(CommandManager.argument("args", kfc.udp.server.Args.greedyString())
                         .suggests((c, b) -> {
                             P2pConsole.SUBS.forEach(b::suggest);
                             return b.buildFuture();

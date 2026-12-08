@@ -281,9 +281,17 @@ public abstract class DocScreen extends Screen {
         }
     }
 
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+        super.extractRenderState(context);
+    ^///?} else {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+    //?}
         this.drawAll(new Gfx(context, this.font, Objects.requireNonNull(this.minecraft).level != null), mouseX, mouseY);
     }
 

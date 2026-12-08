@@ -56,10 +56,10 @@ import net.minecraft.client.gui.screen.Screen;
         Screen.extractMenuBackgroundTexture(this.ctx, net.minecraft.resources.Identifier.withDefaultNamespace(this.inWorld
                 ? "textures/gui/inworld_menu_list_background.png" : "textures/gui/menu_list_background.png"),
                 x1, y1, 0f, scroll, x2 - x1, y2 - y1);
-        this.ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                this.inWorld ? Screen.INWORLD_HEADER_SEPARATOR : Screen.HEADER_SEPARATOR, x1, y1 - 2, 0f, 0f, x2 - x1, 2, 32, 2);
-        this.ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                this.inWorld ? Screen.INWORLD_FOOTER_SEPARATOR : Screen.FOOTER_SEPARATOR, x1, y2, 0f, 0f, x2 - x1, 2, 32, 2);
+        this.ctx.blit(kfc.udp.client.gui.GuiPipe.TEX,
+                this.inWorld ? net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/inworld_header_separator.png") : net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/header_separator.png"), x1, y1 - 2, 0f, 0f, x2 - x1, 2, 32, 2);
+        this.ctx.blit(kfc.udp.client.gui.GuiPipe.TEX,
+                this.inWorld ? net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/inworld_footer_separator.png") : net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/footer_separator.png"), x1, y2, 0f, 0f, x2 - x1, 2, 32, 2);
     }
 
     public void scissor(int x1, int y1, int x2, int y2) {

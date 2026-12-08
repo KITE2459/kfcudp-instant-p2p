@@ -286,9 +286,21 @@ public class SafetyWarningScreen extends Screen {
     // ---- 렌더 — ConfirmPopup과 같은 스타일(전체 화면을 어둡게 깔고 그 위에 테두리 있는 박스 하나) ----
 
     //? if >=26.1 {
-    /*@Override
+    /*
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+    ^///?} else {
+    @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+    //?}
+        //? if >=26.4 {
+        /^super.extractRenderState(context);
+        ^///?} else {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+        //?}
         Font font = this.font;
         int cx = this.width / 2;
         java.util.List<String> lines = wrap(this.lines, this.width - 2 * PAD - 24, font::width);

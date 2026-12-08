@@ -248,9 +248,21 @@ public class RelayNoticeScreen extends Screen {
     // ---- 렌더 ----
 
     //? if >=26.1 {
-    /*@Override
+    /*
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+    ^///?} else {
+    @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+    //?}
+        //? if >=26.4 {
+        /^super.extractRenderState(context);
+        ^///?} else {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+        //?}
         Font font = this.font;
         int cx = this.width / 2;
         java.util.List<String> lines = wrap(this.lines, this.width - 2 * PAD - 24, font::width);

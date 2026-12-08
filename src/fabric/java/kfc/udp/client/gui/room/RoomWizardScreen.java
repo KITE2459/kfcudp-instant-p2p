@@ -890,7 +890,7 @@ public class RoomWizardScreen extends Screen {
         f.setTextColor(C_LABEL); // 바닐라 입력란 기본색(E0E0E0·707070)
         f.setTextColorUneditable(C_DIM);
         f.setResponder(onChange);
-        f.visible = false; // 첫 프레임이 자리를 잡기 전엔 숨긴다
+        kfc.udp.client.gui.WidgetVis.visible(f, false); // 첫 프레임이 자리를 잡기 전엔 숨긴다
         return this.addWidget(f);
     }
 
@@ -898,12 +898,12 @@ public class RoomWizardScreen extends Screen {
         f.setX(x);
         f.setY(y);
         f.setWidth(Math.max(1, w));
-        f.visible = visible;
+        kfc.udp.client.gui.WidgetVis.visible(f, visible);
         f.active = active;
     }
 
     private static boolean over(EditBox f, double x, double y) {
-        return f != null && f.visible && f.isMouseOver(x, y);
+        return f != null && kfc.udp.client.gui.WidgetVis.visible(f) && f.isMouseOver(x, y);
     }
 
     private static void setValueOf(EditBox f, String s) {
@@ -914,13 +914,25 @@ public class RoomWizardScreen extends Screen {
         if (f != null) f.setHint(Component.literal(hint).withColor(C_HINT));
     }
 
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+        super.extractRenderState(context);
+    ^///?} else {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+    //?}
         Gfx g = new Gfx(context, this.font, Objects.requireNonNull(this.minecraft).level != null);
         this.drawAll(g, mouseX, mouseY);
         for (EditBox f : new EditBox[]{this.titleField, this.tagField, this.streamerField, this.maxField}) {
-            if (f != null && f.visible) f.extractRenderState(context, mouseX, mouseY, deltaTicks);
+            //? if >=26.4 {
+            /^if (f != null && kfc.udp.client.gui.WidgetVis.visible(f)) f.extractRenderState(context);
+            ^///?} else {
+            if (f != null && kfc.udp.client.gui.WidgetVis.visible(f)) f.extractRenderState(context, mouseX, mouseY, deltaTicks);
+            //?}
         }
         this.drawOverlay(g, mouseX, mouseY);
     }
@@ -970,7 +982,7 @@ public class RoomWizardScreen extends Screen {
         f.setEditableColor(C_LABEL); // 바닐라 입력란 기본색(E0E0E0·707070)
         f.setUneditableColor(C_DIM);
         f.setChangedListener(onChange);
-        f.visible = false; // 첫 프레임이 자리를 잡기 전엔 숨긴다
+        kfc.udp.client.gui.WidgetVis.visible(f, false); // 첫 프레임이 자리를 잡기 전엔 숨긴다
         return this.addSelectableChild(f);
     }
 
@@ -978,12 +990,12 @@ public class RoomWizardScreen extends Screen {
         f.setX(x);
         f.setY(y);
         f.setWidth(Math.max(1, w));
-        f.visible = visible;
+        kfc.udp.client.gui.WidgetVis.visible(f, visible);
         f.active = active;
     }
 
     private static boolean over(TextFieldWidget f, double x, double y) {
-        return f != null && f.visible && f.isMouseOver(x, y);
+        return f != null && kfc.udp.client.gui.WidgetVis.visible(f) && f.isMouseOver(x, y);
     }
 
     private static void setValueOf(TextFieldWidget f, String s) {
@@ -1000,7 +1012,7 @@ public class RoomWizardScreen extends Screen {
         Gfx g = new Gfx(context, this.textRenderer, Objects.requireNonNull(this.client).world != null);
         this.drawAll(g, mouseX, mouseY);
         for (TextFieldWidget f : new TextFieldWidget[]{this.titleField, this.tagField, this.streamerField, this.maxField}) {
-            if (f != null && f.visible) f.render(context, mouseX, mouseY, deltaTicks);
+            if (f != null && kfc.udp.client.gui.WidgetVis.visible(f)) f.render(context, mouseX, mouseY, deltaTicks);
         }
         this.drawOverlay(g, mouseX, mouseY);
     }

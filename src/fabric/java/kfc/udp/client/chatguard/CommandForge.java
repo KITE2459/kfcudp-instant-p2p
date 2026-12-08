@@ -23,6 +23,17 @@ public final class CommandForge {
         return start >= 0 && start < full.length() ? full.substring(start) : command;
     }
 
+    /** 26.4 판 — 파싱 결과가 {@code ParseResults} 가 아니라 풀어낸 {@code ContextChain} 으로만 온다. 규칙은 {@link #effective(ParseResults, String)} 와 같다. */
+    public static String effective(com.mojang.brigadier.context.ContextChain<?> chain, String command) {
+        com.mojang.brigadier.context.ContextChain<?> tail = chain;
+        while (tail.nextStage() != null) tail = tail.nextStage(); // 마지막 단계 = 실제로 실행될 명령
+        com.mojang.brigadier.context.CommandContext<?> last = tail.getTopContext();
+        if (last == chain.getTopContext() || last.getNodes().isEmpty()) return command;
+        int start = last.getNodes().get(0).getRange().getStart();
+        String full = last.getInput();
+        return start >= 0 && start < full.length() ? full.substring(start) : command;
+    }
+
     /** 가장 안쪽 명령이 실행될 때의 소스(감싸지 않았으면 처음 소스와 같다). */
     public static Object lastSource(ParseResults<?> pr) {
         return pr.getContext().getLastChild().getSource();

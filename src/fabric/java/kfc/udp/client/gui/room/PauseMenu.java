@@ -173,8 +173,8 @@ public final class PauseMenu {
 
         if (slot != null) {
             Button hidden = slot;
-            hidden.visible = false;
-            undos.add(() -> hidden.visible = true);
+            kfc.udp.client.gui.WidgetVis.visible(hidden, false);
+            undos.add(() -> kfc.udp.client.gui.WidgetVis.visible(hidden, true));
             // 방장의 방 버튼·접속자의 신고/차단 버튼은 그리드에 두지 않고 오른쪽 위로 올린다(아래) — 바닐라 칸은 비워 둔다.
         }
 
@@ -366,8 +366,8 @@ public final class PauseMenu {
 
         if (slot != null) {
             ButtonWidget hidden = slot;
-            hidden.visible = false;
-            undos.add(() -> hidden.visible = true);
+            kfc.udp.client.gui.WidgetVis.visible(hidden, false);
+            undos.add(() -> kfc.udp.client.gui.WidgetVis.visible(hidden, true));
             // 방장의 방 버튼·접속자의 신고/차단 버튼은 그리드에 두지 않고 오른쪽 위로 올린다(아래) — 바닐라 칸은 비워 둔다.
         }
 

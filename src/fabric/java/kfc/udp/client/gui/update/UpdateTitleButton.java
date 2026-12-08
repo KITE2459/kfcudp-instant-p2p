@@ -72,7 +72,7 @@ public final class UpdateTitleButton {
     private static void hook(Screen title) {
         Object token = new Object();
         HOOK_TOKENS.put(title, token);
-        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterExtract(title).register((s, context, mouseX, mouseY, delta) -> {
+        kfc.udp.client.gui.ScreenHooks.afterDraw(title, (s, context, mouseX, mouseY) -> {
             AbstractWidget b = ADDED.get(s);
             if (b != null && HOOK_TOKENS.get(s) == token) kfc.udp.client.gui.GuiDraw.drawSprite(context, BADGE, b.getX() + SIZE - 7, b.getY() - 3, BADGE_SIZE, BADGE_SIZE);
         });

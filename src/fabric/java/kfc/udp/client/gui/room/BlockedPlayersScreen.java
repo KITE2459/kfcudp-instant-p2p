@@ -488,8 +488,8 @@ public class BlockedPlayersScreen extends Screen {
         net.minecraft.world.entity.player.PlayerSkin skin = info != null ? info.getSkin()
                 : mc.getSkinManager().createLookup(resolveProfile(id, e.name()), false).get();
         net.minecraft.resources.Identifier tex = skin.body().texturePath();
-        context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x, y, 8.0f, 8.0f, HEAD_SIZE, HEAD_SIZE, 8, 8, 64, 64, -1);
-        context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x, y, 40.0f, 8.0f, HEAD_SIZE, HEAD_SIZE, 8, 8, 64, 64, -1);
+        context.blit(kfc.udp.client.gui.GuiPipe.TEX, tex, x, y, 8.0f, 8.0f, HEAD_SIZE, HEAD_SIZE, 8, 8, 64, 64, -1);
+        context.blit(kfc.udp.client.gui.GuiPipe.TEX, tex, x, y, 40.0f, 8.0f, HEAD_SIZE, HEAD_SIZE, 8, 8, 64, 64, -1);
     }
     *///?}
     // PlayerSkinProvider.getSkinTexturesSupplier(profile)가 1.21.9에서 supplySkinTextures(profile,
@@ -699,11 +699,23 @@ public class BlockedPlayersScreen extends Screen {
     //?}
 
     //? if >=26.1 {
-    /*@Override
+    /*
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+    ^///?} else {
+    @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+    //?}
         int realX = mouseX, realY = mouseY;
         if (this.popup.isOpen()) { mouseX = -1; mouseY = -1; } // 팝업 뒤 버튼이 호버되지 않게
+        //? if >=26.4 {
+        /^super.extractRenderState(context);
+        ^///?} else {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+        //?}
         int cx = this.width / 2;
         context.centeredText(this.font, this.title, cx, TITLE_Y, 0xFFFFFFFF);
         if (this.showProtectionLine()) {

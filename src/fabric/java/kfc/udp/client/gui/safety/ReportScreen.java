@@ -119,9 +119,17 @@ public final class ReportScreen extends Screen {
                 .bounds(cx + 2, y + 84, 98, 20).build());
     }
 
+    //? if >=26.4 {
+    /^@Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
+        super.extractRenderState(context);
+    ^///?} else {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+    //?}
         int cx = this.width / 2, y = this.baseY();
         boolean named = this.roomCode != null && this.roomTitle != null && !this.roomTitle.isBlank();
         context.centeredText(this.font, this.title, cx, y - (named ? 44 : 34), 0xFFFFFFFF);

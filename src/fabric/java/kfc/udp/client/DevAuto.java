@@ -48,6 +48,7 @@ public final class DevAuto {
         LOG.info("[dev-auto] 켜짐 — {}", MODE);
         ClientTickEvents.END_CLIENT_TICK.register(DevAuto::fakeOutdated);
         ClientTickEvents.END_CLIENT_TICK.register(DevAuto::freeMouse); // 시험 클라이언트가 사용자의 마우스 커서를 잡지 않게 — 월드에 들어가 커서가 잡히면 매 틱 풀어 준다
+        ClientTickEvents.END_CLIENT_TICK.register(DevAuto::skipUpgradePrompt); // 옛 마크 버전으로 만든 시험 세계를 새 버전이 열 때 뜨는 "백업 후 업그레이드" 확인 창을 "알고 있다"로 넘긴다
         if (MODE.equals("host")) {
             ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { waitTicks = 100; if (SIM) simTick = 1; });
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -433,4 +434,33 @@ public final class DevAuto {
         if (c.mouse.isCursorLocked()) c.mouse.unlockCursor();
     }
     //?}
+
+    //? if >=26.2 {
+    /*private static void skipUpgradePrompt(net.minecraft.client.Minecraft c) { skipUpgrade(c.gui.screen()); }
+    *///?} else if >=26.1 {
+    /*private static void skipUpgradePrompt(net.minecraft.client.Minecraft c) { skipUpgrade(c.screen); }
+    *///?} else {
+    private static void skipUpgradePrompt(net.minecraft.client.MinecraftClient c) { skipUpgrade(c.currentScreen); }
+    //?}
+
+    /** BackupConfirmScreen 의 확인 콜백(proceed(백업 여부, 캐시 삭제 여부))을 "백업 안 함"으로 부른다 — 이름만 보고 반사로 찾아 버전 분기를 만들지 않는다. */
+    private static void skipUpgrade(Object screen) {
+        if (screen == null || !screen.getClass().getSimpleName().equals("BackupConfirmScreen")) return;
+        try {
+            for (Class<?> k = screen.getClass(); k != null; k = k.getSuperclass()) {
+                for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                    for (java.lang.reflect.Method m : f.getType().getMethods()) {
+                        if (m.getName().equals("proceed") && m.getParameterCount() == 2) {
+                            f.setAccessible(true);
+                            LOG.info("[dev-auto] 세계 업그레이드 확인 창을 넘긴다");
+                            m.invoke(f.get(screen), false, false);
+                            return;
+                        }
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            LOG.warn("[dev-auto] 업그레이드 확인 창을 못 넘겼다: {}", e.toString());
+        }
+    }
 }
