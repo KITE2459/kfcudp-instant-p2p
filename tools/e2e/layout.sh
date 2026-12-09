@@ -12,6 +12,7 @@ D=versions/$V/run-gui4
 sed -i -e 's/^guiScale:.*/guiScale:'${GUI:-4}'/' -e 's/^overrideWidth:.*/overrideWidth:'${WIN%x*}'/' -e 's/^overrideHeight:.*/overrideHeight:'${WIN#*x}'/' $D/options.txt
 grep -q '^guiScale' $D/options.txt || echo "guiScale:${GUI:-4}" >> $D/options.txt
 write_settings $D/config/instant-p2p "$DEFAULT_SET"
+[ -n "$LANGC" ] && sed -i "s/^lang:.*/lang:$LANGC/" $D/options.txt
 (./gradlew ":$V:runClient" -PdevName=$GUESTN -Psignaling=$SIG -PrunDir=run-gui4 "-PvmArgs=-Xmx1200M -Dkfcudp.dev.auto=roomlist -Dkfcudp.debug.fakeRooms=${ROOMS:-12} $EXTRA -XX:-UseBASE64Intrinsics" > /tmp/e2e-layout.log 2>&1 &)
 WAITFOR="화면을 연다"; [ -n "$EXTRA" ] && WAITFOR="배너 켬"
 for i in $(seq 1 150); do has $D/logs/latest.log "$WAITFOR" && break; sleep 2; done

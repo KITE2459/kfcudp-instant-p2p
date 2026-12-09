@@ -53,19 +53,25 @@ public final class UpdateTitleButton {
 
     // 타이틀 화면에 버튼을 단다(이미 단 게 있으면 먼저 지운다). 달 게 없으면 아무것도 하지 않는다.
     public static void addTo(Screen title) {
-        hook(title);
         List<AbstractWidget> widgets = Screens.getWidgets(title);
-        AbstractWidget prev = ADDED.remove(title);
+        AbstractWidget prev = ADDED.get(title);
         if (prev != null) widgets.remove(prev);
+        addTo(title, widgets::add);
+    }
+
+    // 직접 만든 화면(방 목록)용 — init 안에서 화면 자신의 addRenderableWidget 으로 단다. 화면을 다시 짜면 위젯이 지워지므로 따로 지우지 않는다.
+    public static void addTo(Screen screen, java.util.function.Consumer<AbstractWidget> add) {
+        hook(screen);
+        ADDED.remove(screen);
         UpdateManifest update = ModVersionCheck.update();
         if (update == null || !ModVersionCheck.updatePending()) return;
         Component label = Component.translatable("instant-p2p.room_list.update_banner_install", update.version());
-        SpriteIconButton button = SpriteIconButton.builder(label, b -> ReleaseNotesScreen.openOffer(title, update), true)
+        SpriteIconButton button = SpriteIconButton.builder(label, b -> ReleaseNotesScreen.openOffer(screen, update), true)
                 .width(SIZE).sprite(Identifier.fromNamespaceAndPath("instant-p2p", SPRITE), ICON, ICON).build();
         button.setTooltip(Tooltip.create(label));
-        button.setPosition(MARGIN, title.height - BOTTOM_GAP);
-        widgets.add(button);
-        ADDED.put(title, button);
+        button.setPosition(MARGIN, screen.height - BOTTOM_GAP);
+        add.accept(button);
+        ADDED.put(screen, button);
     }
 
     // 버튼 위에 배지를 얹는 그리기 콜백 — 등록할 때마다 표를 새로 끊어 가장 최근 것만 그리게 하고(겹쳐 그리지 않게), 버튼이 있을 때만 그린다.
@@ -82,19 +88,25 @@ public final class UpdateTitleButton {
 
     /** 타이틀 화면에 버튼을 단다(이미 단 게 있으면 먼저 지운다). 달 게 없으면 아무것도 하지 않는다. */
     public static void addTo(Screen title) {
-        hook(title);
         List<ClickableWidget> widgets = Screens.getButtons(title);
-        ClickableWidget prev = ADDED.remove(title);
+        ClickableWidget prev = ADDED.get(title);
         if (prev != null) widgets.remove(prev);
+        addTo(title, widgets::add);
+    }
+
+    /** 직접 만든 화면(방 목록)용 — init 안에서 화면 자신의 addDrawableChild 로 단다. 화면을 다시 짜면 위젯이 지워지므로 따로 지우지 않는다. */
+    public static void addTo(Screen screen, java.util.function.Consumer<ClickableWidget> add) {
+        hook(screen);
+        ADDED.remove(screen);
         UpdateManifest update = ModVersionCheck.update();
         if (update == null || !ModVersionCheck.updatePending()) return;
         Text label = Text.translatable("instant-p2p.room_list.update_banner_install", update.version());
-        TextIconButtonWidget button = TextIconButtonWidget.builder(label, b -> ReleaseNotesScreen.openOffer(title, update), true)
+        TextIconButtonWidget button = TextIconButtonWidget.builder(label, b -> ReleaseNotesScreen.openOffer(screen, update), true)
                 .width(SIZE).texture(Identifier.of("instant-p2p", SPRITE), ICON, ICON).build();
         button.setTooltip(Tooltip.of(label));
-        button.setPosition(MARGIN, title.height - BOTTOM_GAP);
-        widgets.add(button);
-        ADDED.put(title, button);
+        button.setPosition(MARGIN, screen.height - BOTTOM_GAP);
+        add.accept(button);
+        ADDED.put(screen, button);
     }
 
     // 버튼 위에 배지를 얹는 그리기 콜백 — 등록할 때마다 표를 새로 끊어 가장 최근 것만 그리게 하고(겹쳐 그리지 않게), 버튼이 있을 때만 그린다.

@@ -9,7 +9,8 @@
         "**서버(Paper·Fabric·NeoForge·Velocity)도 신고 확인에 채팅으로 답합니다.** 시그널링 서버가 신고를 교차 확인하려고 채팅을 물으면, 서버가 최근 30분 안에 받은 채팅을 메모리에서 답합니다(디스크에 저장하지 않습니다).",
         "**탭 목록의 개발자·서포터·방장 표시**가 팀 접두·접미어를 가리거나, 방을 닫아도 남아 있던 문제를 고쳤습니다. 표시를 서버가 접속할 때 한 번 정해 보내던 방식에서, 탭 목록을 그릴 때마다 팀 이름 뒤에 붙이는 방식으로 바꿨습니다.",
         "**같은 방이 목록에 \"삭제됨\"과 정상으로 둘 다 보이던 문제**를 고쳤습니다. 방장이 방을 닫았다 같은 제목으로 다시 열면 옛 \"삭제됨\" 줄은 바로 사라집니다.",
-        "**마인크래프트 26.4**를 지원합니다(Fabric). NeoForge 26.4는 아직 베타라 이번에는 넣지 않았습니다."
+        "**마인크래프트 26.4**를 지원합니다(Fabric). NeoForge 26.4는 아직 베타라 이번에는 넣지 않았습니다.",
+        "**방 목록 화면의 아래쪽 배치**가 바뀌었습니다. 초대코드 입력칸이 \"중계 통신 강제\" 옆으로 올라가고 [코드로 접속]은 🔑 아이콘 버튼이 됐으며(마우스를 올리면 \"코드로 접속\"), 새로고침 아이콘도 커졌습니다. 새 버전 알림은 메인 화면과 같은 좌측 하단 \"!\" 버튼으로 뜹니다."
       ],
       "en": [
         "**Servers with more than one Velocity proxy** now show the right player count in the public room list. Each backend (Paper or Fabric server) tells the proxy how many players are really on it, and the proxy adds them up per backend. Both the backend and the proxy need this version.",
@@ -17,7 +18,8 @@
         "**Servers (Paper, Fabric, NeoForge, Velocity) now answer chat questions during report checks.** When the signaling server asks for the chat around a report, the server answers from the last 30 minutes it kept in memory (nothing is written to disk).",
         "**Dev, supporter and host badges in the tab list** no longer hide a team prefix or suffix, and no longer stay after the room is closed. The badge is now added when the tab list is drawn, after the team name, instead of being fixed by the server at join.",
         "**The same room no longer shows twice in the list (once as \"Deleted\").** When a host closes a room and reopens it with the same title, the old \"Deleted\" row disappears right away.",
-        "**Minecraft 26.4** is supported (Fabric). NeoForge 26.4 is still a beta and is not included yet."
+        "**Minecraft 26.4** is supported (Fabric). NeoForge 26.4 is still a beta and is not included yet.",
+        "**The bottom of the room list screen was rearranged.** The invite code field moved next to \"Force Relay\", [Join by Code] became a 🔑 icon button (hover to see \"Join by Code\"), and the refresh icon is bigger. The new-version alert is the same \"!\" button at the bottom left as on the main menu."
       ]
     },
     {

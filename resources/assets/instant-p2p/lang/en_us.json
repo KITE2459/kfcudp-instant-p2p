@@ -101,7 +101,7 @@
   "instant-p2p.room_list.broadcast_tip.unverified": "Unverified",
   "instant-p2p.join_room.join_by_code": "Join by Code",
   "instant-p2p.room_list.blocked_list": "Blocked List",
-  "instant-p2p.room_list.chzzk_link": "Streamer Protection Settings",
+  "instant-p2p.room_list.chzzk_link": "Streamer Protection",
   "instant-p2p.chzzk_link.title": "Streamer Protection Settings",
   "instant-p2p.chzzk_link.desc": "Link a qualifying account to activate streamer protection",
   "instant-p2p.chzzk_link.desc2": "Instantly expel bad-mannered players in 'broadcast-allowed' rooms",
