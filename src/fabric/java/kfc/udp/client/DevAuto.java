@@ -160,14 +160,20 @@ public final class DevAuto {
     }
     private static int outdatedTick;
 
-    /** -Dkfcudp.dev.outdated=1.7.6[:link] — 방 목록 업데이트 배너를 화면으로 볼 때: 켠 지 약 40초 뒤 "내 버전이 낡았다"는 답을 흉내 낸다(서버의 답은 그 전에 한 번 오고 끝난다). :link 면 받을 주소도 있다. */
+    /** -Dkfcudp.dev.outdated=1.7.6[:link|:update] — 방 목록 업데이트 배너를 화면으로 볼 때: 켠 지 약 40초 뒤 "내 버전이 낡았다"는 답을 흉내 낸다(서버의 답은 그 전에 한 번 오고 끝난다). :link 면 받을 주소도 있다. */
     private static void fakeOutdated(Object client) {
         String v = System.getProperty("kfcudp.dev.outdated", "");
         if (v.isEmpty() || ++outdatedTick != 800) return;
         try {
-            boolean link = v.endsWith(":link");
+            boolean link = v.endsWith(":link"), upd = v.endsWith(":update");
+            if (link || upd) v = v.substring(0, v.lastIndexOf(':'));
             Class<?> c = Class.forName("kfc.udp.core.signaling.ModVersionCheck");
-            for (String[] f : new String[][] {{"latest", link ? v.substring(0, v.length() - 5) : v}, {"url", link ? "https://example.com/" : ""}}) {
+            if (upd) { // 서명 확인된 새 버전이 온 것처럼 — 타이틀·방 목록 좌측 하단 "!" 버튼을 화면으로 볼 때(받기는 되지 않는 가짜 주소)
+                var u = c.getDeclaredField("update");
+                u.setAccessible(true);
+                u.set(null, new kfc.udp.core.update.UpdateManifest(v, java.net.URI.create("https://example.com/x.jar"), "0".repeat(64), 1000L, java.util.List.of()));
+            }
+            for (String[] f : new String[][] {{"latest", v}, {"url", link ? "https://example.com/" : ""}}) {
                 var fld = c.getDeclaredField(f[0]);
                 fld.setAccessible(true);
                 fld.set(null, f[1]);
@@ -175,6 +181,11 @@ public final class DevAuto {
             var o = c.getDeclaredField("outdated");
             o.setAccessible(true);
             o.set(null, Boolean.TRUE);
+            if (upd) { // 이미 열려 있는 타이틀·방 목록에 바로 반영(실제로는 버전 확인이 끝났을 때 UpdateNotifier 가 한다)
+                var m = Class.forName("kfc.udp.client.update.UpdateNotifier").getDeclaredMethod("refreshScreens");
+                m.setAccessible(true);
+                m.invoke(null);
+            }
             LOG.info("[dev-auto] 배너 켬 {}", v);
         } catch (ReflectiveOperationException e) {
             LOG.warn("[dev-auto] 배너 켜기 실패: {}", e.toString());

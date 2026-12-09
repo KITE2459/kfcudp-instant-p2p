@@ -135,7 +135,7 @@ public final class UpdateNotifier {
         if (kfc.udp.core.room.HostRoom.isRoomActive()) kfc.udp.client.moderation.ExpelManager.pushUpdateHint(); // 방장이면 접속자에게도 힌트를 보낸다
     }
 
-    /** 지금 열려 있는 타이틀 화면에는 좌측 하단 버튼을, 방 목록 화면에는 배너를 바로 반영한다. */
+    /** 지금 열려 있는 타이틀 화면에는 좌측 하단 버튼을, 방 목록 화면은 다시 짜서(같은 버튼이 같은 자리에 달린다) 바로 반영한다. */
     private static void refreshScreens() {
         //? if >=26.1 {
         /*Minecraft mc = Minecraft.getInstance();
