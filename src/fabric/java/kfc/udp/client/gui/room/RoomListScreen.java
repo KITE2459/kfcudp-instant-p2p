@@ -1091,7 +1091,7 @@ public class RoomListScreen extends Screen {
     /** 마우스가 올라간 칸이 다른 버전 방이면 그 칸, 아니면 -1 — 왜 못 고르는지 툴팁으로 알려준다. */
     private int hoveredOtherVersionRow() {
         for (int i = 0; i < this.rowRoom.length; i++) {
-            if (this.rowRoom[i] != null && !this.rowRoom[i].sameVersion() && this.rowButtons.get(i).isHovered()) return i;
+            if (this.rowRoom[i] != null && !this.rowRemoved[i] && !this.rowRoom[i].sameVersion() && this.rowButtons.get(i).isHovered()) return i;
         }
         return -1;
     }
@@ -1284,7 +1284,7 @@ public class RoomListScreen extends Screen {
         //?}
         MultiplayerTabs.render(context, this.font, this.width, mouseX, mouseY, true);
         GuiDraw.drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
-        ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 2, this.termsBtnY + 2, 16, 16); // [디스코드 연동] 버튼 위 디스코드 그림
+        ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 3, this.termsBtnY + 3, 14, 14); // [디스코드 연동] 버튼 위 디스코드 그림
         GuiDraw.drawKeyIcon(context, this.joinBtnX, this.termsBtnY, TERMS_BTN_W, this.joinButton != null && this.joinButton.active); // [코드로 접속] 버튼 위 열쇠
         if (this.refreshButton != null) GuiDraw.drawGlyphIcon(context, REFRESH_ICON, this.refreshButton.getX() + 1, TOOLBAR_Y, REFRESH_BUTTON_W, this.refreshButton.active, REFRESH_ICON_SCALE); // [새로고침] 버튼 위 그림
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
@@ -1314,7 +1314,7 @@ public class RoomListScreen extends Screen {
             context.outline(x, y, this.cellW, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목 — 닉네임·버전이 핑 막대 왼쪽(첫째 줄 오른쪽)으로 갔으니 둘째 줄을 같이 써서 필요하면 두 줄로 나눈다. 글자 수 제한은 그대로다.
             // Maker 표시 — 서버가 계산한 official(warden 에서 고른 디스코드 역할을 가진 방장). 둘째 줄 오른쪽 묶음의 맨 왼쪽에 두고, 그 폭만큼 둘째 줄 제목이 줄어든다.
-            int makerW = r.official() || DEV_MAKER ? this.font.width(MAKER_LABEL) + MAKER_PAD * 2 : 0;
+            int makerW = !closed && (r.official() || DEV_MAKER) ? this.font.width(MAKER_LABEL) + MAKER_PAD * 2 : 0;
             int pingX = right - PING_W;
             String count = r.currentPlayers() + "/" + r.maxPlayers();
             int countX = right - this.font.width(count);
@@ -1327,9 +1327,9 @@ public class RoomListScreen extends Screen {
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
             // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (otherVersion) { verX = limit - this.font.width(r.version()); limit = verX - COUNT_GAP; }
-            NickParts np = closed ? null : this.nickParts(r.hostNickname(), pingX - NICK_GAP);
-            int line1W = (closed ? pingX - 2 : np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
+            if (otherVersion && !closed) { verX = limit - this.font.width(r.version()); limit = verX - COUNT_GAP; }
+            NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
+            int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);
             String[] tl = closed ? new String[]{this.fitTitle(r.title(), line1W), ""} : this.titleLines(r.title(), line1W, line2W, 0);
             int titleColor = closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF;
@@ -1341,6 +1341,7 @@ public class RoomListScreen extends Screen {
                 if (mouseX >= makerX && mouseX < makerX + makerW && mouseY >= my && mouseY < my + MAKER_H) hoveredMaker = i;
             }
             if (closed) {
+                context.text(this.font, np.name(), np.nameX(), y + CELL_PAD_Y, 0xFFA0A0A0); // 닫힌 방도 닉네임은 남기고 핑 막대 자리는 비워 둔다
                 context.text(this.font, REMOVED_TEXT.getString(), x + CELL_PAD_X, y + LINE2_Y, 0xFFFF5555);
             } else {
                 // 첫째 줄 오른쪽: 닉네임 [핑 막대]. 둘째 줄 오른쪽(왼쪽부터): [다른 버전일 때만 빨간 버전] [Maker] [인증자] [방송 표시] 인원(꽉 차면 빨강).
@@ -1392,7 +1393,7 @@ public class RoomListScreen extends Screen {
         super.render(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
         GuiDraw.drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
-        ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 2, this.termsBtnY + 2, 16, 16); // [디스코드 연동] 버튼 위 디스코드 그림
+        ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 3, this.termsBtnY + 3, 14, 14); // [디스코드 연동] 버튼 위 디스코드 그림
         GuiDraw.drawKeyIcon(context, this.joinBtnX, this.termsBtnY, TERMS_BTN_W, this.joinButton != null && this.joinButton.active); // [코드로 접속] 버튼 위 열쇠
         if (this.refreshButton != null) GuiDraw.drawGlyphIcon(context, REFRESH_ICON, this.refreshButton.getX() + 1, TOOLBAR_Y, REFRESH_BUTTON_W, this.refreshButton.active, REFRESH_ICON_SCALE); // [새로고침] 버튼 위 그림
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
@@ -1422,7 +1423,7 @@ public class RoomListScreen extends Screen {
             context.drawStrokedRectangle(x, y, this.cellW, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목 — 닉네임·버전이 핑 막대 왼쪽(첫째 줄 오른쪽)으로 갔으니 둘째 줄을 같이 써서 필요하면 두 줄로 나눈다. 글자 수 제한은 그대로다.
             // Maker 표시 — 서버가 계산한 official(warden 에서 고른 디스코드 역할을 가진 방장). 둘째 줄 오른쪽 묶음의 맨 왼쪽에 두고, 그 폭만큼 둘째 줄 제목이 줄어든다.
-            int makerW = r.official() || DEV_MAKER ? this.textRenderer.getWidth(MAKER_LABEL) + MAKER_PAD * 2 : 0;
+            int makerW = !closed && (r.official() || DEV_MAKER) ? this.textRenderer.getWidth(MAKER_LABEL) + MAKER_PAD * 2 : 0;
             int pingX = right - PING_W;
             String count = r.currentPlayers() + "/" + r.maxPlayers();
             int countX = right - this.textRenderer.getWidth(count);
@@ -1435,9 +1436,9 @@ public class RoomListScreen extends Screen {
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
             // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (otherVersion) { verX = limit - this.textRenderer.getWidth(r.version()); limit = verX - COUNT_GAP; }
-            NickParts np = closed ? null : this.nickParts(r.hostNickname(), pingX - NICK_GAP);
-            int line1W = (closed ? pingX - 2 : np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
+            if (otherVersion && !closed) { verX = limit - this.textRenderer.getWidth(r.version()); limit = verX - COUNT_GAP; }
+            NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
+            int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);
             String[] tl = closed ? new String[]{this.fitTitle(r.title(), line1W), ""} : this.titleLines(r.title(), line1W, line2W, 0);
             int titleColor = closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF;
@@ -1449,6 +1450,7 @@ public class RoomListScreen extends Screen {
                 if (mouseX >= makerX && mouseX < makerX + makerW && mouseY >= my && mouseY < my + MAKER_H) hoveredMaker = i;
             }
             if (closed) {
+                context.drawTextWithShadow(this.textRenderer, np.name(), np.nameX(), y + CELL_PAD_Y, 0xFFA0A0A0); // 닫힌 방도 닉네임은 남기고 핑 막대 자리는 비워 둔다
                 context.drawTextWithShadow(this.textRenderer, REMOVED_TEXT.getString(), x + CELL_PAD_X, y + LINE2_Y, 0xFFFF5555);
             } else {
                 // 첫째 줄 오른쪽: 닉네임 [핑 막대]. 둘째 줄 오른쪽(왼쪽부터): [다른 버전일 때만 빨간 버전] [Maker] [인증자] [방송 표시] 인원(꽉 차면 빨강).
@@ -1500,7 +1502,7 @@ public class RoomListScreen extends Screen {
         super.render(context, mouseX, mouseY, deltaTicks);
         MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY, true);
         GuiDraw.drawIcon16(context, BOOK_ICON, this.termsBtnX + 2, this.termsBtnY + 2); // [규칙·약관] 버튼 위 책 그림
-        ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 2, this.termsBtnY + 2, 16, 16); // [디스코드 연동] 버튼 위 디스코드 그림
+        ChzzkLinkScreen.drawIcon(context, OfficialDiscordButton.SPRITE, this.discordBtnX + 3, this.termsBtnY + 3, 14, 14); // [디스코드 연동] 버튼 위 디스코드 그림
         GuiDraw.drawKeyIcon(context, this.joinBtnX, this.termsBtnY, TERMS_BTN_W, this.joinButton != null && this.joinButton.active); // [코드로 접속] 버튼 위 열쇠
         if (this.refreshButton != null) GuiDraw.drawGlyphIcon(context, REFRESH_ICON, this.refreshButton.getX() + 1, TOOLBAR_Y, REFRESH_BUTTON_W, this.refreshButton.active, REFRESH_ICON_SCALE); // [새로고침] 버튼 위 그림
         // 기존 마크 멀티플레이 화면의 상단/목록/하단 3분할 구분선을 그대로 참조 —
@@ -1530,7 +1532,7 @@ public class RoomListScreen extends Screen {
             context.drawBorder(x, y, this.cellW, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목 — 닉네임·버전이 핑 막대 왼쪽(첫째 줄 오른쪽)으로 갔으니 둘째 줄을 같이 써서 필요하면 두 줄로 나눈다. 글자 수 제한은 그대로다.
             // Maker 표시 — 서버가 계산한 official(warden 에서 고른 디스코드 역할을 가진 방장). 둘째 줄 오른쪽 묶음의 맨 왼쪽에 두고, 그 폭만큼 둘째 줄 제목이 줄어든다.
-            int makerW = r.official() || DEV_MAKER ? this.textRenderer.getWidth(MAKER_LABEL) + MAKER_PAD * 2 : 0;
+            int makerW = !closed && (r.official() || DEV_MAKER) ? this.textRenderer.getWidth(MAKER_LABEL) + MAKER_PAD * 2 : 0;
             int pingX = right - PING_W;
             String count = r.currentPlayers() + "/" + r.maxPlayers();
             int countX = right - this.textRenderer.getWidth(count);
@@ -1543,9 +1545,9 @@ public class RoomListScreen extends Screen {
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
             // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (otherVersion) { verX = limit - this.textRenderer.getWidth(r.version()); limit = verX - COUNT_GAP; }
-            NickParts np = closed ? null : this.nickParts(r.hostNickname(), pingX - NICK_GAP);
-            int line1W = (closed ? pingX - 2 : np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
+            if (otherVersion && !closed) { verX = limit - this.textRenderer.getWidth(r.version()); limit = verX - COUNT_GAP; }
+            NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
+            int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);
             String[] tl = closed ? new String[]{this.fitTitle(r.title(), line1W), ""} : this.titleLines(r.title(), line1W, line2W, 0);
             int titleColor = closed || otherVersion ? 0xFF707070 : 0xFFFFFFFF;
@@ -1557,6 +1559,7 @@ public class RoomListScreen extends Screen {
                 if (mouseX >= makerX && mouseX < makerX + makerW && mouseY >= my && mouseY < my + MAKER_H) hoveredMaker = i;
             }
             if (closed) {
+                context.drawTextWithShadow(this.textRenderer, np.name(), np.nameX(), y + CELL_PAD_Y, 0xFFA0A0A0); // 닫힌 방도 닉네임은 남기고 핑 막대 자리는 비워 둔다
                 context.drawTextWithShadow(this.textRenderer, REMOVED_TEXT.getString(), x + CELL_PAD_X, y + LINE2_Y, 0xFFFF5555);
             } else {
                 // 첫째 줄 오른쪽: 닉네임 [핑 막대]. 둘째 줄 오른쪽(왼쪽부터): [다른 버전일 때만 빨간 버전] [Maker] [인증자] [방송 표시] 인원(꽉 차면 빨강).
