@@ -95,3 +95,33 @@ These commands are available to the host (the singleplayer world owner) and are 
 | 서버 위치 / Server Region | 서울, 한국 / Seoul, South Korea |
 | 서버 인프라 / Infrastructure | Oracle Cloud |
 | 서버 구성 / Server Stack | Signaling + STUN + TURN |
+
+---
+
+## 🧭 소스 구조 / Source Layout (개발자용 / for developers)
+
+한 jar 로 Fabric·NeoForge 클라이언트, Fabric 전용 서버, Paper·Velocity 플러그인을 모두 지원합니다. 빌드 끝에 `tools/MergeJars.java` 가 모듈별 결과를 jar 하나로 합칩니다.
+One jar serves Fabric and NeoForge clients, Fabric dedicated servers and Paper/Velocity plugins; `tools/MergeJars.java` merges the per-module outputs at the end of the build.
+
+```
+src/
+  core/        Minecraft·로더를 모르는 공용 로직 (Gradle 모듈 :core, 패키지 kfc.udp.core) + 단위 테스트(test/)
+               Platform-free logic: transport, signaling, config, auth, updates, room list, moderation data/flows, server console
+  fabric/      Fabric 쪽 소스 전부 — 클라이언트·전용 서버·공통 믹스인 (Stonecutter 소스 세트 "fabric", 버전 분기 //? if)
+  neoforge/    NeoForge 호환 계층: 같은 이름의 net.fabricmc.* 클래스가 Fabric API 호출을 NeoForge 이벤트로 이어 준다
+  paper/       Paper 플러그인 (:paper) — core 만 사용 / Paper plugin, uses only core
+  velocity/    Velocity 플러그인 (:velocity) — core 만 사용 / Velocity plugin, uses only core
+resources/     모든 버전·로더가 같이 쓰는 에셋: 언어 파일·텍스처·약관·릴리스 노트(changelog.json)
+gradle/        빌드 스크립트: build-fabric-1.21 / build-fabric-26x / build-neoforge (settings.gradle.kts 의 .buildscript 로 연결)
+versions/      Stonecutter 가 만든 버전별 노드(1.21 … 26.3, *-neoforge)와 최종 jar(versions/all)
+tools/         통합 jar 병합(MergeJars)·NeoForge 리맵(NeoRemap)·시험 도구
+server/        시그널링 서버(Go)·배포 스크립트 (공개 저장소에는 없음 / not in the public repo)
+_local/        저장소에 올리지 않는 잡동사니 / untracked scratch
+```
+
+의존 방향 / Dependency direction: `src/core` ← (`src/fabric`, `src/paper`, `src/velocity`) , `src/neoforge` 는 `src/fabric` 이 부르는 Fabric API 를 NeoForge 로 이어 주기만 합니다. 폴더 이름이 곧 역할입니다.
+- **Minecraft 를 쓰지 않는 로직은 먼저 `core` 에 둡니다.** 플랫폼이 core 에 알려 줘야 하는 것(세션·jar 경로·채팅창·토스트 …)은 `CoreEnv` 의 default 메서드로만 전달합니다.
+- `src/fabric`·`src/neoforge` 는 Stonecutter 소스 세트 이름이 곧 폴더 이름이라 이름을 바꾸려면 소스 세트도 같이 바꿔야 합니다. 예전의 Loom 분리 소스 세트(client·main)는 `src/fabric` 하나로 합쳤고, 클라이언트 클래스가 서버 쪽에 섞이는 걸 막던 컴파일 단계 보호는 `verifyEnvSplit` 검사가 대신합니다.
+  `src/fabric`/`src/neoforge` are Stonecutter source sets (folder = source-set name); the old Loom client/main split is replaced by one set plus the `verifyEnvSplit` check.
+- 자세한 파일별 지도: `.agents/skills/project-structure/references/features.md` / Per-feature file map: same path.
+

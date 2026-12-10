@@ -1,4 +1,5 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
+import java.net.URI
 import java.security.MessageDigest
 
 plugins {
@@ -6,6 +7,10 @@ plugins {
 }
 
 stonecutter active "1.21.5"
+
+// NeoForge 노드(<버전>-neoforge)는 통합 jar 재료(Fabric)와 따로 빌드한다 — Fabric 쪽 반복은 이 목록만 본다.
+val fabricVersions = stonecutter.versions.filter { !it.project.endsWith("-neoforge") }
+val neoVersions = stonecutter.versions.filter { it.project.endsWith("-neoforge") } // 통합 jar 의 NeoForge 재료
 
 /**
  * 각 버전 서브프로젝트가 만든 최종 jar 산출물을 build/per-version/ 으로 모은다(통합 jar 재료 — mergeJars).
@@ -24,14 +29,16 @@ stonecutter active "1.21.5"
 val collectAllVersionJars by tasks.registering {
     // 버전별 jar 는 이제 통합 jar 의 재료일 뿐이라 배포 폴더(versions/all)가 아니라 루트 build/ 에 둔다.
     val collectDir = rootProject.layout.buildDirectory.dir("per-version")
-    val jarTasks = stonecutter.versions.map { v ->
+    val jarTasks = fabricVersions.map { v ->
         val taskName = if (v.project.startsWith("26.")) "jar" else "remapJar"
         project(":${v.project}").tasks.named(taskName)
     }
     // 모으고 나면 각 버전 build/libs는 같은 jar 사본(+sources jar, 옛 버전 jar)일 뿐이라 지운다.
     // 다음 빌드 때 jar/remapJar가 다시 돌긴 하지만 컴파일 결과는 캐시돼 있어 금방 끝난다.
-    val libsDirs = stonecutter.versions.map { v -> project(":${v.project}").layout.buildDirectory.dir("libs") }
-    stonecutter.versions.forEach { v -> dependsOn("${v.project}:build") }
+    val libsDirs = fabricVersions.map { v -> project(":${v.project}").layout.buildDirectory.dir("libs") }
+    fabricVersions.forEach { v -> dependsOn("${v.project}:build") }
+    val neoJarTasks = neoVersions.map { v -> project(":${v.project}").tasks.named("jar") }
+    neoVersions.forEach { v -> dependsOn("${v.project}:jar") }
 
     doLast {
         val out = collectDir.get().asFile
@@ -40,6 +47,15 @@ val collectAllVersionJars by tasks.registering {
         jarTasks.forEach { taskProvider ->
             val archiveFile = (taskProvider.get() as AbstractArchiveTask).archiveFile.get().asFile
             if (archiveFile.exists()) archiveFile.copyTo(out.resolve(archiveFile.name), overwrite = true)
+        }
+        val shimDir = rootProject.layout.buildDirectory.dir("neo-shim").get().asFile
+        shimDir.deleteRecursively()
+        shimDir.mkdirs()
+        neoJarTasks.forEach { taskProvider ->
+            val archiveFile = (taskProvider.get() as AbstractArchiveTask).archiveFile.get().asFile
+            // 26.x 는 이 jar 가 공유 코드까지 담은 완성본, 1.21.x 는 호환 계층만 담은 재료(neoAssemble 이 Fabric jar 를 옮겨 얹는다)
+            val legacy = !archiveFile.name.removePrefix("instant-p2p-neoforge-").startsWith("26.")
+            if (archiveFile.exists()) archiveFile.copyTo((if (legacy) shimDir else out).resolve(archiveFile.name), overwrite = true)
         }
         libsDirs.forEach { it.get().asFile.deleteRecursively() }
         println("버전별 jar: ${out.absolutePath}")
@@ -52,28 +68,122 @@ val collectAllVersionJars by tasks.registering {
  * 병합기는 ASM 이 필요해서 따로 받은 ASM 으로 JDK 소스 실행(java X.java)을 한다 — 빌드 스크립트
  * 클래스패스에 ASM 을 올리면 Loom 이 쓰는 ASM 과 섞인다.
  */
-repositories { mavenCentral() }
-val mergeTool by configurations.creating
-dependencies { mergeTool("org.ow2.asm:asm-commons:9.8") }
+repositories {
+    mavenCentral()
+    maven("https://maven.fabricmc.net/")
+}
+val mergeTool by configurations.creating {
+    // tiny-remapper 는 외부 의존형·합친(shadow) 두 변종을 낸다 — 외부 의존형을 고른다(asm 등은 따로 받는다)
+    attributes { attribute(org.gradle.api.attributes.Bundling.BUNDLING_ATTRIBUTE, objects.named(org.gradle.api.attributes.Bundling.EXTERNAL)) }
+}
+// NeoRemap(1.21.x 를 Mojang 이름으로 옮기는 도구)이 TinyRemapper·mapping-io 를 쓴다 — 병합기와 같은 클래스패스를 쓴다
+dependencies {
+    mergeTool("org.ow2.asm:asm-commons:9.8")
+    mergeTool("net.fabricmc:tiny-remapper:0.11.0")
+    mergeTool("net.fabricmc:mapping-io:0.7.1")
+}
+
+/**
+ * NeoForge 1.21.x 재료 만들기 — 소스가 Yarn 이름이라 NeoForge 노드가 공유 코드를 컴파일하지 못한다. 그래서 Fabric 노드의 배포 jar(intermediary 이름)를 Mojang 이름으로
+ * 옮기고(tools/NeoRemap.java: 클래스·멤버·믹스인 refmap) NeoForge 노드가 만든 호환 계층 jar 를 얹어 26.x 노드 jar 와 같은 모양의 완성본(build/per-version/instant-p2p-neoforge-<버전>-<모드 버전>.jar)을 만든다.
+ * Mojang 매핑·intermediary·마크 jar 는 Loom 캐시(Fabric 노드가 이미 받아 둔 것)에서 읽는다.
+ */
+val neoAssemble by tasks.registering {
+    group = "build"
+    dependsOn(collectAllVersionJars)
+    val toolCp = mergeTool
+    val root = rootProject.layout.projectDirectory.asFile
+    val perVersion = rootProject.layout.buildDirectory.dir("per-version")
+    val shimDir = rootProject.layout.buildDirectory.dir("neo-shim")
+    val mapDir = rootProject.layout.buildDirectory.dir("neo-mappings")
+    val loomCache = File(gradle.gradleUserHomeDir, "caches/fabric-loom")
+    val legacyMcs = neoVersions.map { it.version }.filter { !it.startsWith("26.") }
+    doLast {
+        val modVersion = Regex("""mod\.version\s*=\s*"([^"]+)"""").find(root.resolve("stonecutter.properties.toml").readText())!!.groupValues[1]
+        val java = File(System.getProperty("java.home"), "bin/java").absolutePath
+        val cp = toolCp.resolve().joinToString(File.pathSeparator)
+        mapDir.get().asFile.mkdirs()
+        for (mc in legacyMcs) {
+            val fabricJar = perVersion.get().asFile.resolve("instant-p2p-$mc-$modVersion.jar")
+            val shimJar = shimDir.get().asFile.resolve("instant-p2p-neoforge-$mc-$modVersion.jar")
+            val out = perVersion.get().asFile.resolve("instant-p2p-neoforge-$mc-$modVersion.jar")
+            check(fabricJar.exists() && shimJar.exists()) { "NeoForge $mc 재료가 없다: $fabricJar / $shimJar" }
+            // Mojang 매핑(클라이언트·서버) — Loom 이 받아 둔 정보 파일의 주소에서 한 번만 받는다
+            @Suppress("UNCHECKED_CAST")
+            val info = groovy.json.JsonSlurper().parse(loomCache.resolve("$mc/mojang_minecraft_info.json")) as Map<String, Any>
+            val moj = listOf("client", "server").map { k ->
+                val f = mapDir.get().asFile.resolve("moj-$mc-$k.txt")
+                if (!f.exists()) {
+                    @Suppress("UNCHECKED_CAST")
+                    val url = ((info["downloads"] as Map<String, Any>)["${k}_mappings"] as Map<String, Any>)["url"] as String
+                    URI(url).toURL().openStream().use { ins -> f.outputStream().use { ins.copyTo(it) } }
+                }
+                f
+            }
+            // 상속 관계를 풀 마크 jar(intermediary 이름)
+            val mcJars = listOf("clientonly", "common", "merged").mapNotNull { kind ->
+                loomCache.resolve("minecraftMaven/net/minecraft/minecraft-$kind-intermediary").listFiles { d -> d.isDirectory && d.name.startsWith("$mc-") }
+                    ?.firstNotNullOfOrNull { d -> d.listFiles { f -> f.name.endsWith(".jar") }?.firstOrNull() }
+            }
+            check(mcJars.isNotEmpty()) { "$mc 의 intermediary 마크 jar 를 Loom 캐시에서 못 찾았다 — 먼저 :$mc:build 를 돌린다" }
+            val tmp = mapDir.get().asFile.resolve("assembled-$mc.jar")
+            val cmd = mutableListOf(java, "-cp", cp, root.resolve("tools/NeoRemap.java").absolutePath, "--in", fabricJar.absolutePath, "--out", tmp.absolutePath,
+                "--tiny", loomCache.resolve("$mc/intermediary-v2.tiny").absolutePath, "--overlay", shimJar.absolutePath)
+            moj.forEach { cmd += listOf("--moj", it.absolutePath) }
+            mcJars.forEach { cmd += listOf("--cp", it.absolutePath) }
+            val p = ProcessBuilder(cmd).inheritIO().start()
+            check(p.waitFor() == 0) { "NeoRemap 실패($mc)" }
+            tmp.copyTo(out, overwrite = true)
+        }
+    }
+}
+
+/**
+ * 클라이언트/서버 분리 검사 — 예전에는 Loom 의 분리 소스 세트(client/main)가 컴파일 단계에서 막아 주던 것이다. 소스를 src/fabric 하나로 합치면서 그 보호가 없어져,
+ * 전용 서버에서도 로드되는 파일(server/, mixin/common/, merged 의 서버 쪽 진입점)이 클라이언트 클래스를 쓰면 서버에서 NoClassDefFoundError 가 나므로 여기서 막는다.
+ */
+val verifyEnvSplit by tasks.registering {
+    group = "verification"
+    val root = rootProject.layout.projectDirectory.asFile
+    doLast {
+        val base = root.resolve("src/fabric/java/kfc/udp")
+        val serverSide = listOf("server", "client/mixin/common").flatMap { d -> base.resolve(d).walkTopDown().filter { it.extension == "java" }.toList() } +
+                listOf("ServerEntry", "Variants", "MixinSelectCommon").map { base.resolve("merged/$it.java") }
+        val bad = Regex("""net\.minecraft\.client|com\.mojang\.blaze3d|fabric\.api\.client|kfc\.udp\.client\.(gui|KfcudpClient|DevAuto|DevBadge|ClientCoreEnv|chatguard|room|moderation|update|hostlog)""")
+        val hits = serverSide.flatMap { f ->
+            f.readLines().mapIndexedNotNull { i, l ->
+                val t = l.trim()
+                if (bad.containsMatchIn(l) && !t.startsWith("//") && !t.startsWith("*") && !t.startsWith("/*")) "${f.relativeTo(root)}:${i + 1}: $t" else null
+            }
+        }
+        if (hits.isNotEmpty()) throw GradleException("전용 서버에서도 로드되는 소스가 클라이언트 클래스를 쓴다:" + System.lineSeparator() + hits.joinToString(System.lineSeparator()))
+    }
+}
+tasks.matching { it.name == "build" || it.name == "mergeJars" }.configureEach { dependsOn(verifyEnvSplit) }
 
 val mergeJars by tasks.registering {
     group = "build"
-    dependsOn(collectAllVersionJars, ":paper:jar", ":velocity:jar") // Paper·Velocity 플러그인도 같은 jar 에 담는다
+    dependsOn(collectAllVersionJars, neoAssemble, ":paper:jar", ":velocity:jar") // Paper·Velocity 플러그인도 같은 jar 에 담는다(NeoForge 노드 jar 는 collectAllVersionJars 가 모은다)
     val toolCp = mergeTool
     val root = rootProject.layout.projectDirectory.asFile
     val perVersion = rootProject.layout.buildDirectory.dir("per-version")
     // 1.21.x 를 먼저 — 공유 코드는 앞 jar 것을 쓰는데 Java 21 바이트코드여야 두 시대 모두에서 읽힌다
-    val versions = stonecutter.versions.map { it.project }.sortedBy { it.startsWith("26.") }
+    val versions = fabricVersions.map { it.project }.sortedBy { it.startsWith("26.") }
+    val neoMcVersions = neoVersions.map { it.version } // NeoForge 노드의 마크 버전(프로젝트 이름은 <버전>-neoforge)
     doLast {
         val modVersion = Regex("""mod\.version\s*=\s*"([^"]+)"""")
             .find(root.resolve("stonecutter.properties.toml").readText())!!.groupValues[1]
         val java = File(System.getProperty("java.home"), "bin/java").absolutePath
-        val out = root.resolve("versions/all/instant-p2p-$modVersion.jar")
+        val devJar = project.hasProperty("devJar") // ./gradlew mergeJars -PdevJar : DevAuto 를 남긴 시험용 통합 jar(versions/dev/) — 배포 jar 와 섞이지 않는다
+        val out = if (devJar) root.resolve("versions/dev/instant-p2p-$modVersion-dev.jar") else root.resolve("versions/all/instant-p2p-$modVersion.jar")
+        out.parentFile.mkdirs()
         val inputs = versions.map { v -> "$v=" + perVersion.get().asFile.resolve("instant-p2p-$v-$modVersion.jar").absolutePath } +
-                listOf("paper", "velocity").map { m -> "+" + root.resolve("$m/build/libs/instant-p2p-$m.jar").absolutePath }
-        val p = ProcessBuilder(listOf(java, "-cp", toolCp.resolve().joinToString(File.pathSeparator),
-                root.resolve("tools/MergeJars.java").absolutePath, out.absolutePath) + inputs)
-            .inheritIO().start()
+                neoMcVersions.map { v -> "neo:$v=" + perVersion.get().asFile.resolve("instant-p2p-neoforge-$v-$modVersion.jar").absolutePath } +
+                listOf("paper", "velocity").map { m -> "+" + root.resolve("src/$m/build/libs/instant-p2p-$m.jar").absolutePath }
+        val pb = ProcessBuilder(listOf(java, "-cp", toolCp.resolve().joinToString(File.pathSeparator),
+                root.resolve("tools/MergeJars.java").absolutePath, out.absolutePath) + inputs).inheritIO()
+        if (devJar) pb.environment()["KFCUDP_KEEP_DEVAUTO"] = "1"
+        val p = pb.start()
         check(p.waitFor() == 0) { "통합 jar 병합 실패" }
         println("통합 jar: ${out.absolutePath}")
         // 서버 client-policy.json 의 builds 에 넣는 값 — 배포할 바로 이 파일의 SHA-256 (BuildProof 가 같은 값을 계산해 보낸다)
@@ -119,7 +229,7 @@ tasks.register("buildAllVersions") {
  */
 tasks.register("build") {
     group = "build"
-    stonecutter.versions.forEach { v -> dependsOn("${v.project}:build") }
+    fabricVersions.forEach { v -> dependsOn("${v.project}:build") }
     finalizedBy(collectAllVersionJars, mergeJars)
 }
 
@@ -161,7 +271,7 @@ tasks.register("release", Exec::class) {
 
 // 점검이 컴파일을 포함한 어떤 빌드 작업보다도 먼저 돌게 한다 — build 만이 아니라 서브프로젝트의 모든 작업에 건다(mustRunAfter 는 순서만 정하므로 평범한 빌드에는 영향이 없다)
 gradle.projectsEvaluated {
-    stonecutter.versions.forEach { v ->
+    fabricVersions.forEach { v ->
         project(":${v.project}").tasks.configureEach { mustRunAfter(releasePreflight) }
     }
     collectAllVersionJars.configure { mustRunAfter(releasePreflight) }

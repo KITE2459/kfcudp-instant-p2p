@@ -1,0 +1,128 @@
+{
+  "versions": [
+    {
+      "version": "1.8.1",
+      "date": "",
+      "ko": [
+        "**마인크래프트 26.4**를 지원합니다(Fabric). NeoForge 26.4는 아직 베타라 넣지 않았습니다."
+      ],
+      "en": [
+        "**Minecraft 26.4** is supported (Fabric). NeoForge 26.4 is still a beta and is not included."
+      ]
+    },
+    {
+      "version": "1.8",
+      "date": "",
+      "ko": [
+        "**버전 번호**가 릴리스.메인.마이너로 바뀝니다. 화면 수정과 버그 고침은 마지막 자리(1.8.1, 1.8.2 …)에 담습니다.",
+        "**방 목록 화면**에 **[뒤로]** 버튼이 생겼고 아래 버튼들의 줄과 끝을 맞췄습니다. 방이 **한 줄 더** 보입니다(GUI 크기 4, 1080p 기준 4줄).",
+        "**NeoForge**에서도 쓸 수 있습니다(마인크래프트 1.21~26.3). 같은 jar 파일 하나가 Fabric과 NeoForge 모두에서 동작하고, 방 만들기·초대 코드 접속·차단 등 기능은 Fabric과 같습니다. Fabric 방과 NeoForge 방 사이의 접속도 됩니다.",
+        "**접속자의 신고/차단** 버튼이 방장과 같은 자리(오른쪽 위)로 옮겨졌습니다.",
+        "**공개 방 목록**이 해상도·GUI 크기와 상관없이 항상 2열로 보입니다.",
+        "**업데이트 알림**: 앞 두 자리가 같은 업데이트(예: 1.8.1)는 게임을 켤 때만 알립니다. 게임을 하는 중에는 알림이 뜨지 않습니다.",
+        "**전용 서버**: NeoForge 전용 서버에서도 고정 초대 코드와 방장 기록, IP 밴을 쓸 수 있습니다. 서버 운영자를 위한 안내서(GUIDE.md)도 추가되었습니다.",
+        "**공개 방 목록의 현재 인원**이 실제로 게임에 들어와 있는 사람 수와 맞게 표시됩니다(직접 연 방·전용 서버·Velocity 모두). Velocity는 백엔드 서버에 실제로 붙은 사람만 셉니다.",
+        "**공개 방이 목록에서 사라졌다가 돌아오지 않던 문제**를 고쳤습니다. 서버가 다시 시작되거나 연결이 잠깐 끊겨도 방이 알아서 목록에 다시 올라옵니다.",
+        "**방 열기에 실패하면 원인을 알려 줍니다.** 다시 로그인해야 하는지, 모장 인증 서버나 P2P 서버의 문제인지, 인터넷 연결 문제인지 나눠서 안내합니다.",
+        "**누가 방에 들어올 때 방장의 게임이 잠깐 멈추던 문제**를 고쳤습니다.",
+        "**방을 열거나 들어갈 때 화면이 멈추던 문제**를 고쳤습니다. 접속자 없이 월드를 나갈 때의 1.5초 멈춤도 없앴습니다.",
+        "**삭제된 방**이 시간이 지나도 저절로 사라지지 않습니다. 새로고침, 다른 화면에서 방 목록으로 다시 들어올 때, 스크롤할 때만 정리됩니다.",
+        "**클라이언트 틱 따라가기**: 방장(전용 서버는 관리자)이 `/p2p clienttick follow`를 켜면, 서버 틱이 20보다 높을 때 접속자 모두의 클라이언트 틱이 따라갑니다(최대 100). 기본은 꺼짐입니다. 데이터팩은 점수판 `p2p.ctick`으로 사람마다 실제로 잰 클라이언트 틱을 읽을 수 있습니다."
+      ],
+      "en": [
+        "**Version numbers** are now release.main.minor. Screen fixes and bug fixes go in the last part (1.8.1, 1.8.2 …).",
+        "The **room list** has a **Back** button with the bottom buttons lined up to it, and shows **one more row** (4 rows at GUI scale 4 on 1080p).",
+        "Now works on **NeoForge** (Minecraft 1.21–26.3). One jar runs on both Fabric and NeoForge with the same features: creating rooms, joining by invite code, blocking and more. Fabric and NeoForge rooms can join each other.",
+        "The **Report / Block** button for guests moved to the same spot as the host's (top right).",
+        "The **public room list** is now always two columns, whatever the resolution or GUI scale.",
+        "**Update notices**: updates that keep the first two parts (such as 1.8.1) are announced only when the game starts, never while you are playing.",
+        "**Dedicated servers**: NeoForge dedicated servers also get the fixed invite code, host event log and IP bans. A server operator guide (GUIDE.md) was added.",
+        "The **current player count** in the public room list now matches the players actually in the game (rooms you open yourself, dedicated servers and Velocity). Velocity counts only players connected to a backend server.",
+        "Fixed **public rooms that disappeared from the list and did not come back**. After a server restart or a short connection drop, the room is listed again on its own.",
+        "**Failing to open a room now says why**: you need to log in again, Mojang's authentication server or the P2P server has a problem, or your internet connection does.",
+        "Fixed the host's game **briefly freezing when someone joined** the room.",
+        "Fixed the **screen freezing while opening or joining a room**, and removed the 1.5 s pause when leaving a world with no guests.",
+        "**Deleted rooms** no longer vanish from the room list on their own; they are cleared only on refresh, when you come back to the list from another screen, or when you scroll.",
+        "**Client tick follow**: when the host (the administrator on a dedicated server) runs `/p2p clienttick follow` and the server tick rate is above 20, every player's client tick follows it (up to 100). Off by default. Data packs can read each player's measured client tick rate from the `p2p.ctick` scoreboard."
+      ]
+    },
+    {
+      "version": "1.7.4",
+      "date": "",
+      "ko": [
+        "**방 목록**이 2열로 바뀌었습니다. 닉네임과 지연시간이 한 줄에 보이고, 버전은 다른 버전일 때만 오른쪽 아래에 빨갛게 표시됩니다. 차단 버튼은 항상 보이고, 긴 방 제목은 두 줄까지 나뉘어 보입니다. Maker 방의 표시는 이름표 대신 남색 곡괭이(⛏) 아이콘으로 바뀌었습니다(마우스를 올리면 설명이 뜹니다).",
+        "**게임 메뉴**: 신고/차단이 초대 코드 복사 아래로 돌아왔고, 방 설정 변경 창 제목 아래에 **방 닫기** 버튼이 생겼습니다(확인 창이 뜹니다).",
+        "**공개 방**을 연 직후 방 목록에서 잠깐 내려가던 문제를 고쳤습니다.",
+        "초대 코드를 연달아 새로 만든 뒤 접속이 막히던 문제를 고쳤습니다(방을 닫거나 나갈 때 중계 자리가 반납되지 않던 것).",
+        "접속에 실패하면 그 **이유가 화면에 표시**됩니다.",
+        "새 버전 알림에서 버전 번호가 흰색으로 보입니다."
+      ],
+      "en": [
+        "The **room list** is now two columns. Nicknames sit next to the latency, the version shows in red at the bottom right only when it differs from yours, the block button is always visible, and long room titles wrap to two lines. The Maker mark is now a navy pickaxe (⛏) icon instead of a label (hover it for the description).",
+        "**Game menu**: Report/Block is back under Copy Invite Code, and the room settings screen now has a **Close Room** button under its title (with a confirmation).",
+        "Fixed **public rooms** briefly dropping off the room list right after opening.",
+        "Fixed connections being refused after regenerating invite codes repeatedly (relay slots were not returned when a room closed or a player left).",
+        "When a connection fails, the **reason is now shown** on screen.",
+        "In the new-version notice, the version number now shows in white."
+      ]
+    },
+    {
+      "version": "1.7.3",
+      "date": "",
+      "ko": [
+        "1.7.1·1.7.2 와 이전 버전이 **초대 코드 방**에서 섞이면 접속이 끊길 수 있던 문제를 고쳤습니다. 버전이 달라도 함께 할 수 있습니다."
+      ],
+      "en": [
+        "Fixed a problem where 1.7.1/1.7.2 and older versions could be disconnected from each other in **invite-code rooms**. Different versions can play together again."
+      ]
+    },
+    {
+      "version": "1.7.2",
+      "date": "",
+      "ko": [
+        "서버 쪽 운영 지표 개선과 함께 나가는 안정화 버전입니다. 눈에 띄는 변화는 없습니다."
+      ],
+      "en": [
+        "A stability release shipped together with server-side operations improvements. No visible changes."
+      ]
+    },
+    {
+      "version": "1.7.1",
+      "date": "",
+      "ko": [
+        "**새 버전 알림** — 새 버전이 나오면 게임을 켜 둔 채로도 알림(토스트·채팅)이 뜹니다. 타이틀 화면 좌측 하단의 아이콘이나 채팅의 [클릭하여 업데이트]로 바로 업데이트할 수 있고, 방을 열거나 들어갈 때도 확인합니다.",
+        "업데이트를 받으면 \"n초 후 종료합니다\" 화면이 뜨고 게임이 종료됩니다. 다시 시작하면 새 버전입니다.",
+        "방 목록 [필터] 창에 **멀티플레이를 열면 서버 목록부터 보기**가 생겼습니다(기본은 커스텀 방부터). 게임 중 끊겼을 때는 마지막에 쓴 쪽으로 돌아갑니다.",
+        "방송인 권한이 있으면 **디스코드 인증자만 입장** 방에 디스코드 연동 없이 들어갈 수 있습니다.",
+        "타이틀 화면의 디스코드 버튼을 뺐습니다."
+      ],
+      "en": [
+        "**New-version alerts** — when a new version is out you now get a toast and a chat message even while the game is running. Update from the icon at the bottom left of the title screen or the [Click to update] link in chat; the check also runs when you open or join a room.",
+        "After an update downloads, a \"closing in n seconds\" screen appears and the game closes. Start it again to run the new version.",
+        "The room list [Filters] window has **Open the server list first in Multiplayer** (default: Custom Rooms first). After a disconnect you return to whichever you used last.",
+        "Streamers can join **Discord-verified only** rooms without linking Discord.",
+        "Removed the Discord button from the title screen."
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "",
+      "ko": [
+        "**자동 업데이트** — 새 버전이 나오면 게임을 켤 때 알려 주고, [업데이트]를 누르면 알아서 받아 둡니다. 게임을 다시 시작하면 적용됩니다. 이번 1.7.0 이 손으로 까는 마지막 버전입니다.",
+        "받은 파일은 개발자 서명과 해시를 확인한 뒤에만 설치합니다. 업데이트 뒤 처음 켜면 이 \"달라진 점\" 화면이 한 번 뜹니다.",
+        "**디스코드 연동** — 방 목록 아래 [디스코드 연동]에서 코드를 받고, 공식 디스코드 인증 채널에서 [마인크래프트 연동] 버튼을 눌러 입력하면 계정이 연결됩니다. 타이틀 화면의 디스코드 버튼으로 공식 디스코드에 바로 들어갈 수 있습니다.",
+        "방 설정에 **디스코드 인증자만 입장** 옵션을 추가했습니다(공방·초대 코드 방 모두). 인증하지 않은 사람은 서버가 막습니다.",
+        "멀티플레이 화면 탭을 [커스텀 방 | 서버 목록] 순서로 바꾸고, 멀티플레이를 누르면 커스텀 방이 먼저 열립니다.",
+        "서버 인증이 바뀐 뒤 \"정품 계정 필요\"가 계속 뜨던 문제를 고쳤습니다(다음 시도 때 인증을 새로 받습니다)."
+      ],
+      "en": [
+        "**Automatic updates** - when a new version is out you are told at startup, and [Update] downloads it for you. It takes effect when you restart the game. 1.7.0 is the last version you install by hand.",
+        "Downloads are installed only after the developer signature and hash check out. After an update, this \"What's new\" screen shows once.",
+        "**Discord link** - get a code from [Discord link] under the room list, then press [Minecraft Link] (마인크래프트 연동) in the verify channel of the official Discord and enter it to link your account. The Discord button on the title screen opens the official Discord.",
+        "Rooms can now be set to **Discord-verified only** (public and invite rooms). The server turns away anyone who is not verified.",
+        "The multiplayer tabs are now [Custom Rooms | Server List], and Multiplayer opens Custom Rooms first.",
+        "Fixed \"premium account required\" repeating after the server's login key changed (the next try gets a fresh login)."
+      ]
+    }
+  ]
+}

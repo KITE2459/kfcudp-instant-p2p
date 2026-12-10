@@ -1,6 +1,6 @@
 # 버전 무관 공통 값(mod.*)은 여기, loader/loom 버전은 gradle.properties 참고.
 # 버전별 값은 아래 [<version>] 테이블에.
-mod.version = "1.7.4.3"
+mod.version = "1.8.1"
 mod.group = "kfc.udp"
 
 ["1.21"]
@@ -68,3 +68,42 @@ deps.fabric_api = "0.159.0+26.2"
 
 ["26.3"]
 deps.fabric_api = "0.160.5+26.3"
+
+["26.4"]
+deps.fabric_api = "0.169.2+26.4"
+
+# NeoForge 노드(<버전>-neoforge) — NeoForge 빌드 번호는 여기서 정한다(26.1·26.1.1 은 베타만 있다).
+["26.3-neoforge"]
+deps.neoforge = "26.3.0.118"
+["26.1-neoforge"]
+deps.neoforge = "26.1.0.19-beta"
+["26.1.1-neoforge"]
+deps.neoforge = "26.1.1.15-beta"
+["26.1.2-neoforge"]
+deps.neoforge = "26.1.2.130"
+["26.2-neoforge"]
+deps.neoforge = "26.2.0.95"
+["1.21-neoforge"]
+deps.neoforge = "21.0.167"
+["1.21.1-neoforge"]
+deps.neoforge = "21.1.268"
+["1.21.2-neoforge"]
+deps.neoforge = "21.2.1-beta"
+["1.21.3-neoforge"]
+deps.neoforge = "21.3.100"
+["1.21.4-neoforge"]
+deps.neoforge = "21.4.161"
+["1.21.5-neoforge"]
+deps.neoforge = "21.5.101"
+["1.21.6-neoforge"]
+deps.neoforge = "21.6.20-beta"
+["1.21.7-neoforge"]
+deps.neoforge = "21.7.25-beta"
+["1.21.8-neoforge"]
+deps.neoforge = "21.8.57"
+["1.21.9-neoforge"]
+deps.neoforge = "21.9.16-beta"
+["1.21.10-neoforge"]
+deps.neoforge = "21.10.64"
+["1.21.11-neoforge"]
+deps.neoforge = "21.11.48"

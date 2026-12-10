@@ -3,7 +3,7 @@
 #   common      루트 모드 + 서버 — 1.8 이후: 앞 두 자리가 같으면 한 목록
 #   minor_line  minor/ 모드 + 서버 — 1.7.4.x 줄은 앞 세 자리, 1.7.2 이하·1.6·1.5 는 버전마다 따로
 #   server_only 서버만 — 1.7.3 이상 1.8 미만을 "1.7.4" 한 목록으로 합친다(1.7.3 과 1.7.4.x 의 접속 패킷이 같다)
-# 검사: ./gradlew :core:test (common) · minor/tools/CompatCheck.java (minor_line) · 서버 go test (전부). 규칙을 바꾸면 여기와 세 곳을 같이 고친다.
+# 검사: ./gradlew :core:test (common) · 서버 go test (전부). 규칙을 바꾸면 여기와 세 곳을 같이 고친다.
 common 1.8 1.8 a97b042d7bd59d92
 common 1.8.1 1.8 a97b042d7bd59d92
 common 1.8.0.2 1.8 a97b042d7bd59d92
