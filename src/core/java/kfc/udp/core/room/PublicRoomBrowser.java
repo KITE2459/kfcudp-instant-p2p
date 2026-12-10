@@ -42,6 +42,9 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class PublicRoomBrowser {
 
+    /** 더 낮은 버전 서버에 들어갈 수 있는 클라이언트인지 — ViaFabricPlus 가 깔려 있으면 시작할 때 켠다. */
+    public static volatile boolean joinsOlder;
+
     /** 공개 방 하나의 표시 정보. channel/version/차단 필터링은 여기서 하지 않는다 —
      * 클래스 주석 참고, RoomListScreen이 매 tick 다시 걸러서 즉시 반응하게 한다.
      * hostUuid/bannedHashes는 개인 차단(=밴) 기능용(P2PBanManager 클래스 주석 참고). */
@@ -49,7 +52,13 @@ public final class PublicRoomBrowser {
                              int currentPlayers, int maxPlayers, String version, String hostUuid,
                              String bannedHashes, long hostRttMs, long openedAtMs, boolean official, boolean discordOnly) {
         // official·discordOnly 는 서버가 계산해 붙인다(official = 방장이 warden 에서 고른 디스코드 역할로 인증됨 — 방 목록의 Maker 표시, discordOnly = 그 방의 랑데부 acl) — 공지 내용이 아니다.
-        /** 내 마인크래프트 버전과 같은 방인지 — 다르면 목록에 회색으로 뜨고 들어갈 수 없다. 모드
+        /** 목록에서 누를 수 있는 방인지 — 같은 마인크래프트 버전이거나, {@link #joinsOlder} 이고 방이 더 낮은 버전이다. 아니면 회색으로 뜨고 들어갈 수 없다. */
+        public boolean joinable() {
+            return sameVersion() || joinsOlder && !version.isBlank()
+                    && kfc.udp.core.signaling.ModVersionCheck.compare(version, P2PConfig.MC_VERSION) < 0;
+        }
+
+        /** 내 마인크래프트 버전과 같은 방인지. 모드
          * 버전은 여기서 다시 안 본다 — P2PConfig.publicRoomsLobbyId가 모드 버전을 lobby 자체에
          * 섞어서, 모드 버전이 다른 방은 애초에 이 목록에 도착하지도 않는다(중복 검사였다가
          * 걷어냄 — 전송 중 빈 문자열이 되는 버그까지 겹쳐서 "로비는 통과했는데 화면엔 다르다고

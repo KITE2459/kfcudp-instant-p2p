@@ -84,6 +84,15 @@ public final class RoomJoin {
     *///?} else {
     public static void joinRoomByCode(MinecraftClient client, Screen parent, String code) {
     //?}
+        joinRoomByCode(client, parent, code, null);
+    }
+
+    /** {@code roomVersion} = 방 목록이 아는 그 방의 마인크래프트 버전(모르면 null) — ViaFabricPlus 가 있으면 이번 접속의 대상 버전이 된다. */
+    //? if >=26.1 {
+    /*public static void joinRoomByCode(Minecraft client, Screen parent, String code, String roomVersion) {
+    *///?} else {
+    public static void joinRoomByCode(MinecraftClient client, Screen parent, String code, String roomVersion) {
+    //?}
         if (joinCheckInFlight) return;
         joinCheckInFlight = true;
         Screen current = kfcudp$currentScreen(client);
@@ -94,10 +103,10 @@ public final class RoomJoin {
                 if (kfcudp$currentScreen(client) != current) return; // 확인하는 사이 화면을 벗어났으면 접속하지 않는다
                 // 차단한 유저가 있으면 방 목록 화면 위에 팝업으로 묻는다 — "아니오"(또는 10초 경과)면 그 화면 그대로.
                 if (!blocked.isEmpty() && current instanceof RoomListScreen roomList) {
-                    roomList.confirmBlockedJoin(blocked, () -> connectToRoom(client, parent, code));
+                    roomList.confirmBlockedJoin(blocked, () -> connectToRoom(client, parent, code, roomVersion));
                     return;
                 }
-                connectToRoom(client, parent, code);
+                connectToRoom(client, parent, code, roomVersion);
             });
         }, "instant-p2p-join-check");
         t.setDaemon(true);
@@ -107,7 +116,8 @@ public final class RoomJoin {
     // 주소/서버정보 타입과 접속 진입점 이름이 통째로 달라(ServerData/ServerInfo,
     // startConnecting/connect) 여기만 에라별 본문을 따로 둔다.
     //? if >=26.1 {
-    /*private static void connectToRoom(Minecraft client, Screen parent, String code) {
+    /*private static void connectToRoom(Minecraft client, Screen parent, String code, String roomVersion) {
+        ViaBridge.target(roomVersion);
         String address = "quic." + code;
         ServerAddress serverAddress = ServerAddress.parseString(address);
         ServerData serverInfo = new ServerData(
@@ -115,7 +125,8 @@ public final class RoomJoin {
         ConnectScreen.startConnecting(parent, client, serverAddress, serverInfo, false, null);
     }
     *///?} else {
-    private static void connectToRoom(MinecraftClient client, Screen parent, String code) {
+    private static void connectToRoom(MinecraftClient client, Screen parent, String code, String roomVersion) {
+        ViaBridge.target(roomVersion);
         String address = "quic." + code;
         ServerAddress serverAddress = ServerAddress.parse(address);
         ServerInfo serverInfo = new ServerInfo(

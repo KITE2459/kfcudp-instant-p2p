@@ -111,6 +111,8 @@ public class KfcudpClient implements ClientModInitializer {
     public void onInitializeClient() {
         JreGuard.check(); // 취약한 Java 에서는 여기서 멈춘다
         kfc.udp.core.Core.install(new ClientCoreEnv());
+        // ViaFabricPlus 가 있으면 방 목록에서 더 낮은 버전 방도 누를 수 있다(터널은 마크 트래픽을 그대로 나르므로 변환은 그쪽 일).
+        kfc.udp.core.room.PublicRoomBrowser.joinsOlder = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("viafabricplus").isPresent();
         kfc.udp.core.hostlog.HostEventLog.setActive(kfc.udp.core.room.HostRoom::isRoomActive); // 방장 기록은 이 모드로 연 방에서만
         kfc.udp.core.streamer.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
         LOG.debug("[instant-p2p] QUIC transport initialized");
@@ -373,6 +375,8 @@ public class KfcudpClient implements ClientModInitializer {
     public void onInitializeClient() {
         JreGuard.check(); // 취약한 Java 에서는 여기서 멈춘다
         kfc.udp.core.Core.install(new ClientCoreEnv());
+        // ViaFabricPlus 가 있으면 방 목록에서 더 낮은 버전 방도 누를 수 있다(터널은 마크 트래픽을 그대로 나르므로 변환은 그쪽 일).
+        kfc.udp.core.room.PublicRoomBrowser.joinsOlder = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("viafabricplus").isPresent();
         kfc.udp.core.hostlog.HostEventLog.setActive(kfc.udp.core.room.HostRoom::isRoomActive); // 방장 기록은 이 모드로 연 방에서만
         kfc.udp.core.streamer.StreamerRelay.refreshAndCheck(); // 방송인 권한이 있으면 중계 통신 강제를 한 번 켠다
         LOG.debug("[instant-p2p] QUIC transport initialized");

@@ -729,7 +729,7 @@ public class RoomListScreen extends Screen {
      * 고를 수도 없다(들어가 봐야 접속 실패만 뜨므로). */
     private void onRowClicked(int row) {
         PublicRoomBrowser.RoomEntry r = this.rowRoom[row];
-        if (r == null || this.rowRemoved[row] || !r.sameVersion()) return;
+        if (r == null || this.rowRemoved[row] || !r.joinable()) return;
         long now = System.currentTimeMillis();
         boolean doubleClick = r.code().equals(this.selectedCode) && now - this.lastRowClickMs < DOUBLE_CLICK_MS;
         this.selectedCode = r.code();
@@ -766,12 +766,15 @@ public class RoomListScreen extends Screen {
     /** 접속 화면의 부모는 이 화면이다 — 접속 실패·취소·강퇴 화면의 [뒤로]가 검색어·스크롤을 그대로 두고 방 목록으로 돌아온다.
      * 예전엔 부모(바닐라 멀티플레이 화면)를 넘겨서, 실패할 때마다 서버 목록을 거쳐 방 목록을 다시 열어야 했다. */
     private void joinRoom(String code) {
+        // 목록에 있는 방이면 그 마인크래프트 버전을 알려 준다(ViaFabricPlus 대상 버전).
+        String roomVersion = this.filteredRooms.stream().filter(r -> r.code().equalsIgnoreCase(code))
+                .map(PublicRoomBrowser.RoomEntry::version).findFirst().orElse(null);
         //? if >=26.1 {
         /*assert this.minecraft != null;
-        kfc.udp.client.room.RoomJoin.joinRoomByCode(this.minecraft, this, code);
+        kfc.udp.client.room.RoomJoin.joinRoomByCode(this.minecraft, this, code, roomVersion);
         *///?} else {
         assert this.client != null;
-        kfc.udp.client.room.RoomJoin.joinRoomByCode(this.client, this, code);
+        kfc.udp.client.room.RoomJoin.joinRoomByCode(this.client, this, code, roomVersion);
         //?}
     }
 
@@ -798,7 +801,7 @@ public class RoomListScreen extends Screen {
                 break;
             }
         }
-        if (r == null || this.isRemoved(r.code()) || !r.sameVersion()) return false;
+        if (r == null || this.isRemoved(r.code()) || !r.joinable()) return false;
         if (this.checking == null) { // 확인하는 사이 또 눌러도(더블클릭 연타·Enter) 한 번만 들어간다
             this.checkingCode = r.code();
             this.checking = this.browser.checkListed(r.code());
@@ -1309,7 +1312,7 @@ public class RoomListScreen extends Screen {
             boolean hovered = mouseX >= x && mouseX < x + this.cellW && mouseY >= y && mouseY < y + CELL_H;
             boolean closed = this.rowRemoved[i];
             boolean selected = !closed && r.code().equals(this.selectedCode);
-            boolean otherVersion = !r.sameVersion();
+            boolean otherVersion = !r.joinable();
             context.fill(x, y, x + this.cellW, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
             context.outline(x, y, this.cellW, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목 — 닉네임·버전이 핑 막대 왼쪽(첫째 줄 오른쪽)으로 갔으니 둘째 줄을 같이 써서 필요하면 두 줄로 나눈다. 글자 수 제한은 그대로다.
@@ -1327,7 +1330,7 @@ public class RoomListScreen extends Screen {
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
             // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (otherVersion && !closed) { verX = limit - this.font.width(r.version()); limit = verX - COUNT_GAP; }
+            if (!r.sameVersion() && !closed) { verX = limit - this.font.width(r.version()); limit = verX - COUNT_GAP; }
             NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
             int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);
@@ -1357,7 +1360,7 @@ public class RoomListScreen extends Screen {
                     if (RoomRowIcons.overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
                 }
             }
-            if (verX >= 0) context.text(this.font, r.version(), verX, y + LINE2_Y, 0xFFFF5555);
+            if (verX >= 0) context.text(this.font, r.version(), verX, y + LINE2_Y, otherVersion ? 0xFFFF5555 : 0xFFFFAA00);
             // 차단 버튼 — 늘 보인다(예전엔 마우스를 올린 칸·고른 칸에만 보였다). 올리면 밝아진다.
             RoomRowIcons.glyphButton(context, this.font, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
@@ -1381,7 +1384,8 @@ public class RoomListScreen extends Screen {
         } else if (hoveredDiscordOnly >= 0) {
             context.setTooltipForNextFrame(this.font, DISCORD_ONLY_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (this.hoveredOtherVersionRow() >= 0) {
-            context.setTooltipForNextFrame(this.font, OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
+            var other = this.rowRoom[this.hoveredOtherVersionRow()]; // 들어갈 수 있는 하위 버전은 ViaFabricPlus 설정을 알려 준다
+            context.setTooltipForNextFrame(this.font, other.joinable() ? Component.translatable("instant-p2p.room_list.older_version_tooltip", other.version()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
     *///?}
@@ -1418,7 +1422,7 @@ public class RoomListScreen extends Screen {
             boolean hovered = mouseX >= x && mouseX < x + this.cellW && mouseY >= y && mouseY < y + CELL_H;
             boolean closed = this.rowRemoved[i];
             boolean selected = !closed && r.code().equals(this.selectedCode);
-            boolean otherVersion = !r.sameVersion();
+            boolean otherVersion = !r.joinable();
             context.fill(x, y, x + this.cellW, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
             context.drawStrokedRectangle(x, y, this.cellW, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목 — 닉네임·버전이 핑 막대 왼쪽(첫째 줄 오른쪽)으로 갔으니 둘째 줄을 같이 써서 필요하면 두 줄로 나눈다. 글자 수 제한은 그대로다.
@@ -1436,7 +1440,7 @@ public class RoomListScreen extends Screen {
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
             // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (otherVersion && !closed) { verX = limit - this.textRenderer.getWidth(r.version()); limit = verX - COUNT_GAP; }
+            if (!r.sameVersion() && !closed) { verX = limit - this.textRenderer.getWidth(r.version()); limit = verX - COUNT_GAP; }
             NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
             int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);
@@ -1466,7 +1470,7 @@ public class RoomListScreen extends Screen {
                     if (RoomRowIcons.overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
                 }
             }
-            if (verX >= 0) context.drawTextWithShadow(this.textRenderer, r.version(), verX, y + LINE2_Y, 0xFFFF5555);
+            if (verX >= 0) context.drawTextWithShadow(this.textRenderer, r.version(), verX, y + LINE2_Y, otherVersion ? 0xFFFF5555 : 0xFFFFAA00);
             // 차단 버튼 — 늘 보인다(예전엔 마우스를 올린 칸·고른 칸에만 보였다). 올리면 밝아진다.
             RoomRowIcons.glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
@@ -1490,7 +1494,8 @@ public class RoomListScreen extends Screen {
         } else if (hoveredDiscordOnly >= 0) {
             context.drawTooltip(this.textRenderer, DISCORD_ONLY_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (this.hoveredOtherVersionRow() >= 0) {
-            context.drawTooltip(this.textRenderer, OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
+            var other = this.rowRoom[this.hoveredOtherVersionRow()]; // 들어갈 수 있는 하위 버전은 ViaFabricPlus 설정을 알려 준다
+            context.drawTooltip(this.textRenderer, other.joinable() ? Text.translatable("instant-p2p.room_list.older_version_tooltip", other.version()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
     *///?}
@@ -1527,7 +1532,7 @@ public class RoomListScreen extends Screen {
             boolean hovered = mouseX >= x && mouseX < x + this.cellW && mouseY >= y && mouseY < y + CELL_H;
             boolean closed = this.rowRemoved[i];
             boolean selected = !closed && r.code().equals(this.selectedCode);
-            boolean otherVersion = !r.sameVersion();
+            boolean otherVersion = !r.joinable();
             context.fill(x, y, x + this.cellW, y + CELL_H, selected ? ROW_SELECTED_BG_COLOR : ROW_BG_COLOR);
             context.drawBorder(x, y, this.cellW, CELL_H, hovered || selected ? ROW_BORDER_HOVER_COLOR : ROW_BORDER_COLOR);
             // 제목 — 닉네임·버전이 핑 막대 왼쪽(첫째 줄 오른쪽)으로 갔으니 둘째 줄을 같이 써서 필요하면 두 줄로 나눈다. 글자 수 제한은 그대로다.
@@ -1545,7 +1550,7 @@ public class RoomListScreen extends Screen {
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
             // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (otherVersion && !closed) { verX = limit - this.textRenderer.getWidth(r.version()); limit = verX - COUNT_GAP; }
+            if (!r.sameVersion() && !closed) { verX = limit - this.textRenderer.getWidth(r.version()); limit = verX - COUNT_GAP; }
             NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
             int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);
@@ -1575,7 +1580,7 @@ public class RoomListScreen extends Screen {
                     if (RoomRowIcons.overBadge(mouseX, mouseY, dcX, y + LINE2_Y)) hoveredDiscordOnly = i;
                 }
             }
-            if (verX >= 0) context.drawTextWithShadow(this.textRenderer, r.version(), verX, y + LINE2_Y, 0xFFFF5555);
+            if (verX >= 0) context.drawTextWithShadow(this.textRenderer, r.version(), verX, y + LINE2_Y, otherVersion ? 0xFFFF5555 : 0xFFFFAA00);
             // 차단 버튼 — 늘 보인다(예전엔 마우스를 올린 칸·고른 칸에만 보였다). 올리면 밝아진다.
             RoomRowIcons.glyphButton(context, this.textRenderer, "❌", bx, by, 0xFFFF5555, hoveredBlock == i);
         }
@@ -1599,7 +1604,8 @@ public class RoomListScreen extends Screen {
         } else if (hoveredDiscordOnly >= 0) {
             context.drawTooltip(this.textRenderer, DISCORD_ONLY_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (this.hoveredOtherVersionRow() >= 0) {
-            context.drawTooltip(this.textRenderer, OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
+            var other = this.rowRoom[this.hoveredOtherVersionRow()]; // 들어갈 수 있는 하위 버전은 ViaFabricPlus 설정을 알려 준다
+            context.drawTooltip(this.textRenderer, other.joinable() ? Text.translatable("instant-p2p.room_list.older_version_tooltip", other.version()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
     //?}

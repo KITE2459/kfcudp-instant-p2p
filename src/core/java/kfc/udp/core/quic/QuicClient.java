@@ -260,14 +260,19 @@ public final class QuicClient {
     /** 마크 연결이 끝나면 터널도 닫는다 — 한 번만(펌프는 방향마다 부른다). */
     private final AtomicBoolean closing = new AtomicBoolean();
 
+    /** 지금 터널을 타고 있는 마크 접속 수. */
+    private final java.util.concurrent.atomic.AtomicInteger active = new java.util.concurrent.atomic.AtomicInteger();
+
     /**
-     * 마크가 서버를 나가면 터널(QUIC 연결·중계 할당·PING)을 닫는다. 예전엔 닫지 않아서 다음 접속이나
+     * 마지막 마크 접속이 끝나면 터널(QUIC 연결·중계 할당·PING)을 닫는다. 예전엔 닫지 않아서 다음 접속이나
      * 게임 종료 때까지 방장과의 연결과 coturn allocation 을 붙잡고 있었다(40분 남은 사례가 있었다).
      */
     private void closeSoon() {
         if (!closing.compareAndSet(false, true)) return;
         Thread t = new Thread(() -> {
             try { Thread.sleep(CLOSE_AFTER_MS); } catch (InterruptedException ignored) {}
+            // 그 사이 새 접속이 왔으면 닫지 않는다 — ViaFabricPlus 자동 감지는 버전을 묻는 접속을 먼저 열고 닫은 뒤 게임 접속을 연다.
+            if (active.get() > 0) { closing.set(false); return; }
             LOG.debug("[quic-client] 마크 연결이 끝나 터널을 닫는다");
             close();
         }, "quic-client-close-soon");
@@ -277,12 +282,17 @@ public final class QuicClient {
 
     /** 연결은 한 번만 세우고 이후 TCP 접속은 스트림만 새로 연다 — QUIC이 다중화를 해 준다. */
     private void serve(Socket tcp) {
+        active.incrementAndGet();
+        AtomicBoolean ended = new AtomicBoolean(); // 끝남 알림은 방향마다 와서 접속당 한 번만 센다
         try {
             QuicClientConnection conn = ensureConnected();
             QuicStream stream = conn.createStream(true);
             stream.getOutputStream().write(ticket); // 표 없는 스트림은 방장이 연결째 끊는다
-            QuicPump.wire(tcp, stream.getInputStream(), stream.getOutputStream(), "client", this::closeSoon);
+            QuicPump.wire(tcp, stream.getInputStream(), stream.getOutputStream(), "client", () -> {
+                if (ended.compareAndSet(false, true) && active.decrementAndGet() == 0) closeSoon();
+            });
         } catch (Exception e) {
+            if (ended.compareAndSet(false, true)) active.decrementAndGet();
             LOG.warn("[quic-client] 연결 실패: {}", e.getMessage() != null ? e.getMessage() : e.toString());
             refuseLogin(tcp, e.getMessage() != null ? e.getMessage() : kfc.udp.core.Core.env().t("err.handshake"));
         }

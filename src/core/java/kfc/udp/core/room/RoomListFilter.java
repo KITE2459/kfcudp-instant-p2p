@@ -40,7 +40,7 @@ public final class RoomListFilter {
         P2PConfig.BroadcastFilter broadcast = P2PConfig.getBroadcastFilter();
         return all.stream()
                 .filter(r -> seesAll || P2PConfig.roomVisible(r.channel(), r.channelAnd(), mine, mineAnd, myStreamer))
-                .filter(r -> !hideOtherVersions || r.sameVersion())
+                .filter(r -> !hideOtherVersions || r.joinable())
                 .filter(r -> switch (broadcast) {
                     case ALL -> true;
                     case ALLOWED_ONLY -> P2PConfig.isBroadcastTagged(r.channel());
