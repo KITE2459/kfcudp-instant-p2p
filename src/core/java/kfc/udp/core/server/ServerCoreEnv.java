@@ -72,6 +72,7 @@ final class ServerCoreEnv implements CoreEnv {
     ServerAccount account() { return account; }
 
     @Override public String modVersion() { return platform.modVersion(); }
+    @Override public boolean acceptsNewerClients() { return platform.acceptsNewerClients(); }
     @Override public String mcVersion() { return cfg.mcVersion != null && !cfg.mcVersion.isBlank() ? cfg.mcVersion : platform.mcVersion(); }
     @Override public String signalingUrl() { return cfg.signaling; }
     @Override public String signalingHttpUrl() { return cfg.signalingHttp(); }

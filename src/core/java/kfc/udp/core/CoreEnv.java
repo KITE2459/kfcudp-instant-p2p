@@ -15,6 +15,9 @@ public interface CoreEnv {
     /** 마인크래프트 버전 — 방 목록의 "다른 버전" 표시에 쓴다. */
     String mcVersion();
 
+    /** 방장 쪽에 ViaVersion 이 있어 더 새 마인크래프트 접속자도 받는지 — 공개 방 버전에 {@code +} 를 붙여 알린다(방 목록이 접속 가능으로 본다). */
+    default boolean acceptsNewerClients() { return false; }
+
     // ---- 주소 ----
     /** 시그널링 웹소켓 주소(wss://…). */
     String signalingUrl();

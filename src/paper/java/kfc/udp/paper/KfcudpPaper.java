@@ -223,6 +223,8 @@ public final class KfcudpPaper extends JavaPlugin implements Listener {
 
         @Override public String mcVersion() { return Bukkit.getMinecraftVersion(); }
 
+        @Override public boolean acceptsNewerClients() { return Bukkit.getPluginManager().getPlugin("ViaVersion") != null; }
+
         @Override public Path configDir() { return getDataFolder().toPath(); }
 
         @Override public String defaultTarget() {

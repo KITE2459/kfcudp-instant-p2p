@@ -40,6 +40,12 @@ public class MergeJars {
     /** 공통(main) 소스의 믹스인 설정 — 클라이언트 내장 서버와 전용 서버가 같이 쓴다(client 설정과 따로 로드된다). */
     static final String COMMON_JSON = "instant-p2p.common.mixins.json";
 
+    /**
+     * 빌드 노드 없이 기존 노드의 코드를 그대로 받는 Fabric 버전(새 버전 → 노드 버전). 아직 정식판이 없는 핫픽스를 미리 열어 둔다 —
+     * 정식 출시되면 실제 jar 로 로드를 확인하고, 코드가 달라졌으면 여기서 빼고 노드를 만든다. 26.4.1-rc.1 은 Fabric 이 부르는 후보판 이름.
+     */
+    static final Map<String, String> ALIASES = Map.of("26.4.1", "26.4", "26.4.1-rc.1", "26.4");
+
     record Variant(String mc, Map<String, byte[]> entries, String mixinJson, String refmapName, String commonJson, String commonRefmap) {}
 
     public static void main(String[] args) throws Exception {
@@ -74,7 +80,10 @@ public class MergeJars {
         for (List<Variant> members : groups.values()) {
             String g = "g" + n++;
             Variant v = members.get(0);
-            for (Variant m : members) map.setProperty(m.mc(), g);
+            for (Variant m : members) {
+                map.setProperty(m.mc(), g);
+                ALIASES.forEach((alias, node) -> { if (node.equals(m.mc())) map.setProperty(alias, g); });
+            }
             map.setProperty(g + ".mixins", String.join(",", list(v.mixinJson(), "client")));
             map.setProperty(g + ".common", String.join(",", list(v.commonJson(), "mixins")));   // 양쪽(클라이언트·전용 서버)에서 로드
             map.setProperty(g + ".server", String.join(",", list(v.commonJson(), "server")));   // 전용 서버에서만 로드
@@ -359,7 +368,9 @@ public class MergeJars {
         }
         for (String c : commonConfigs) mixins.append(",\n\t\t\"").append(c).append("\""); // 환경 제한 없음 — 서버용은 MixinSelectCommon 이 거른다
         mixins.append("\n\t]");
-        String mcs = String.join(", ", variants.stream().map(v -> "\"" + v.mc() + "\"").toList());
+        List<String> versions = new ArrayList<>(variants.stream().map(Variant::mc).toList());
+        ALIASES.keySet().stream().sorted().filter(a -> versions.contains(ALIASES.get(a))).forEach(versions::add);
+        String mcs = String.join(", ", versions.stream().map(v -> "\"" + v + "\"").toList());
         return json
                 .replace("\"kfc.udp.client.KfcudpClient\"", "\"kfc.udp.merged.Entry\"")
                 .replace("\"kfc.udp.server.KfcudpServer\"", "\"kfc.udp.merged.ServerEntry\"")

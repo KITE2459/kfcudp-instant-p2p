@@ -37,4 +37,11 @@ class JoinableRoomTest {
         assertFalse(joinable("999.0"));
         assertFalse(joinable(""));
     }
+
+    @Test
+    void 방장이_ViaVersion이면_변환기_없이도_들어간다() {
+        assertTrue(joinable("1.0+"));
+        assertTrue(joinable(P2PConfig.MC_VERSION + "+"));
+        assertFalse(joinable("999.0+"));
+    }
 }

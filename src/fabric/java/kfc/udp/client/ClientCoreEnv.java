@@ -61,6 +61,7 @@ public final class ClientCoreEnv implements CoreEnv {
 
     @Override public String modVersion() { return P2PConfig.MOD_VERSION; }
     @Override public String mcVersion() { return P2PConfig.MC_VERSION; }
+    @Override public boolean acceptsNewerClients() { return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("viaversion").isPresent(); }
     @Override public String signalingUrl() { return P2PConfig.SIGNALING_URL; }
     @Override public String signalingHttpUrl() { return P2PConfig.SIGNALING_HTTP_URL; }
     @Override public String stunUrl() { return P2PConfig.STUN_URL; }

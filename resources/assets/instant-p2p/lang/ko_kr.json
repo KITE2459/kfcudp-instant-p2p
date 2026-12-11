@@ -119,6 +119,7 @@
   "instant-p2p.chzzk_link.linked": "%s 님의 채널 · 팔로워 %s명",
   "instant-p2p.room_list.hide_other_versions": "다른 버전 숨기기",
   "instant-p2p.room_list.server_list_first": "멀티플레이를 열면 서버 목록부터 보기",
+  "instant-p2p.room_list.via_host_tooltip": "낮은 버전 방 — 방장이 ViaVersion 을 써서 바로 접속할 수 있습니다 (%s)",
   "instant-p2p.room_list.older_version_tooltip": "낮은 버전 방 — ViaFabricPlus로 %s에 맞춰 접속합니다",
   "instant-p2p.room_list.other_version_tooltip": "버전이 달라 입장 불가",
   "instant-p2p.room_list.broadcast_filter.all": "전체 방",

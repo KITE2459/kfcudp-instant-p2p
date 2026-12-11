@@ -52,10 +52,21 @@ public final class PublicRoomBrowser {
                              int currentPlayers, int maxPlayers, String version, String hostUuid,
                              String bannedHashes, long hostRttMs, long openedAtMs, boolean official, boolean discordOnly) {
         // official·discordOnly 는 서버가 계산해 붙인다(official = 방장이 warden 에서 고른 디스코드 역할로 인증됨 — 방 목록의 Maker 표시, discordOnly = 그 방의 랑데부 acl) — 공지 내용이 아니다.
-        /** 목록에서 누를 수 있는 방인지 — 같은 마인크래프트 버전이거나, {@link #joinsOlder} 이고 방이 더 낮은 버전이다. 아니면 회색으로 뜨고 들어갈 수 없다. */
+        /** 방장의 마인크래프트 버전 — 공지의 {@code +}(ViaVersion) 표시를 뗀 것. */
+        public String baseVersion() {
+            return acceptsNewer() ? version.substring(0, version.length() - 1) : version;
+        }
+
+        /** 방장 쪽에 ViaVersion 이 있어 더 새 버전 접속자도 받는 방. */
+        public boolean acceptsNewer() {
+            return version.endsWith("+");
+        }
+
+        /** 목록에서 누를 수 있는 방인지 — 같은 마인크래프트 버전이거나, 방이 더 낮은 버전인데 방장이 받아 주거나({@link #acceptsNewer})
+         * 내 쪽에 변환기가 있다({@link #joinsOlder}). 아니면 회색으로 뜨고 들어갈 수 없다. */
         public boolean joinable() {
-            return sameVersion() || joinsOlder && !version.isBlank()
-                    && kfc.udp.core.signaling.ModVersionCheck.compare(version, P2PConfig.MC_VERSION) < 0;
+            return sameVersion() || (acceptsNewer() || joinsOlder) && !baseVersion().isBlank()
+                    && kfc.udp.core.signaling.ModVersionCheck.compare(baseVersion(), P2PConfig.MC_VERSION) < 0;
         }
 
         /** 내 마인크래프트 버전과 같은 방인지. 모드
@@ -64,7 +75,7 @@ public final class PublicRoomBrowser {
          * 걷어냄 — 전송 중 빈 문자열이 되는 버그까지 겹쳐서 "로비는 통과했는데 화면엔 다르다고
          * 뜨는" 모순이 있었다). */
         public boolean sameVersion() {
-            return P2PConfig.MC_VERSION.equals(version);
+            return P2PConfig.MC_VERSION.equals(baseVersion());
         }
 
         /** 내 RTT + 방장 RTT(둘 다 시그널링 서버까지), 아직 모르면 -1 — SignalingRtt 클래스 주석 참고. */
@@ -360,7 +371,7 @@ public final class PublicRoomBrowser {
             case DISALLOWED_ONLY -> q.append("&bc=not");
             default -> { }
         }
-        if (P2PConfig.isHideOtherVersions()) q.append("&mc=").append(URLEncoder.encode(P2PConfig.MC_VERSION, StandardCharsets.UTF_8));
+        // 「다른 버전 숨기기」는 화면(RoomListFilter)에서만 거른다 — 서버의 mc= 는 글자가 똑같은 방만 남겨 들어갈 수 있는 낮은 버전 방까지 빠진다.
         return q.toString();
     }
 

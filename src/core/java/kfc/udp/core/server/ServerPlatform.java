@@ -12,6 +12,9 @@ public interface ServerPlatform {
 
     String mcVersion();
 
+    /** ViaVersion 플러그인·모드가 있는지({@code CoreEnv.acceptsNewerClients}). 프록시는 이미 가장 새 버전을 알리므로 기본값 그대로 둔다. */
+    default boolean acceptsNewerClients() { return false; }
+
     /** 설정 파일을 두는 폴더(config/instant-p2p 같은 곳). */
     Path configDir();
 
