@@ -1,5 +1,6 @@
 package kfc.udp.client.gui;
 
+import kfc.udp.client.gui.room.MultiplayerTabs;
 import kfc.udp.client.gui.room.RoomListScreen;
 import kfc.udp.client.gui.room.RoomWizardScreen;
 import kfc.udp.client.gui.safety.SafetyWarningScreen;
@@ -97,6 +98,11 @@ public abstract class DocScreen extends Screen {
     /** 아래 버튼 줄 — 매 프레임 부르므로 상태가 바뀌면 다음 프레임에 바로 반영된다. */
     protected abstract List<Btn> buttons();
 
+    /** 머리의 탭 줄(두 개) — 있으면 제목 대신 멀티플레이 화면과 같은 탭을 그린다. active 가 false 인 탭이 지금 보는 탭이다(눌리지 않는다). */
+    protected List<Btn> tabs() {
+        return List.of();
+    }
+
     /** 제목 아래 한 줄(진행 상황·오류). 없으면 빈 문자열. */
     protected String status() {
         return "";
@@ -141,7 +147,8 @@ public abstract class DocScreen extends Screen {
 
     private void drawAll(Gfx g, int mx, int my) {
         this.hits.clear();
-        int top = HEAD_H, bottom = this.height - FOOT_H, sbW = RoomListScreen.SCROLLBAR_W;
+        List<Btn> tabs = this.tabs();
+        int top = tabs.isEmpty() ? HEAD_H : MultiplayerTabs.BOTTOM, bottom = this.height - FOOT_H, sbW = RoomListScreen.SCROLLBAR_W;
         int avail = this.width - 2 * SIDE - SB_GAP - sbW;
         boolean toc = avail - TOC_W - TOC_GAP >= MIN_COL_W;
         int colW = Math.max(40, Math.min(MAX_COL_W, avail - (toc ? TOC_W + TOC_GAP : 0)));
@@ -197,7 +204,14 @@ public abstract class DocScreen extends Screen {
         // 머리 — 제목, 상태 줄이 있으면 제목을 올리고 그 아래에 노랗게
         String title = tr(this.titleKey);
         String status = this.status();
-        if (status.isEmpty()) {
+        if (!tabs.isEmpty()) {
+            // 탭 줄이 제목 자리 — 그림은 drawTabs(멀티플레이 화면의 탭과 같은 것), 여기서는 누를 자리만
+            for (int i = 0; i < tabs.size(); i++) {
+                Btn t = tabs.get(i);
+                int tx = MultiplayerTabs.tabX(this.width, i), tw = MultiplayerTabs.tabWidth(this.width);
+                if (t.active()) this.hits.add(new Hit(tx, MultiplayerTabs.TAB_Y, tx + tw, MultiplayerTabs.BOTTOM, t.action()));
+            }
+        } else if (status.isEmpty()) {
             g.text(title, (this.width - this.textW(title)) / 2, (HEAD_H - 9) / 2, C_FG);
         } else {
             g.text(title, (this.width - this.textW(title)) / 2, 6, C_FG);
@@ -293,6 +307,9 @@ public abstract class DocScreen extends Screen {
         super.extractRenderState(context, mouseX, mouseY, deltaTicks);
     //?}
         this.drawAll(new Gfx(context, this.font, Objects.requireNonNull(this.minecraft).level != null), mouseX, mouseY);
+        List<Btn> tabs = this.tabs(); // 본문 위 구분선을 탭이 덮게 마지막에
+        if (tabs.size() == 2) MultiplayerTabs.render(context, this.font, this.width, mouseX, mouseY,
+                Component.literal(tabs.get(0).label()), Component.literal(tabs.get(1).label()), !tabs.get(0).active());
     }
 
     @Override
@@ -336,6 +353,9 @@ public abstract class DocScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
         this.drawAll(new Gfx(context, this.textRenderer, Objects.requireNonNull(this.client).world != null), mouseX, mouseY);
+        List<Btn> tabs = this.tabs();
+        if (tabs.size() == 2) MultiplayerTabs.render(context, this.textRenderer, this.width, mouseX, mouseY,
+                Text.literal(tabs.get(0).label()), Text.literal(tabs.get(1).label()), !tabs.get(0).active());
     }
 
     @Override

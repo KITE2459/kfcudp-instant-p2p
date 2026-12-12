@@ -2,6 +2,7 @@ package kfc.udp.client.gui.consent;
 
 import kfc.udp.client.gui.DocScreen;
 import kfc.udp.client.gui.safety.SafetyWarningScreen;
+import kfc.udp.core.update.ReleaseNotes;
 
 //? if >=26.1 {
 /*import net.minecraft.client.gui.screens.Screen;
@@ -30,12 +31,27 @@ public class TermsScreen extends DocScreen {
     private static final Logger LOG = LoggerFactory.getLogger("instant-p2p-terms");
     private static final Pattern FILE_CODE = Pattern.compile("[a-z]{2,3}_[a-z]{2,3}");
 
-    private final boolean fromConsent;
+    private final Screen parent;
+    private final boolean fromConsent, history;
+
+    private TermsScreen(Screen parent, boolean fromConsent, boolean history) {
+        super("instant-p2p.terms.title", parent, history ? ReleaseNotes.markdown(ReleaseNotes.bundled()) : load());
+        this.parent = parent;
+        this.fromConsent = fromConsent;
+        this.history = history;
+    }
 
     /** @param fromConsent 동의 창에서 열었으면 true — 아래 버튼이 [돌아가기]가 된다 */
     public TermsScreen(Screen parent, boolean fromConsent) {
-        super("instant-p2p.terms.title", parent, load());
-        this.fromConsent = fromConsent;
+        this(parent, fromConsent, false);
+    }
+
+    // 탭 — 약관 전문 / 업데이트 내역(jar 안 changelog.json, 지금 버전까지). 갈아타도 [완료]·Esc 는 처음 연 화면으로 돌아간다.
+    @Override
+    protected List<Btn> tabs() {
+        Runnable swap = () -> SafetyWarningScreen.open(new TermsScreen(this.parent, this.fromConsent, !this.history));
+        return List.of(new Btn(tr("instant-p2p.terms.tab_terms"), this.history, swap),
+                new Btn(tr("instant-p2p.terms.tab_history"), !this.history, swap));
     }
 
     /** 다른 화면이 버전 걱정 없이 여는 입구 — [완료]/[돌아가기]·Esc 는 parent 로 돌아간다(parent 의 상태는 그대로다). */

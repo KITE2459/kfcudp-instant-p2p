@@ -56,6 +56,15 @@ public final class MultiplayerTabs {
         return roundUpToEven((screenWidth - tabW(screenWidth) * TAB_COUNT) / 2);
     }
 
+    /** {@code i} 번째 탭(0 = 왼쪽)의 왼쪽 x 와 폭 — 직접 클릭을 판정하는 화면(약관 화면)이 쓴다. */
+    public static int tabX(int screenWidth, int i) {
+        return left(screenWidth) + i * tabW(screenWidth);
+    }
+
+    public static int tabWidth(int screenWidth) {
+        return tabW(screenWidth);
+    }
+
     private static boolean hit(int x, int w, int mouseX, int mouseY) {
         return mouseX >= x && mouseX < x + w && mouseY >= TAB_Y && mouseY < TAB_Y + TAB_H;
     }
@@ -87,10 +96,15 @@ public final class MultiplayerTabs {
     // 구분선은 화면 폭 전체에 깔고 탭이 그 위를 덮는다 — 바닐라 서버 목록도 같은 줄에 전체 폭 구분선을 그리므로
     // 두 탭 화면이 똑같이 보인다(바닐라 탭 줄은 탭 양옆에만 그리지만 탭 그림이 그 자리를 덮어 결과는 같다).
     public static void render(GuiGraphicsExtractor context, Font font, int screenWidth, int mouseX, int mouseY, boolean customRoomsSelected) {
+        render(context, font, screenWidth, mouseX, mouseY, CUSTOM_ROOMS_TEXT, SERVERS_TEXT, customRoomsSelected);
+    }
+
+    // 같은 모양의 탭 두 개를 다른 글자로 — 약관 화면의 [규칙·약관 | 업데이트 내역].
+    public static void render(GuiGraphicsExtractor context, Font font, int screenWidth, int mouseX, int mouseY, Component leftLabel, Component rightLabel, boolean leftSelected) {
         int x = left(screenWidth), w = tabW(screenWidth);
         GuiDraw.drawTexture(context, HEADER_SEPARATOR, 0, TAB_Y + TAB_H - 2, screenWidth, 2, 32, 2);
-        drawTab(context, font, CUSTOM_ROOMS_TEXT, x, w, customRoomsSelected, mouseX, mouseY);
-        drawTab(context, font, SERVERS_TEXT, x + w, w, !customRoomsSelected, mouseX, mouseY);
+        drawTab(context, font, leftLabel, x, w, leftSelected, mouseX, mouseY);
+        drawTab(context, font, rightLabel, x + w, w, !leftSelected, mouseX, mouseY);
     }
 
     private static void drawTab(GuiGraphicsExtractor context, Font font, Component label, int x, int w, boolean selected, int mouseX, int mouseY) {
@@ -119,10 +133,14 @@ public final class MultiplayerTabs {
 
     // 구분선을 화면 폭 전체에 까는 이유는 26.1 분기 주석 참고.
     public static void render(DrawContext context, TextRenderer font, int screenWidth, int mouseX, int mouseY, boolean customRoomsSelected) {
+        render(context, font, screenWidth, mouseX, mouseY, CUSTOM_ROOMS_TEXT, SERVERS_TEXT, customRoomsSelected);
+    }
+
+    public static void render(DrawContext context, TextRenderer font, int screenWidth, int mouseX, int mouseY, Text leftLabel, Text rightLabel, boolean leftSelected) {
         int x = left(screenWidth), w = tabW(screenWidth);
         GuiDraw.drawTexture(context, HEADER_SEPARATOR, 0, TAB_Y + TAB_H - 2, screenWidth, 2, 32, 2);
-        drawTab(context, font, CUSTOM_ROOMS_TEXT, x, w, customRoomsSelected, mouseX, mouseY);
-        drawTab(context, font, SERVERS_TEXT, x + w, w, !customRoomsSelected, mouseX, mouseY);
+        drawTab(context, font, leftLabel, x, w, leftSelected, mouseX, mouseY);
+        drawTab(context, font, rightLabel, x + w, w, !leftSelected, mouseX, mouseY);
     }
 
     private static void drawTab(DrawContext context, TextRenderer font, Text label, int x, int w, boolean selected, int mouseX, int mouseY) {
