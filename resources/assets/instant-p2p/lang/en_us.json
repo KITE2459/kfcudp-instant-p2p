@@ -224,6 +224,8 @@
   "instant-p2p.msg.clienttick_warn": "§eNote: the p2p.ctick scoreboard is reported by each player's mod and can be forged — do not use it for rewards or limits.",
   "instant-p2p.msg.host_failed": "§cFailed to start host",
   "instant-p2p.msg.host_need_premium": "§cOnly verified (premium) accounts can open a room",
+  "instant-p2p.auth.relogin_title": "Account check failed",
+  "instant-p2p.auth.relogin_body": "Close the game and log in again in your launcher",
   "instant-p2p.msg.host_relogin": "§cAccount check failed §f— make sure you own the game, then log out and back in from your launcher and restart",
   "instant-p2p.msg.host_mojang_down": "§cCould not reach Mojang's authentication server §f— try again shortly",
   "instant-p2p.msg.host_server_error": "§cThe P2P server has a problem §f— try again shortly",

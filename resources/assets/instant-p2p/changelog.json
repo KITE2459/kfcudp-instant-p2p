@@ -15,7 +15,8 @@
         "**더 낮은 버전 방 접속**: [ViaFabricPlus](Fabric)를 함께 깔면 방 목록에서 더 낮은 마인크래프트 버전의 방도 누를 수 있습니다(목록에서 들어가면 대상 버전이 자동으로 맞춰지고, 초대코드로 들어갈 때는 ViaFabricPlus의 자동 감지를 켜 두세요).",
         "**방장이 ViaVersion을 쓰면** 더 새 버전 접속자가 아무것도 깔지 않아도 방 목록에서 바로 들어옵니다(Fabric 방장은 ViaVersion과 ViaFabric, Paper 서버는 ViaVersion 플러그인).",
         "**\"유니코드 글꼴 강제\"를 켜도** ❌ ⚠ ⚡ ⛏ 아이콘이 가늘게 바뀌지 않고 원래 모양으로 보입니다(게임의 다른 곳에 나오는 이 네 글자도 같습니다).",
-        "**약관 화면에 \"업데이트 내역\" 탭**이 생겼습니다. 지난 버전들의 변경 내용을 게임 안에서 볼 수 있습니다."
+        "**약관 화면에 \"업데이트 내역\" 탭**이 생겼습니다. 지난 버전들의 변경 내용을 게임 안에서 볼 수 있습니다.",
+        "**계정 확인에 실패하면** 곧바로 되풀이해 묻지 않고, 다시 로그인하라는 알림을 띄웁니다. 만료된 로그인으로 켜 둔 게임이 서버에서 10분 차단되어 방 목록까지 안 열리던 문제를 고쳤습니다."
       ],
       "en": [
         "**Servers with more than one Velocity proxy** now show the right player count in the public room list. Each backend (Paper or Fabric server) tells the proxy how many players are really on it, and the proxy adds them up per backend. Both the backend and the proxy need this version.",
@@ -29,7 +30,8 @@
         "**Joining older versions**: with [ViaFabricPlus] (Fabric) installed, rooms on older Minecraft versions can be clicked in the room list (joining from the list sets the target version for you; for invite codes, turn on Auto Detect in ViaFabricPlus).",
         "**When the host runs ViaVersion**, players on newer versions can join from the room list with nothing extra installed (Fabric hosts need ViaVersion and ViaFabric; Paper servers need the ViaVersion plugin).",
         "**With \"Force Unicode Font\" on**, the ❌ ⚠ ⚡ ⛏ icons now keep their normal look (this also applies to those four characters elsewhere in the game).",
-        "**The terms screen has a new \"Update history\" tab** showing what changed in past versions."
+        "**The terms screen has a new \"Update history\" tab** showing what changed in past versions.",
+        "**When the account check fails**, the mod no longer retries right away and tells you to log in again. This fixes games left running with an expired login getting blocked by the server for 10 minutes, so even the room list would not load."
       ]
     },
     {

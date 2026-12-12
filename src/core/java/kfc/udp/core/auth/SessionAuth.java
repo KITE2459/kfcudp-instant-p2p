@@ -2,6 +2,7 @@ package kfc.udp.core.auth;
 
 import kfc.udp.core.AuthProvider;
 import kfc.udp.core.signaling.SignalingMsg;
+import kfc.udp.core.Core;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -12,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -55,6 +57,15 @@ public final class SessionAuth implements AuthProvider {
 
     private volatile String token;
     private volatile long expiresAtMs;
+
+    /**
+     * 확인에 실패한 뒤 다시 묻기까지 — 바로 다시 물으면 서버가 401 을 벌점으로 세어 그 주소를 10분 막고, 방 목록까지 안 열린다
+     * (만료된 로그인으로 게임을 켜 둔 사람이 30초에 15번 물어 막혔다). 거절은 다시 로그인해야 풀리므로 길게, 닿지 못한 것은 짧게.
+     */
+    private static final long RETRY_REJECTED_MS = 5 * 60 * 1000L, RETRY_UNREACHABLE_MS = 30 * 1000L;
+    private long retryAtMs;
+    /** 실패한 때의 로그인 토큰 — 계정을 다시 로그인하면(값이 바뀌면) 기다리지 않는다. */
+    private String failedSession;
     /** 마지막 실패 이유 — 방을 못 올릴 때 사용자에게 보여줄 값. null 이면 문제 없음. */
     private volatile String lastError;
     /** 마지막 실패의 종류 — 방 열기 안내문을 고르는 데 쓴다({@code HostNotices}). relogin/mojang/server/network/blocked, 모르거나 문제 없으면 null. */
@@ -121,7 +132,8 @@ public final class SessionAuth implements AuthProvider {
         String[] c = turn;
         if (c != null && System.currentTimeMillis() < turnReuseUntilMs) return c;
         try {
-            ensureToken(); // 실패해도 부른다 — 인증을 안 쓰는 서버면 토큰 없이도 준다
+            // 토큰이 없어도 부른다(인증을 안 쓰는 서버면 그냥 준다). 확인에 실패한 상태면 부르지 않는다 — 401 벌점만 쌓인다.
+            if (ensureToken() == null && lastError != null) return null;
             HttpResponse<String> res = get(withToken(httpUrl.get() + "/api/v1/turn/credentials"));
             if (res.statusCode() != 200) {
                 LOG.warn("[auth] 중계 계정을 못 받았다(HTTP {}) — 중계 없이 진행한다{}", res.statusCode(),
@@ -179,8 +191,25 @@ public final class SessionAuth implements AuthProvider {
     public synchronized String ensureToken() {
         String t = token;
         if (t != null && System.currentTimeMillis() < expiresAtMs - RENEW_BEFORE_MS) return t;
+        if (System.currentTimeMillis() < retryAtMs && Objects.equals(failedSession, session.accessToken())) return null;
 
         failure = null;
+        lastError = null;
+        String fresh = fetchToken();
+        if (fresh != null || lastError == null) { // lastError 없음 = 서버가 인증을 쓰지 않는다
+            retryAtMs = 0;
+            return fresh;
+        }
+        boolean unreachable = "network".equals(failure) || "mojang".equals(failure) || "server".equals(failure);
+        retryAtMs = System.currentTimeMillis() + (unreachable ? RETRY_UNREACHABLE_MS : RETRY_REJECTED_MS);
+        failedSession = session.accessToken();
+        if (!unreachable && !"blocked".equals(failure)) {
+            Core.env().runOnGameThread(() -> Core.env().toast("instant-p2p.auth.relogin_title", "instant-p2p.auth.relogin_body"));
+        }
+        return null;
+    }
+
+    private String fetchToken() {
         try {
             String challenge = fetchChallenge();
             if (challenge == null) return null;
