@@ -23,7 +23,7 @@ if [ "$ROLE" = neo-guest ]; then
   neo_dir; write_settings $R/config/instant-p2p "$DEFAULT_SET"
   NL=$R/logs/latest.log; sleep 8
   [ -n "$CODE" ] && neo_run -PrunDir=run -PdevName=$GUESTN "-PvmArgs=-Xmx1200M -Dkfcudp.dev.auto=roomjoin:$CODE -XX:-UseBASE64Intrinsics"
-  for i in $(seq 1 100); do has "$HL" "KITE2459Player4.*joined the game" && break; sleep 3; done; sleep 8
+  for i in $(seq 1 100); do has "$HL" "KITE2459Player4.*joined the game|KITE2459Player4.*lost connection" && break; sleep 3; done; sleep 8
   mkdir -p /tmp/e2e-logs; cp "$HL" /tmp/e2e-logs/neo-$V-$ROLE-host.log; cp $NL /tmp/e2e-logs/neo-$V-$ROLE-neo.log
   check "NeoForge 접속자가 방 칸을 눌러 들어옴" has "$HL" "KITE2459Player4.*joined the game"
   check "NeoForge 쪽 오류 없음" lacks "$NL" "NoClassDefFound|NullPointer|ClassCast|AbstractMethod|IllegalAccess|InvalidInjection|Mixin.*(fail|error)|FATAL|방 칸 누르기 실패"
@@ -42,7 +42,7 @@ else
   if [ -n "$CODE" ]; then
     sleep 8
     start_guest $V $V -Dkfcudp.dev.auto=roomjoin:$CODE
-    for i in $(seq 1 100); do has "$NL" "KITE2459Player4.*joined the game" && break; sleep 3; done; sleep 8
+    for i in $(seq 1 100); do has "$NL" "KITE2459Player4.*joined the game|KITE2459Player4.*lost connection" && break; sleep 3; done; sleep 8 # 끊겼으면 더 안 기다린다
     mkdir -p /tmp/e2e-logs; cp $NL /tmp/e2e-logs/neo-$V-$ROLE-neo.log; cp "$GL" /tmp/e2e-logs/neo-$V-$ROLE-fabric.log
     check "Fabric 접속자가 NeoForge 방에 들어옴" has "$NL" "KITE2459Player4.*joined the game"
     check "NeoForge 방 목록 인원 2" want 2 45

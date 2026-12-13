@@ -29,9 +29,8 @@ public final class ServerProbe {
         if (!java.nio.file.Files.exists(file)) {
             ServerConfig c = ServerConfig.load(file);
             c.offlineName = offline;
-            c.publicRoom = pub;
-            c.title = pub ? "probe-server" : "";
             c.save(file);
+            java.nio.file.Files.writeString(dir.resolve("room.json"), "{\"publicRoom\":" + pub + ",\"title\":\"" + (pub ? "probe-server" : "") + "\"}");
         }
 
         ServerPlatform platform = new ServerPlatform() {

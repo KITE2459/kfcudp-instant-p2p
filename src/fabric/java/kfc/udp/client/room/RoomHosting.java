@@ -428,6 +428,9 @@ public final class RoomHosting {
         // 스팸 걱정 없이 디바운스 없이 바로 반영한다 — 예전엔 인원 변경과 같은
         // 디바운스(최대 5초) 경로를 타서 제목은 즉시 바뀌는데 정원만 늦게(또는
         // 그 사이 또 바뀌면 아예 안) 반영되는 것처럼 보였다.
+        // 다음에 방을 만들 때의 처음 값(제목을 기본 이름으로 채우기 전의 값을 남긴다)
+        kfc.udp.core.config.P2PConfig.setLastRoom(new kfc.udp.core.config.P2PConfig.LastRoom(publicRoom, title, maxPlayers,
+                kfc.udp.core.room.WizardForm.MODES.get(gameMode.ordinal()), allowCheats));
         title = titleOrDefault(publicRoom, title, client.player.getName().getString());
         // 채널도 제목/정원과 마찬가지로 "적용" 버튼 전용 경로로만 여기 들어오므로
         // 스팸 걱정 없이 바로 반영한다 — 예전엔 채널만 바뀐 경우를 안 쳐서, 초대 코드를
@@ -548,6 +551,9 @@ public final class RoomHosting {
         // 스팸 걱정 없이 디바운스 없이 바로 반영한다 — 예전엔 인원 변경과 같은
         // 디바운스(최대 5초) 경로를 타서 제목은 즉시 바뀌는데 정원만 늦게(또는
         // 그 사이 또 바뀌면 아예 안) 반영되는 것처럼 보였다.
+        // 다음에 방을 만들 때의 처음 값(제목을 기본 이름으로 채우기 전의 값을 남긴다)
+        kfc.udp.core.config.P2PConfig.setLastRoom(new kfc.udp.core.config.P2PConfig.LastRoom(publicRoom, title, maxPlayers,
+                kfc.udp.core.room.WizardForm.MODES.get(gameMode.ordinal()), allowCheats));
         title = titleOrDefault(publicRoom, title, client.player.getName().getString());
         // 채널도 제목/정원과 마찬가지로 "적용" 버튼 전용 경로로만 여기 들어오므로
         // 스팸 걱정 없이 바로 반영한다 — 예전엔 채널만 바뀐 경우를 안 쳐서, 초대 코드를

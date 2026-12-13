@@ -7,4 +7,4 @@ description: Open this server's port as a fixed invite-code P2P tunnel (no port 
 commands:
   p2p:
     description: Instant P2P tunnel control (console only)
-    usage: /p2p status|reload|regenerate|login|logout|consent [accept]|ipban <player>|ipunban <tag>|iplist|clienttick follow|vanilla
+    usage: /p2p status|open|close|reload|regenerate|login|logout|consent [accept]|ipban <player>|ipunban <tag>|iplist|clienttick follow|vanilla

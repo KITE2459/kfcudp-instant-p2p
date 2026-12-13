@@ -92,7 +92,9 @@ final class ClientBridge {
     private static void onScreenRender(ScreenEvent.Render.Post e) {
         var ev = ScreenEvents.existingAfterExtract(e.getScreen());
         if (ev == null) return;
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*for (var l : ev.listeners) l.afterExtract(e.getScreen(), e.getGuiGraphics()); // 26.4: 마우스 위치는 그리기 도구가 갖고 있다
+        *///?} elif >=26.1 {
         /*for (var l : ev.listeners) l.afterExtract(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY(), e.getPartialTick());
         *///?} else {
         for (var l : ev.listeners) l.afterRender(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY(), e.getPartialTick());

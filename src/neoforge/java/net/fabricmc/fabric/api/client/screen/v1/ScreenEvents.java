@@ -30,7 +30,9 @@ public final class ScreenEvents {
 
     public interface AfterInit { void afterInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight); }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*public interface AfterExtract { void afterExtract(Screen screen, GuiGraphicsExtractor context); }
+    *///?} elif >=26.1 {
     /*public interface AfterExtract { void afterExtract(Screen screen, GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta); }
     *///?} else {
     public interface AfterExtract { void afterRender(Screen screen, GuiGraphics context, int mouseX, int mouseY, float tickDelta); }

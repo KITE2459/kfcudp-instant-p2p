@@ -73,7 +73,7 @@ MODVER=$(sed -n 's/^mod\.version *= *"\(.*\)".*/\1/p' "$ROOT/stonecutter.propert
 DEFAULT_SET='{"lastSeenVersion":"'$MODVER'","broadcastJoinWarningDismissed":true,"capacityBypassWarningDismissed":true}'
 guest_settings() { GUEST_SET=$2; }
 host_settings() { HOST_SET=$2; }
-write_settings() { mkdir -p "$1"; echo "$2" > "$1/settings.json"; }
+write_settings() { mkdir -p "$1"; rm -f "$1/room.json"; echo "$2" > "$1/settings.json"; } # room.json 은 settings.json 에서 다시 옮겨진다
 # 서버 로그에서 이 시험 중 찍힌 줄: srvlog <몇 분 전부터> <정규식>
 srvlog() { $SSH "sudo journalctl -u mc-signaling-test --since '$1 min ago' --no-pager 2>/dev/null | grep -aE '$2'"; }
 # 테스트 서버 roles.json 의 supporter 에 접속자 닉네임의 오프라인 UUID 를 잠깐 넣는다(정원 특권 시험). restore_server 가 같이 되돌린다.

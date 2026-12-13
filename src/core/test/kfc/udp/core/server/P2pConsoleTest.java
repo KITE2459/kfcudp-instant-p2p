@@ -17,6 +17,7 @@ class P2pConsoleTest {
         @Override public List<String> status() { calls.add("status"); return List.of("열림"); }
         @Override public void start() throws Exception { calls.add("start"); if (failStart) throw new Exception("포트 사용 중"); }
         @Override public void stop() { calls.add("stop"); }
+        @Override public List<String> setOpen(boolean on) { calls.add("open:" + on); return List.of(on ? "열림" : "닫힘"); }
         @Override public String regenerateCode() { calls.add("regenerate"); return "ABC123"; }
         @Override public List<String> loginStart() { calls.add("login"); return List.of("코드 입력"); }
         @Override public List<String> logout() { calls.add("logout"); return List.of("로그아웃"); }
@@ -77,6 +78,17 @@ class P2pConsoleTest {
         Fake f = new Fake();
         f.failStart = true;
         assertEquals(List.of("다시 열지 못했다: 포트 사용 중"), run(f, "reload").lines);
+    }
+
+    @Test
+    void 열고_닫기() {
+        Fake f = new Fake();
+        assertEquals(List.of("닫힘"), run(f, "close").lines);
+        Out out = run(f, "open");
+        assertEquals(List.of("열림"), out.lines);
+        assertEquals(1, out.asyncJobs);
+        assertEquals(List.of("open:false", "open:true"), f.calls);
+        assertTrue(P2pConsole.SUBS.containsAll(List.of("open", "close")));
     }
 
     @Test

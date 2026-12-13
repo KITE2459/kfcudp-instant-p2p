@@ -21,9 +21,9 @@ public final class P2pConsole {
     }
 
     /** 탭 완성 후보. */
-    public static final List<String> SUBS = List.of("status", "reload", "regenerate", "login", "logout", "consent", "ipban", "ipunban", "iplist");
+    public static final List<String> SUBS = List.of("status", "open", "close", "reload", "regenerate", "login", "logout", "consent", "ipban", "ipunban", "iplist");
 
-    private static final String USAGE = "사용법: p2p status|reload|regenerate|login|logout|consent [accept]|ipban <이름>|ipunban <태그>|iplist";
+    private static final String USAGE = "사용법: p2p status|reload|open|close|regenerate|login|logout|consent [accept]|ipban <이름>|ipunban <태그>|iplist";
 
     /** @param statusDecor status 답에 덧붙일 말(프록시 뒤 안내 등) — 없으면 그대로 */
     public static void run(P2pService svc, String[] args, Out out, UnaryOperator<List<String>> statusDecor) {
@@ -47,6 +47,8 @@ public final class P2pConsole {
                     return List.of("바꾸지 못했다: " + e.getMessage());
                 }
             });
+            case "open" -> out.async(() -> svc.setOpen(true));
+            case "close" -> out.async(() -> svc.setOpen(false));
             case "login" -> out.reply(svc.loginStart());
             case "logout" -> out.async(svc::logout);
             case "consent" -> {

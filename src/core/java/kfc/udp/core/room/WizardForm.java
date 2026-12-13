@@ -22,6 +22,9 @@ public final class WizardForm {
 
     public record Streamer(String name, String id) { }
 
+    /** 게임 모드 번호 순서(바닐라 GameMode 의 순서와 같다). */
+    public static final List<String> MODES = List.of("survival", "creative", "adventure", "spectator");
+
     /** 확인 단계의 한 줄 — {@code target} 은 그 줄을 누르면 돌아갈 단계. */
     public record SumRow(String label, String value, Step target) { }
 
@@ -34,15 +37,16 @@ public final class WizardForm {
             {"instant-p2p.discord_only", "instant-p2p.discord_only_tooltip"},
     };
 
-    public boolean publicRoom = false;
-    public String title = "";
+    private final P2PConfig.LastRoom last = P2PConfig.lastRoom();
+    public boolean publicRoom = last.publicRoom();
+    public String title = last.title();
     public final List<String> tags = new ArrayList<>(P2PConfig.getChannels());
     public boolean tagsAnd = P2PConfig.isChannelAnd();
     public final List<Streamer> streamers = new ArrayList<>();
-    public int mode = 2; // 게임 모드 번호: 0 서바이벌 · 1 크리에이티브 · 2 모험(기본) · 3 관전
-    public int maxPlayers = 8;
-    public String maxText = "8";
-    public boolean allowCheats = false;
+    public int mode = Math.max(0, MODES.indexOf(last.gameMode())); // 게임 모드 번호: 0 서바이벌 · 1 크리에이티브 · 2 모험(기본) · 3 관전
+    public int maxPlayers = HostRoom.parseMaxPlayers(String.valueOf(last.maxPlayers())) > 0 ? last.maxPlayers() : 8;
+    public String maxText = String.valueOf(maxPlayers);
+    public boolean allowCheats = last.allowCheats();
     public boolean forceRelay = P2PConfig.isRelayOnly();
     public boolean allowBroadcast = P2PConfig.isAllowBroadcast();
     public boolean approvalGate = P2PConfig.isApprovalGate();
@@ -172,6 +176,7 @@ public final class WizardForm {
         P2PConfig.setAllowBroadcast(this.allowBroadcast);
         P2PConfig.setApprovalGate(this.approvalGate);
         P2PConfig.setDiscordOnly(this.discordOnly);
+        P2PConfig.setLastRoom(new P2PConfig.LastRoom(this.publicRoom, this.title.trim(), this.maxPlayers, MODES.get(this.mode), this.allowCheats));
     }
 
     /** 방을 열 때 넘길 제목 — 초대 코드 방이면 null. */

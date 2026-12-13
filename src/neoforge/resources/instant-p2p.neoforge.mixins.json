@@ -6,7 +6,10 @@
   "mixins": [
     "ChatBroadcastMixin",
     "ServerLoginMixin",
-    "PrepareSpawnThreadMixin"
+    "PrepareSpawnThreadMixin",
+    "CommandPermissionMixin",
+    "ParseContextMixin",
+    "NetworkFilterRaceMixin"
   ],
   "client": [
     "ScreenInvoker"

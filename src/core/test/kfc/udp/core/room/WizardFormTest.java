@@ -121,4 +121,24 @@ class WizardFormTest {
         f.title = "  새 제목 ";
         assertEquals("새 제목", f.titleOrNull());
     }
+
+    @Test
+    void 방을_열_때_고른_값이_다음_마법사의_처음_값이_된다() {
+        WizardForm f = new WizardForm();
+        f.publicRoom = true;
+        f.title = " 우리 방 ";
+        f.maxPlayers = 20;
+        f.mode = 0;
+        f.applyToConfig();
+        WizardForm next = new WizardForm();
+        assertTrue(next.publicRoom);
+        assertEquals("우리 방", next.title);
+        assertEquals("20", next.maxText);
+        assertEquals(0, next.mode);
+        next.publicRoom = false;
+        next.title = "";
+        next.applyToConfig();
+        assertEquals("우리 방", new WizardForm().title); // 초대 코드 방을 열어도 공개 방 제목은 남는다
+        P2PConfig.setLastRoom(new P2PConfig.LastRoom(false, "", 8, "adventure", false));
+    }
 }

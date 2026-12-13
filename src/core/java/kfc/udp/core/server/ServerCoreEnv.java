@@ -60,6 +60,7 @@ final class ServerCoreEnv implements CoreEnv {
             @Override public void authRejected() { auth.invalidate(); }
             @Override public String clientInfo() { return ServerCoreEnv.this.clientInfo(); }
             @Override public String roomInfo() { return ServerCoreEnv.this.roomInfo(); }
+            @Override public String roomAcl() { return cfg.aclJson(); }
             @Override public void onSignaling(boolean up, String reason) {
                 platform.log(up ? "INFO" : "WARN", up ? "시그널링 연결 복구" : "시그널링 연결 끊김: " + reason);
             }
@@ -109,7 +110,7 @@ final class ServerCoreEnv implements CoreEnv {
 
     @Override public PublicRoomEnv publicRoom() {
         return new PublicRoomEnv() {
-            @Override public String announcedChannel() { return cfg.channel; }
+            @Override public String announcedChannel() { return cfg.announcedChannel(); }
             @Override public boolean channelAnd() { return cfg.channelAnd; }
             @Override public String bannedPlayerHashes(String roomCode) { return ""; }
         };
@@ -123,7 +124,7 @@ final class ServerCoreEnv implements CoreEnv {
         o.addProperty("max", cfg.maxPlayers > 0 ? cfg.maxPlayers : platform.maxPlayers());
         JsonObject opts = new JsonObject();
         opts.addProperty("cheats", false);
-        opts.addProperty("broadcast", false);
+        opts.addProperty("broadcast", cfg.allowBroadcast);
         opts.addProperty("relay_forced", false);
         opts.addProperty("signed", platform.signedChatEnforced());
         o.add("opts", opts);

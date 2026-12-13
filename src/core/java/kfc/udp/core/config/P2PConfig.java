@@ -10,8 +10,6 @@ import com.google.gson.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
@@ -108,6 +106,52 @@ public final class P2PConfig {
     private static final Path SETTINGS_FILE  = CONFIG_DIR.resolve("settings.json");
     /** 이번에 켜기 전부터 settings.json 이 있었는지 — 처음 깔 사람과 올라온 사람을 가른다(달라진 점 화면). 다른 설정이 파일을 만들기 전에 잰다. */
     private static final boolean HAD_SETTINGS = Files.exists(SETTINGS_FILE);
+
+    /**
+     * 방 설정 파일 — 서버 어댑터도 같은 모양의 파일을 읽는다({@code ServerConfig}), 그대로 복사해 쓸 수 있게 방에 관한 값만 둔다.
+     * 1.8 까지는 settings.json 에 있던 값이라 파일이 없으면 옮겨 온다(옛 값은 되돌아갈 때를 위해 남긴다).
+     */
+    private static final Path ROOM_FILE = CONFIG_DIR.resolve("room.json");
+    static { migrateRoomFile(); }
+
+    private static void migrateRoomFile() {
+        JsonObject old = readSettingsFile();
+        if (old == null || Files.exists(ROOM_FILE)) return;
+        updateRoomFile(room -> {
+            for (String key : new String[] {"channels", "channelAnd", "streamerChannel", "allowBroadcast", "discordOnly", "approvalGate"}) {
+                if (old.has(key)) room.add(key, old.get(key));
+            }
+        });
+    }
+
+    /** 마지막으로 연 방의 값 — 방 만들기 마법사의 처음 값. */
+    public record LastRoom(boolean publicRoom, String title, int maxPlayers, String gameMode, boolean allowCheats) { }
+
+    public static LastRoom lastRoom() {
+        JsonObject o = readRoomFile();
+        LastRoom d = new LastRoom(false, "", 8, "adventure", false);
+        if (o == null) return d;
+        try {
+            return new LastRoom(o.has("publicRoom") && o.get("publicRoom").getAsBoolean(),
+                    o.has("title") ? o.get("title").getAsString() : d.title(),
+                    o.has("maxPlayers") ? o.get("maxPlayers").getAsInt() : d.maxPlayers(),
+                    o.has("gameMode") ? o.get("gameMode").getAsString() : d.gameMode(),
+                    o.has("allowCheats") && o.get("allowCheats").getAsBoolean());
+        } catch (RuntimeException e) {
+            return d; // 손으로 고치다 틀린 값
+        }
+    }
+
+    /** 방을 열거나 설정을 적용할 때. 초대 코드 방이면 앞서 쓴 공개 방 제목을 남긴다. */
+    public static void setLastRoom(LastRoom r) {
+        updateRoomFile(o -> {
+            o.addProperty("publicRoom", r.publicRoom());
+            if (r.publicRoom()) o.addProperty("title", r.title());
+            o.addProperty("maxPlayers", r.maxPlayers());
+            o.addProperty("gameMode", r.gameMode());
+            o.addProperty("allowCheats", r.allowCheats());
+        });
+    }
 
     /**
      * <b>TURN 전용(relay-only) 스위치.</b>
@@ -326,11 +370,11 @@ public final class P2PConfig {
     public static void setApprovalGate(boolean value) {
         if (approvalGate == value) return;
         approvalGate = value;
-        updateSettingsFile(o -> o.addProperty("approvalGate", value));
+        updateRoomFile(o -> o.addProperty("approvalGate", value));
     }
 
     private static boolean loadApprovalGate() {
-        JsonObject o = readSettingsFile();
+        JsonObject o = readRoomFile();
         return o != null && o.has("approvalGate") && o.get("approvalGate").getAsBoolean();
     }
 
@@ -345,11 +389,11 @@ public final class P2PConfig {
     public static void setDiscordOnly(boolean value) {
         if (discordOnly == value) return;
         discordOnly = value;
-        updateSettingsFile(o -> o.addProperty("discordOnly", value));
+        updateRoomFile(o -> o.addProperty("discordOnly", value));
     }
 
     private static boolean loadDiscordOnly() {
-        JsonObject o = readSettingsFile();
+        JsonObject o = readRoomFile();
         return o != null && o.has("discordOnly") && o.get("discordOnly").getAsBoolean();
     }
 
@@ -362,11 +406,11 @@ public final class P2PConfig {
     public static void setAllowBroadcast(boolean value) {
         if (allowBroadcast == value) return;
         allowBroadcast = value;
-        updateSettingsFile(o -> o.addProperty("allowBroadcast", value));
+        updateRoomFile(o -> o.addProperty("allowBroadcast", value));
     }
 
     private static boolean loadAllowBroadcast() {
-        JsonObject o = readSettingsFile();
+        JsonObject o = readRoomFile();
         return o != null && o.has("allowBroadcast") && o.get("allowBroadcast").getAsBoolean();
     }
 
@@ -459,11 +503,11 @@ public final class P2PConfig {
         List<String> v = parseStreamerChannels(text);
         if (v.equals(streamerChannels)) return;
         streamerChannels = v;
-        updateSettingsFile(o -> o.addProperty("streamerChannel", String.join(",", v)));
+        updateRoomFile(o -> o.addProperty("streamerChannel", String.join(",", v)));
     }
 
     private static List<String> loadStreamerChannels() {
-        JsonObject o = readSettingsFile();
+        JsonObject o = readRoomFile();
         return parseStreamerChannels(o == null || !o.has("streamerChannel") ? null : o.get("streamerChannel").getAsString());
     }
 
@@ -532,25 +576,41 @@ public final class P2PConfig {
      * 늘면서 실제로 부딫힐 수 있어 여기서 고쳤다.
      */
     private static void updateSettingsFile(java.util.function.Consumer<JsonObject> mutate) {
+        updateFile(SETTINGS_FILE, mutate);
+    }
+
+    private static void updateRoomFile(java.util.function.Consumer<JsonObject> mutate) {
+        updateFile(ROOM_FILE, mutate);
+    }
+
+    private static void updateFile(Path file, java.util.function.Consumer<JsonObject> mutate) {
         try {
             Files.createDirectories(CONFIG_DIR);
-            JsonObject o = readSettingsFile();
+            JsonObject o = readFile(file);
             if (o == null) o = new JsonObject();
             mutate.accept(o);
-            try (Writer w = new FileWriter(SETTINGS_FILE.toFile())) {
+            try (Writer w = Files.newBufferedWriter(file)) { // UTF-8 — 방 제목·태그의 한글
                 GSON.toJson(o, w);
             }
         } catch (Exception e) {
-            LOG.warn("[instant-p2p] settings save failed: {}", e.getMessage());
+            LOG.warn("[instant-p2p] {} save failed: {}", file.getFileName(), e.getMessage());
         }
     }
 
     private static JsonObject readSettingsFile() {
-        if (!Files.exists(SETTINGS_FILE)) return null;
-        try (Reader r = new FileReader(SETTINGS_FILE.toFile())) {
+        return readFile(SETTINGS_FILE);
+    }
+
+    private static JsonObject readRoomFile() {
+        return readFile(ROOM_FILE);
+    }
+
+    private static JsonObject readFile(Path file) {
+        if (!Files.exists(file)) return null;
+        try (Reader r = Files.newBufferedReader(file)) {
             return GSON.fromJson(r, JsonObject.class);
         } catch (Exception e) {
-            LOG.warn("[instant-p2p] settings load failed: {}", e.getMessage());
+            LOG.warn("[instant-p2p] {} load failed: {}", file.getFileName(), e.getMessage());
             return null;
         }
     }
@@ -607,7 +667,7 @@ public final class P2PConfig {
     public static void setChannelAnd(boolean value) {
         if (channelAnd == value) return;
         channelAnd = value;
-        updateSettingsFile(o -> o.addProperty("channelAnd", value));
+        updateRoomFile(o -> o.addProperty("channelAnd", value));
     }
 
     /** 채널 개수 상한 — 채널마다 lobby에 접속(방장 1개, 구경꾼 샤드 수만큼)하므로 소켓 수를 묶어 둔다. */
@@ -636,7 +696,7 @@ public final class P2PConfig {
         List<String> parsed = parseChannels(text);
         if (parsed.equals(channels)) return;
         channels = parsed;
-        updateSettingsFile(o -> o.addProperty("channels", String.join(",", parsed)));
+        updateRoomFile(o -> o.addProperty("channels", String.join(",", parsed)));
     }
 
     /** 규칙을 적용한 "실제 채널" 목록 — or면 적은 채널 하나하나가 각각 채널이고, and면 전부를 묶은 채널 하나다
@@ -665,12 +725,12 @@ public final class P2PConfig {
     private static final char AND_SEPARATOR = '\u001F';
 
     private static List<String> loadChannels() {
-        JsonObject o = readSettingsFile();
+        JsonObject o = readRoomFile();
         return parseChannels(o == null || !o.has("channels") ? null : o.get("channels").getAsString());
     }
 
     private static boolean loadChannelAnd() {
-        JsonObject o = readSettingsFile();
+        JsonObject o = readRoomFile();
         return o != null && o.has("channelAnd") && o.get("channelAnd").getAsBoolean();
     }
 

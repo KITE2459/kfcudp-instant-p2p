@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * 터널은 <b>프록시 하나</b>가 연다 — 그 뒤의 서버들에는 이 모드를 설치하지 않거나 설정의 {@code enabled} 를 끈다(한 네트워크에서 터널을 여는 곳은 한 곳).
  * 공개 방 목록의 인원수는 프록시에 실제 접속해 있는 사람 수다. 설정은 {@code plugins/instant-p2p/p2p-server.json}, 명령은 콘솔 전용이다
- * ({@code p2p status|reload|regenerate|login|logout|consent}).
+ * ({@code p2p status|open|close|reload|regenerate|login|logout|consent}).
  */
 public final class KfcudpVelocity {
 

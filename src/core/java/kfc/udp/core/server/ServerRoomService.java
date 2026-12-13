@@ -150,6 +150,21 @@ public final class ServerRoomService implements P2pService {
         }
     }
 
+    @Override
+    public synchronized List<String> setOpen(boolean on) {
+        if (backend) return List.of("프록시 뒤 서버라서 방은 프록시가 연다 — 프록시(Velocity)의 콘솔에서 한다");
+        if (!on) {
+            stop();
+            return List.of("방을 닫았다 — p2p open 으로 다시 연다(서버를 다시 켜면 자동으로 열린다)");
+        }
+        try {
+            start();
+            return status();
+        } catch (Exception e) {
+            return List.of("열지 못했다: " + e.getMessage());
+        }
+    }
+
     /** 새 초대 코드로 바꿔 다시 연다 — 옛 코드는 바로 닫힌다. */
     public synchronized String regenerateCode() throws Exception {
         boolean was = running;
@@ -186,6 +201,8 @@ public final class ServerRoomService implements P2pService {
         out.add("초대 코드: " + c.inviteCode);
         out.add("이어 주는 곳: " + (c.target != null && !c.target.isBlank() ? c.target : platform.defaultTarget()));
         out.add("공개 방: " + (c.publicRoom ? "예 — " + c.title : "아니오"));
+        out.add("방송 허용: " + (c.allowBroadcast ? "예" : "아니오") + " · 디스코드 인증자만: " + (c.discordOnly ? "예" : "아니오")
+                + (c.streamerChannel == null || c.streamerChannel.isBlank() ? "" : " · 스트리머: " + c.streamerChannel));
         out.add("계정: " + accountLine(c));
         out.add("접속 중: " + platform.onlinePlayers());
         return out;

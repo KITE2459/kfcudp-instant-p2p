@@ -10,6 +10,9 @@ public interface P2pService {
 
     void stop();
 
+    /** {@code p2p open|close} — 이번 실행 동안만 방을 열거나 닫는다. 서버를 켤 때는 설정의 enabled 만 본다(닫은 것은 남지 않는다). */
+    List<String> setOpen(boolean on);
+
     String regenerateCode() throws Exception;
 
     List<String> loginStart();
