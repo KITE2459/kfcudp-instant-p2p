@@ -66,3 +66,6 @@ branches/
 # minor/ 로 옮긴 소스 — 위 *.md · gradle.* 규칙에 걸리지만 올려야 하는 파일
 !/README.md
 !/gradle.properties
+
+# client 저장소는 full 과 서버 소스 말고는 같아야 한다
+!README.md

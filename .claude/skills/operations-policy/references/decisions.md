@@ -145,6 +145,10 @@ Owner decisions for the Claude-API detection agent of D5 (design draft: `temp-do
   2026-11-20 (host event log kind `chat`, whisper bodies in `cmd`; public and invite rooms, 꼴드 2026-11-20; AI windows
   public only) together with the short terms/consent wording (terms 5-1/5-3, `public_consent.p1`). Not built: the
   production worker (only the local test kit `server/ai-worker/`), the ML model.
+- Later (agent-observed 2026-12-09): the worker runs on test and production in claude mode (shadow) since mid-November. The ML
+  prefilter was built on 2026-12-09 (`server/ai-worker/prefilter.py`) from the production export: of 669 flags, 424 were rules
+  now left to hosts and 88 of the 104 operator "no" labels were on those; no operator "ok" label existed yet. It is not
+  switched on: the sample rate and the graduation bar are still open (`open-decisions.md`, "Raised 2026-11-14").
 
 ## Public-room rules discussion (2026-11-11, 꼴드)
 Owner decisions from organizing the public-room terms and rules. Items 1-3 of that discussion are recorded above under
@@ -191,6 +195,34 @@ D4, D5, D6 and D11.
 - 2026-11-22 (owner, coding session): the Discord-role room mark is a separate `Maker` tag, not a fifth grade. It is shown only
   next to the public room title in the room list ("Maker 등급 유저가 만든 공방"), never on players, and grants no powers. Code
   today: `gui/room/RoomListScreen` draws it from the server's `official` row flag (warden `/설정 공식역할` picks the role).
+
+## Brokerage principle - problems inside a room stay in the room (2026-12-09, owner in a coding session, goldfrosch account)
+The owner's aim: "서버 내부에서 일어난 문제는 욬만해서는 서버 내에서 해결하고 공방은 중개 플랫폼임을 더 확실하게". Four
+choices were picked from the agent's recommended options:
+- Platform scope: operators act directly only on crimes, the public-list and for-profit rules, and abuse of the service.
+  Terms 3-1 (rules 1-11): child-targeted sexual approaches, exploitation material, drugs, scams and illegal or cash
+  trading, threats/stalking/doxxing, impersonating operators, service abuse (bots, floods, load), ban evasion,
+  disabling logs or consent, deliberate false reports, Minecraft EULA. Section 4 (titles, for-profit, hate incitement,
+  public-room restriction) stays with operators because the public list is theirs.
+- Inside the room the host decides. Terms 3-2 (rules 12-16): harassment, griefing and stream disruption,
+  impersonating other players, chat spam, the broadcast setting, cheats. Operators point such reports to the host and do
+  not act; the same act is handled under 3-1 when it is a crime. Repeated harassment across several rooms was offered
+  as a platform case and not chosen.
+- Cheats (rule 16): handled by the room's host. Exception: when the same account is caught again and again in several
+  rooms, operators may give a global ban (a person decides; there is no cheat detection and no threshold).
+- Host powers: a host's kick or ban in their own room is the host's call; operators take no appeals against it. Only
+  use for crimes (doxxing, threats, sexual exploitation) is a platform matter, under 3-1. This replaces the old rule 13
+  "abuse of powers to harass".
+- AI detection: the operator queue covers the platform scope only (see "AI pre-detection"). The rule book drops
+  B1 (verbal harassment), B2 (griefing), A1 (spam) and P3 (covert streaming); B3 narrows to hate incitement in public
+  rooms and B4 to impersonating operators.
+- Training data: the production AI export (`GET /api/v1/ai/export`, pseudonymised, public rooms only, up to 30 days)
+  may be used to evaluate and train the in-house filter; the file stays under `server/local/` and is deleted within 30
+  days, like the training excerpts.
+- Code today: terms v1.1 (`resources/` and `minor/` copies) carry 3-1/3-2. The consent page already says "유저끼리 생긴
+  문제는 책임지지 않아요" and nothing collected changed, so `ConsentStore.REV` was not bumped. Not changed yet: the
+  in-mod report screen still offers "성희롱·괴롭힘" and "행위 괴롭힘" and sends them to operators like every other
+  category, and the server triages them the same way (`open-decisions.md`, "Raised 2026-12-09").
 
 ## Grade metrics (2026-11-23..24, 꼴드)
 - 2026-11-23: a certain user grade will use DAU and the maximum number of concurrent players. Condition 1: on any one day, 10 or

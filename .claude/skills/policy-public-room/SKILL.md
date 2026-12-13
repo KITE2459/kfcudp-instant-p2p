@@ -45,6 +45,10 @@ Decided in the meeting of 2026-10-25..11-04. Rooms in code: skills `signaling-cl
   in every room, invite rooms included; the draft's "allow private settlement" was not adopted. Invite rooms are
   still handled only on report.
 - **Hate incitement (꼴드 2026-11-15):** banned in public rooms only. General chat profanity stays flexible (D6).
+- **Brokerage principle (2026-12-09):** the public list is a brokerage platform. In every room, operators act only on
+  crimes and service abuse (terms 3-1) plus the public-room rules of section 4; harassment, griefing, spam, cheats and
+  the host's own kicks/bans are the host's (3-2). Cheats get a global ban only when one account is caught in several
+  rooms. The AI rule book follows the same scope. Details: `operations-policy/references/decisions.md`.
 - Never present a user report as an automatic sanction; reports are signals for the admin (AGENTS.md).
 
 ## Code today

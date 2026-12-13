@@ -37,7 +37,7 @@ Look a feature up in `references/features.md` before changing it: it lists the m
    one copy per version — change every copy, including the commented-out ones.
 5. **After moving or renaming Java files** compile `:1.21`, `:1.21.5`, `:1.21.11` and `:26.3` (`compileFabricJava`),
    then `./gradlew build` for the merged jar (skill `stonecutter-build`).
-6. **Server folder** (`server/`, private repo only):
+6. **Server folder** (`server/`, full repo only):
 
    | Path | Holds |
    |---|---|
@@ -69,5 +69,5 @@ Look a feature up in `references/features.md` before changing it: it lists the m
    `server/local/releases/<version>` only on success; an existing version is never rebuilt) and published with
    `server/tools/publish-mod.sh test|prod <folder>` (prod only takes the exact release the test server is advertising; neither env may overwrite the
    advertised version with a different hash). `NO_RESTART=1` uploads the jar and places the new `version.json`/`client-policy.json` without restarting (the server reads them only at start; the owner restarts later; it refuses to overwrite the jar of the version the server is currently advertising).
-10. **Public/private boundary:** `server/`, `.github/workflows/server-deploy.yml` and `.github/workflows/mod-publish.yml` are gitignored for the public repo; everything under
+10. **Client/full boundary** (the two repos differ only here): `server/`, `.github/workflows/server-deploy.yml` and `.github/workflows/mod-publish.yml` are gitignored for the client repo; everything under
     `server/` reaches only the full repo.

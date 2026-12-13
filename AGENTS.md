@@ -23,10 +23,10 @@ History: until 1.2.3 the transport was WebRTC (`dev.onvoid.webrtc`, ~31MB of bun
 ## Language and conventions
 
 - Comments and commit messages are written in **Korean**. Match that.
-- `.gitignore` ignores `*.md`, `.claude/` and `server/` because the main developer's working folder also holds the
-  **public** repo, which shares this file. `AGENTS.md`, `.agents/skills/` and `.claude/skills/` are the exceptions and are
-  tracked (in the public repo too). The full repo is synced from that folder by `server/tools/gitfull.sh` (an INCLUDE
-  allowlist) - add any new top-level path there.
+- **Two repos, one working folder**: **client** (`.git`) and **full** (`.git-full`, `server/tools/gitfull.sh`, an INCLUDE
+  allowlist - add any new top-level path there). They must stay **in sync**: the only difference is the relay server source
+  (`server/`, `server-deploy.yml`, `mod-publish.yml`). Commit and push both, then `server/tools/gitfull.sh check`.
+  `.gitignore` (client) ignores `*.md`, `.claude/`, `server/`; a new tracked document needs a `!` exception there.
 - **Where code goes** follows skill `project-structure`: mod code in its feature package, mixins in `mixin/<area>/`, server scripts
   in `server/ops/` (they run on the server) or `server/tools/` (they run on a PC or in CI). When a feature's files change, update its
   feature map (`.agents/skills/project-structure/references/features.md`) in the same commit.
@@ -162,7 +162,7 @@ The merged jar carries `core` once; only the per-platform code is duplicated per
   anything that matters is enforced on the server. Reports/anomalies are signals for the admin, never automatic sanctions.
 - Signaling input is untrusted: `Candidate.parse` is the trust boundary; never parse signaling JSON with substring tricks.
 - The jar contains **no TURN credentials**; they come from the server with a Mojang-verified token.
-- `server/` (Go server, deploy scripts) is gitignored for the public repo and reaches only the private full repo through
+- `server/` (Go server, deploy scripts) is gitignored for the client repo and reaches only the full repo through
   `gitfull.sh`. Datasets and reference sources (`ref/`, coturn, villas copies) — all kept under `server/local/` — trained model
   files (`triage-*.json`) and keys never go into any repo (`gitfull.sh` EXCLUDE list).
 - Admin web page: never use `innerHTML`; keep the strict CSP. Do not propose Tailscale/VPN for admin access (it is a public website).

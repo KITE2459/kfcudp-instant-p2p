@@ -30,6 +30,10 @@ human decision. Do not copy draft numbers (SLA hours, retention days, sanction l
 
 ## Decided principles
 
+- Brokerage platform (2026-12-09): the mod and the public list connect players and rooms; order inside a room is the
+  host's. Operators act only on crimes, the public-list/for-profit rules and service abuse (terms 3-1 and section 4);
+  harassment, griefing, spam, cheats and a host's own kicks/bans are the host's (3-2). `references/decisions.md`,
+  "Brokerage principle".
 - Users and clients are not trusted. Reports and anomalies are signals for the admin; user reports never sanction or
   delist anything by themselves. The automatic actions that exist are listed in `references/enforced-today.md`.
 - No real-time human monitoring to punish people (D4); activity is logged (D3).

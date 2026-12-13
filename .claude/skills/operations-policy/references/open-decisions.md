@@ -61,6 +61,12 @@ section 5 (Q), review B and review C section 7.
 - 2026-11-15, 꼴드, while writing the player rules: Q09 (cash trading banned in every room, `decisions.md` D11)
   and hate incitement (banned in public rooms only, D6).
 
+## Raised 2026-12-09 (brokerage principle)
+- The in-mod report screen: whether "성희롱·괴롭힘" and "행위 괴롭힘" reports should first tell the reporter to contact
+  the host, go to the host, or leave the operator queue (client and server change; 카이트 for the server side).
+- How hosts learn about 3-2 reports at all: nothing sends a report to the room's host today.
+- How "caught again and again in several rooms" is shown for a cheat global ban (hosts' reports, Discord, evidence).
+
 ## Raised 2026-11-14 (AI pre-detection)
 - Per-rule precision bar for turning alerts on after shadow mode.
 - Hourly or daily batch as the starting cadence; which machine hosts the worker.

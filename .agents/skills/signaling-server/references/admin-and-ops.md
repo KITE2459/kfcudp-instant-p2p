@@ -58,7 +58,10 @@ become `whisper` lines with `to` = the recipient's alias (`?` for a name not in 
 so no raw nickname leaks). Each window starts with up to 20 `ctx:true` lines from the previous half window (30 min) so a
 conversation across the hour boundary keeps its start; a stretch with only such lines makes no window, and a flag whose evidence
 is only ctx lines is rejected. People become P1 (host), P2...; nickname tokens in text become the same aliases and PII is masked by
-`piiMask` (`triage_pii.go`, same rules as `piiHits`). Window IDs are `w` + HMAC(`<config-dir>/ai-window.key`, code|hour)[:12 bytes]:
+`piiMask` (`triage_pii.go`, same rules as `piiHits`). Since 2026-12-09 a digit match glued to an ASCII letter or a decimal point
+is not PII (UUID/hex fragments, decimal coordinates), and `cmd` lines of coordinate commands without NBT or quotes (`aiCoordOnly`:
+`/tp`, `/fill`, `/setblock` ...) keep their numbers; e-mail, address and links are still masked there. Before this, most masks in
+command lines of the production export were such artefacts and the model read them as "account number shown". Window IDs are `w` + HMAC(`<config-dir>/ai-window.key`, code|hour)[:12 bytes]:
 stable across restarts, no room code, short enough for a Batch API `custom_id`. `POST flags` takes at most 100 per call, validates
 rule (`^[SBPA][1-9][0-9]?$`, the internal public-room rule IDs), severity, confidence, 1-20 cited line numbers and summary, finds
 the window among the last 72 h by recomputing IDs, rebuilds it, rejects a flag whose `hash` no longer matches, and stores the
@@ -73,8 +76,19 @@ shortcut `g i`). Export (`aiexport.go`, 2026-11-21): `GET /api/v1/ai/export?days
 worker's pseudonymised shape, with each window's AI flags and operator labels (evidence re-matched by time and kind). Window IDs
 and room pseudonyms (`R...`) use a fresh random key per export, so they link windows within one file but not to server IDs, room
 codes or other exports; audit `ai-export`. It reads the live server's memory on purpose: a second process on the config dir would
-rewrite the journal on load. Not built yet: the production worker (Batch API, ML filter), the consent revision. Local test kit: `server/ai-worker/` (`worker.py` fake/claude modes, `rules_ko.txt`,
-`scenario.py` seed/check, README with the two test stages); worker state and training excerpts live outside the repo.
+rewrite the journal on load. Worker (`server/ai-worker/`, deployed by `server/tools/deploy-ai-worker.sh test|prod`): `worker.py`
+fake/claude modes, `rules_ko.txt`, `scenario.py` seed/check, README with the test stages; worker state and training excerpts live
+outside the repo. Brokerage scope (2026-12-09): `worker.PLATFORM_RULES` (S1-S5, P1, P2, B3 hate incitement, B4 impersonating
+operators) is the tool's `rule` enum and `clean_flags` drops anything else; B1/B2/A1/P3 are the host's. The server still accepts
+any `^[SBPA]..` ID, so old flags stay readable. Input to Claude (2026-12-09): `window_text` sends one line per record
+(`n HH:MM who[→to] kind [막힘][맥락]: "text"`, server line numbers kept so evidence still matches) and leaves out `OMIT_KINDS`
+(blocks, open, death - B2 evidence, about 46% of window text); a window with no other own line is not sent. Prompt caching works
+(rules + tool = about 3,000 tokens, read from cache within 5 minutes); the uncached part is the window itself. Prefilter (`prefilter.py`): logistic regression on hashed 1-3-gram text features
+trained on the export (`train`), pure-Python scoring on the server; `--filter <ai-filter.json> --sample-rate <r>` sends only
+windows above the threshold plus a hash-chosen sample of the rest, and counts flags from sampled below-threshold windows as
+`sample_misses` per rule in the status (`llm_ratio` = sent/seen). Windows with no title/chat/whisper/sign/book/anvil line always
+score 0. The model file stays under `server/local/` (`FILTER=... SAMPLE=...` on deploy). Not built yet: Batch API, the consent
+revision.
 
 **Test server + role badges:** the mod ignores `/api/v1/roles` unless it carries a valid ed25519 signature, and `roles.json` is looked up relative to the
 service's working dir (not the config dir). the test deploy script therefore copies `SIGNALING_ROLES_SIGN_KEY` from the prod unit (server-side, never

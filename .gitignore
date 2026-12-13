@@ -11,6 +11,11 @@ kartriderpack*
 # 에이전트 안내(AGENTS.md)와 스킬은 저장소에 올린다 — *.md · .claude/ 무시의 예외
 !/AGENTS.md
 !/.agents/skills/**
+# client 저장소는 full 과 서버 소스 말고는 같아야 한다(server/tools/gitfull.sh check) — 문서도 올린다
+!/CLAUDE.md
+!/GUIDE.md
+!/CHANGELOG-1.4.md
+!README.md
 bin
 .claude/*
 !/.claude/skills/
