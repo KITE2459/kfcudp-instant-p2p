@@ -64,6 +64,10 @@ was decided from what was left open. "Code today" points to `enforced-today.md`.
   delisting (server change pending with 카이트).
 - Later owner decision (2026-11-15, 꼴드, while writing the player rules): hate incitement is banned in public
   rooms only; invite rooms are not covered by this rule. General chat profanity stays flexible as above.
+- Later owner decision (2026-12-12, goldfrosch account, rules remake): swearing is banned in public rooms (chat, signs,
+  books), which replaces the flexible handling of chat profanity there. Hate rules widen from incitement to hateful
+  speech, and hateful speech and sexual harassment count in whispers too. Swearing in invite rooms is the host's call.
+  See "Rules remake".
 
 ## D7 - infrastructure (`meeting.md:17`)
 - Decided: P2P relay runs only on our own relay server; early bot attacks are absorbed by capacity; a per-user bandwidth
@@ -185,16 +189,18 @@ D4, D5, D6 and D11.
   (help keep the place safe; operators help too) and the direct bans stay in the rules text only.
 - 2026-11-21 (꼴드): the rules text must tell players to follow the Minecraft EULA and Mojang's usage guidelines.
   We do not accept donations ourselves, but complying with the EULA is the baseline for every room. Code today: terms
-  section 3 rule 15 in `terms/<lang>.txt`; the 4-2 note says the donation ban is a mod rule and EULA compliance is
+  3-1 rule 11 in `terms/<lang>.txt` (section 3 rule 15 before v1.1); the 4-2 note says the donation ban is a mod rule and EULA compliance is
   required separately. The short consent page is unchanged, so `ConsentStore.REV` was not bumped.
 - 2026-11-22 (owner request in a coding session; 꼴드 to confirm the wording): the rules text says hacks, cheat mods,
   macros, auto-clickers, X-ray and similar unfair-advantage tools are allowed only when the host of that room (public or
   invite) permits them, and that using them without permission can lead to a global ban (every room of the mod). Code
-  today: terms section 3 rule 16 in `terms/<lang>.txt`. It is a possible operator action, not an automatic sanction; no
+  today: terms 3-2 rule 17 in `terms/<lang>.txt` (rule 16 before 2.0). It is a possible operator action, not an automatic sanction; no
   cheat detection exists. The short consent page is unchanged, so `ConsentStore.REV` was not bumped.
 - 2026-11-22 (owner, coding session): the Discord-role room mark is a separate `Maker` tag, not a fifth grade. It is shown only
   next to the public room title in the room list ("Maker 등급 유저가 만든 공방"), never on players, and grants no powers. Code
   today: `gui/room/RoomListScreen` draws it from the server's `official` row flag (warden `/설정 공식역할` picks the role).
+  Later (2026-12-12): the title goes to people the operators pick (for example the 1st-place 공방잼 team's representative), has no end date, and is revoked
+  for 3-1/section-4 breaks, a Discord ban or fraud in the event it came from ("Rules remake").
 
 ## Brokerage principle - problems inside a room stay in the room (2026-12-09, owner in a coding session, goldfrosch account)
 The owner's aim: "서버 내부에서 일어난 문제는 욬만해서는 서버 내에서 해결하고 공방은 중개 플랫폼임을 더 확실하게". Four
@@ -219,7 +225,8 @@ choices were picked from the agent's recommended options:
 - Training data: the production AI export (`GET /api/v1/ai/export`, pseudonymised, public rooms only, up to 30 days)
   may be used to evaluate and train the in-house filter; the file stays under `server/local/` and is deleted within 30
   days, like the training excerpts.
-- Code today: terms v1.1 (`resources/` and `minor/` copies) carry 3-1/3-2. The consent page already says "유저끼리 생긴
+- Code today (2026-12-09): terms v1.1 in `resources/` carried 3-1/3-2; terms 2.0 replaced it on 2026-12-12 ("Rules
+  remake"). The `minor/` 1.8.x copy is v1.0 (checked 2026-12-12). The consent page already says "유저끼리 생긴
   문제는 책임지지 않아요" and nothing collected changed, so `ConsentStore.REV` was not bumped. Not changed yet: the
   in-mod report screen still offers "성희롱·괴롭힘" and "행위 괴롭힘" and sends them to operators like every other
   category, and the server triages them the same way (`open-decisions.md`, "Raised 2026-12-09").
@@ -241,3 +248,79 @@ choices were picked from the agent's recommended options:
   grade, nothing is granted automatically.
 - Code today: `roomstats.go` (`GET /api/v1/roomstats`, `roomstats.json`), admin web `#/roomstats` ("공개 방 지표"),
   `p2p-lookup dau` (skill `signaling-server`, references/admin-and-ops.md).
+
+## Rules remake (2026-12-12, owner in a coding session, goldfrosch account)
+The owner asked to remake the mod rules and the Discord rules: public rooms mostly follow their own rules, and only
+common crimes, donations and swearing are platform-wide; the Discord keeps minimal rules plus operator judgment and
+says the rules cannot list every case. Settled through question-tool answers and a comparison page
+(`temp-docs/규정개편_논의안_20261212.md`, local); the owner approved the drafts with "이렇게 진행하자".
+- Terms 2.0, three layers: 3-1 rules operators act on (every room, numbers 1-11 unchanged), section 4 public-room rules
+  (operators), 3-2 room rules (set and handled by the host). Hosts cannot change 3-1 or section 4. A narrow clause closes
+  gaps only inside 3-1 and section 4 ("the examples are not a complete list"); the mod terms have no broad
+  operator-discretion clause, so the brokerage principle holds.
+- Room rules (3-2): defaults the host may change or add to - 12 bullying, 13 griefing and stream disruption,
+  14 impersonating players and spam, 15 the broadcast setting. Fixed rules the host handles but cannot change -
+  16 sexual harassment, 17 cheats (wording unchanged: allowed with the host's permission; a global ban when one account
+  is caught repeatedly in several rooms).
+- Public rooms (4-3): swearing is banned in chat, signs, books and other text several people can see, disguised spellings
+  included; general swearing in whispers is not covered. Hateful speech or incitement and sexual harassment or insults
+  are banned, whispers included. The writer is responsible; the host only for their own text and the room settings.
+  Invite rooms: swearing is the host's call. This replaces D6's flexible chat profanity for public rooms and widens the
+  old 4-3 (hate incitement only).
+- Donation and swearing rules apply to public rooms only; an invite room advertised in public is not treated as a public
+  room (the agent's proposal was not adopted).
+- 3-1 rule 4: trading items or in-game money inside the game is allowed (cash trades stay banned). 3-1 rule 9: chat
+  signatures join what must not be disabled or faked. "Fake room info" (old Discord 공방 규칙 2-3) was dropped, and
+  links in content other than titles are not banned (titles only, as before).
+- 4-4 states what the public-room restriction means: no opening or joining public rooms, invite rooms still allowed
+  (the server `nopublic` sanction).
+- Discord rules, rewritten on the posted 서버 규칙 (2026-11-15) and 공방 규칙 (2026-11-20): section 0 says the rules
+  cannot cover every case, operators judge what is not written by "is it safe and enjoyable for everyone", loophole
+  abuse can be acted on, and repeated judgments become rules; swearing is banned; other servers and games may not be
+  promoted (mentioning them is allowed, promoting this mod's rooms is allowed); donation or for-profit servers may not be
+  promoted whatever the room type (a Discord posting rule, separate from the mod's public-only donation rule); contests
+  are separate events (second round below);
+  sanctions and appeals through #관리자-문의하기, reviewed by a different operator when possible. The Discord 공방 규칙
+  post is a summary of terms 2.0.
+- Maker title: people the operators pick (for example the 1st-place 공방잼 team's representative); no end date; revoked for 3-1/section-4
+  breaks, a Discord ban or fraud in the event it came from. It stays a room tag with no powers (2026-11-22); the Maker role is the warden official role.
+- Code today: terms 2.0 in `resources/assets/instant-p2p/terms/{ko_kr,en_us}.txt` (players see it with the next mod
+  release; nothing collected changed, so `ConsentStore.REV` stays 4). Discord post text:
+  `temp-docs/공지_디스코드_규칙_20261212.md` (local, posted by hand; in-game notices: `temp-docs/공지_게임_20261212.md`). Since 2026-12-13 the `minor/` 1.8.x
+  terms carry the same 2.0 text, and the 1.9 release notes (`changelog.json`, ko and en) open with four lines on the
+  rules and one on 공방잼. Not changed: the in-mod report screen. Discord posting checklist:
+  `temp-docs/디스코드_공지_체크리스트_20261213.md` (local). Open items: `open-decisions.md`,
+  "Raised 2026-12-12".
+- Second round (2026-12-12, same session):
+  - The public-room swearing ban is enforced through the AI review rules. B3 is "swearing and hate" again (swearing in
+    chat, signs, books, anvil names and /say·/me, disguised spellings included, general swearing in whispers excluded;
+    hateful speech or incitement, whispers included; light teasing is not B3; one B3 flag per window), and B1 is back
+    as sexual harassment or sexual insults only (whispers included). `worker.PLATFORM_RULES` gains B1, and
+    `clean_flags` merges flags of the same rule in a window because the server keeps one flag per window and rule
+    (`aiflag.go` byKey). Checked on 2026-12-12 with claude-haiku-5-5 on two synthetic windows; not deployed - the owner reviews the change note
+    (`temp-docs/AI규칙_변경_정리_20261212.md`, local) and hands it over.
+  - Contests are events run apart from the rules, named 공방잼 (Gongbang Jam) on 2026-12-12; the owner sets rewards per
+    round. The Discord rules keep only the Maker title. Notices: `temp-docs/공지_공방잼_20261212.md` (local).
+  - Public-room promotion is not tied to 공방잼 (corrected the same day): this mod's rooms may be promoted in the
+    promotion channel, whose pinned notice sets the interval (Discord rules 4 and 5). 공방잼 runs in its own channel.
+  - 공방잼 format (owner): a monthly theme; about 2 weeks to build and 1 week of evaluation, then 1st-3rd by score;
+    minigames and maintained content both count; individuals or teams, one entry per team; one reward per entry, not
+    per member (simple gift cards for now, decided per round); score = operators 30% + Contributors 30% + users 40%
+    (adjustable). Added by the agent in the notice (the owner did not object): each group's score scaled to 100 before
+    weighting, the user score is an average rating, only linked accounts rate (once per entry, not their own team),
+    judges skip their own team, and ties go to the higher operator+Contributor score. Maker title: the 1st-place
+    team's representative only, for now (owner). User ratings will come from a planned warden 공방잼 feature (entry
+    registration with a description, voting, tallying; owner). Notice: `temp-docs/공지_공방잼_20261212.md` (local).
+    Purpose (owner): make public rooms livelier and actively support varied content; anyone can take part, and AI
+    tools are allowed. Rounds start on the 1st of each month, the first on 2027-01-01 (agent's schedule: build 1-14,
+    evaluation 15-21, results on the 22nd). Launch notice and image: `temp-docs/공지_공방잼_출범_20261212.md`,
+    `server/local/promo/` (local).
+  - warden automatic escalation is managed by the owner outside the rules; the rules only say warnings accumulate
+    (the action paragraph of the Discord rules).
+  - A mod sanction for a crime (terms 3-1 rules 1-5) also applies to the linked Discord account (terms 6-3, the Discord
+    rules and the Discord 공방 규칙 summary). Code today: nothing sends mod sanctions to Discord; an operator looks up the
+    linked Discord ID on the admin user screen and bans through warden. Automating it was considered and dropped the
+    same day (owner): users who are not on Discord or not linked make it hard, so it stays a manual step.
+  - Discord posts are kept short (owner): 서버 규칙 = an intro paragraph (gaps, operator judgment) + six numbered rules +
+    short paragraphs on actions, the Maker title and the mod; the Discord 공방 규칙 post is a summary that points to the
+    full terms in the mod, which may stay long. 공방잼 notices are rewritten after the owner describes the event.

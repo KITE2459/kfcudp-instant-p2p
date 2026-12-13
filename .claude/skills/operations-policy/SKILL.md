@@ -31,9 +31,10 @@ human decision. Do not copy draft numbers (SLA hours, retention days, sanction l
 ## Decided principles
 
 - Brokerage platform (2026-12-09): the mod and the public list connect players and rooms; order inside a room is the
-  host's. Operators act only on crimes, the public-list/for-profit rules and service abuse (terms 3-1 and section 4);
-  harassment, griefing, spam, cheats and a host's own kicks/bans are the host's (3-2). `references/decisions.md`,
-  "Brokerage principle".
+  host's. Operators act only on crimes and service abuse (terms 3-1) and the public-room rules (section 4: titles,
+  for-profit, and since 2026-12-12 swearing, hate and sexual harassment); everything else follows the host's room
+  rules (3-2), defaults the host may change except sexual harassment and cheats. `references/decisions.md`,
+  "Brokerage principle" and "Rules remake".
 - Users and clients are not trusted. Reports and anomalies are signals for the admin; user reports never sanction or
   delist anything by themselves. The automatic actions that exist are listed in `references/enforced-today.md`.
 - No real-time human monitoring to punish people (D4); activity is logged (D3).
@@ -63,7 +64,10 @@ powers, invite-room donations, YouTube. Later (2026-11-05, 꼴드): the opening 
 channels, false-report handling and where notices appear (`references/decisions.md` D4, D5, D6, D11 and
 "Public-room rules discussion"). Later (2026-11-15, 꼴드): trading accounts or in-game goods for real money is
 banned in every room, invite rooms included (Q09), and hate incitement is banned in public rooms only
-(`references/decisions.md` D11, D6).
+(`references/decisions.md` D11, D6). Later (2026-12-12, goldfrosch account): the rules remake - terms 2.0 (three layers,
+public-room swearing ban) and new Discord rules with a discretion clause and the Maker title; the AI review rules B3/B1 catch public-room
+swearing and sexual harassment, and mod crime sanctions also apply on Discord
+(`references/decisions.md`, "Rules remake").
 
 ## People and change flow
 

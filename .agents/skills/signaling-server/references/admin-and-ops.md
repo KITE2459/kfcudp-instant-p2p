@@ -78,8 +78,8 @@ and room pseudonyms (`R...`) use a fresh random key per export, so they link win
 codes or other exports; audit `ai-export`. It reads the live server's memory on purpose: a second process on the config dir would
 rewrite the journal on load. Worker (`server/ai-worker/`, deployed by `server/tools/deploy-ai-worker.sh test|prod`): `worker.py`
 fake/claude modes, `rules_ko.txt`, `scenario.py` seed/check, README with the test stages; worker state and training excerpts live
-outside the repo. Brokerage scope (2026-12-09): `worker.PLATFORM_RULES` (S1-S5, P1, P2, B3 hate incitement, B4 impersonating
-operators) is the tool's `rule` enum and `clean_flags` drops anything else; B1/B2/A1/P3 are the host's. The server still accepts
+outside the repo. Brokerage scope (2026-12-09): `worker.PLATFORM_RULES` (S1-S5, P1, P2, B1 sexual harassment and B3 swearing/hate in public rooms since 2026-12-12, B4 impersonating
+operators) is the tool's `rule` enum and `clean_flags` drops anything else (and merges flags of one rule per window); B2/A1/P3 and non-sexual bullying are the host's. The server still accepts
 any `^[SBPA]..` ID, so old flags stay readable. Input to Claude (2026-12-09): `window_text` sends one line per record
 (`n HH:MM who[→to] kind [막힘][맥락]: "text"`, server line numbers kept so evidence still matches) and leaves out `OMIT_KINDS`
 (blocks, open, death - B2 evidence, about 46% of window text); a window with no other own line is not sent. Prompt caching works

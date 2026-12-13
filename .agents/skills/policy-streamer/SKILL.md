@@ -11,7 +11,9 @@ Decided in the meeting of 2026-10-25..11-04. Mod-side code: skill `signaling-cli
 - **Grades: 4 only** - developer, supporter, streamer, normal. Do not add more.
 - **Maker room tag is not a grade (owner, 2026-11-22):** hosts holding the Discord role chosen in warden
   (`/설정 공식역할`, server field `official`) get a `Maker` tag next to their public room title ("Maker 등급 유저가 만든 공방").
-  It carries no powers and is never shown on player names, chat or name tags.
+  It carries no powers and is never shown on player names, chat or name tags. The title goes to people the operators pick (for
+  example the 1st-place 공방잼 team's representative), has no end date, and is revoked for terms 3-1/section-4 breaks, a Discord ban or fraud
+  in the event it came from (2026-12-12, `operations-policy/references/decisions.md`, "Rules remake").
 - **Relay-only default (D2):** streamers get 중계 통신 강제 ON by default, once at client start, with a notice popup
   on connect. The popup's "don't show again" button must be the large one. It is not system-enforced: the user turns
   it off themselves. Warn that turning it off can leak their IP. Never assume players or streamers live in Korea.

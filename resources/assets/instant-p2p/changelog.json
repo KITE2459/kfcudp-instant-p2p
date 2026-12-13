@@ -4,6 +4,11 @@
       "version": "1.9",
       "date": "",
       "ko": [
+        "**유저 규칙 및 이용 약관이 2.0으로 바뀌었습니다.** 방 안의 일은 그 방의 방장이 정한 규칙을 따르고, 운영자는 범죄·서비스 남용·공방 규칙만 직접 봅니다. 방장이 따로 정하지 않은 방은 기본 방 규칙을 따릅니다. 전문은 방 목록 아래 책 아이콘의 \"규칙·약관\"에서 볼 수 있습니다.",
+        "**공방에서는 욕설이 금지됩니다.** 채팅·표지판·책의 욕설, 혐오 표현, 성희롱이 대상이고, 혐오와 성희롱은 귓속말도 포함합니다. 초대코드 방의 욕설은 방장이 정합니다.",
+        "**방장도 바꿀 수 없는 규칙이 있습니다.** 성희롱은 어느 방에서든 금지이고, 핵·매크로는 지금처럼 방장이 허가한 방에서만 쓸 수 있습니다.",
+        "**범죄로 제재되면 공식 디스코드에서도 조치합니다.** 마인크래프트 계정과 연동된 디스코드 계정이 대상입니다.",
+        "**매달 1일 공방잼이 열립니다.** 첫 회는 2027년 1월 1일입니다. 주제에 맞춰 공방을 만들어 보세요. 누구나 참가할 수 있고, 1등 팀 대표에게는 Maker 칭호를 드립니다. 자세한 내용은 공식 디스코드에서 확인하세요.",
         "**프록시(Velocity)가 둘 이상인 서버**에서도 공개 방 인원이 맞게 표시됩니다. 백엔드(Paper·Fabric 서버)가 실제 접속자 수를 프록시에 알리고, 프록시가 백엔드별로 합산합니다. 백엔드와 프록시 모두 이 버전 플러그인이어야 합니다.",
         "**프록시 뒤 서버의 방장 기록**이 사라지던 문제를 고쳤습니다. 기록은 프록시가 채널을 등록한 접속자 연결로만 보내고, 보내지 못하면 남겨 두었다가 다시 보냅니다(프록시가 둘인 구성에서 다른 프록시로 들어온 사람이 서버의 첫 접속자일 때 기록이 버려졌습니다).",
         "**서버(Paper·Fabric·NeoForge·Velocity)도 신고 확인에 채팅으로 답합니다.** 시그널링 서버가 신고를 교차 확인하려고 채팅을 물으면, 서버가 최근 30분 안에 받은 채팅을 메모리에서 답합니다(디스크에 저장하지 않습니다).",
@@ -21,6 +26,11 @@
         "방 설정(태그·스트리머·방송 허용·디스코드 인증자만 등)을 **`room.json` 하나**에 모았습니다. 클라이언트와 서버가 같은 형식을 써서 복사해 쓸 수 있고, 방 만들기 화면은 마지막으로 연 방의 값(제목·정원 포함)부터 보여 줍니다."
       ],
       "en": [
+        "**The Player Rules and Terms of Use are now version 2.0.** What happens inside a room follows the rules set by that room's host; operators act directly only on crimes, abuse of the service and the public room rules. Rooms without their own rules follow the default room rules. The full text is under the book icon at the bottom of the room list.",
+        "**Swearing is not allowed in public rooms.** This covers swearing in chat, signs and books, hateful speech and sexual harassment; hateful speech and sexual harassment count in whispers too. Swearing in invite-code rooms is up to the host.",
+        "**Some rules cannot be changed by the host.** Sexual harassment is never allowed, and hacks or macros may still be used only where the host allows them.",
+        "**A sanction for a crime also applies on the official Discord**, to the Discord account linked to your Minecraft account.",
+        "**Gongbang Jam starts on the 1st of every month,** with the first round on January 1, 2027. Build a public room for the month's theme; anyone can join, and the winning team's representative gets the Maker title. Details on the official Discord.",
         "**Servers with more than one Velocity proxy** now show the right player count in the public room list. Each backend (Paper or Fabric server) tells the proxy how many players are really on it, and the proxy adds them up per backend. Both the backend and the proxy need this version.",
         "**Host records from servers behind a proxy** are no longer lost. They are sent only over a connection whose proxy registered the channel, and kept for the next try when they cannot be sent (with two proxies the records were dropped when a player from the other proxy was the first one on the server).",
         "**Servers (Paper, Fabric, NeoForge, Velocity) now answer chat questions during report checks.** When the signaling server asks for the chat around a report, the server answers from the last 30 minutes it kept in memory (nothing is written to disk).",

@@ -26,7 +26,8 @@ Decided in the meeting of 2026-10-25..11-04. Rooms in code: skills `signaling-cl
 - **Automatic detection scope (owner 카이트; titles and chat decided by 꼴드 2026-11-11):** public-room titles: all
   12 tags the code checks are the rule (`금전유도` is acted on by a person, see below). Chat: the automatic strict
   filter for child-targeted sexual approaches, drug deals and scams, in every room. Korean patterns, no LLM. Chat
-  profanity stays flexible (streamers swear); a room-creation option is being considered.
+  profanity: banned in public rooms since 2026-12-12 (terms 2.0 4-3; the AI review rule B3 detects it and a person acts); invite rooms leave it
+  to the host.
 - **Invite rooms: no proactive human checks; the automatic filter is the stated exception (꼴드, 2026-11-11).**
   People never look into invite rooms ahead of a report. The automatic strict filter (host-PC chat filter, server
   check on signs/books) runs in every room. Rule wording: "사람은 초방을 들여다보지 않는다. 아동 대상 성범죄·마약·사기
@@ -44,11 +45,16 @@ Decided in the meeting of 2026-10-25..11-04. Rooms in code: skills `signaling-cl
 - **Money inside invite rooms (Q09, 꼴드 2026-11-15):** trading accounts or in-game goods for real money is banned
   in every room, invite rooms included; the draft's "allow private settlement" was not adopted. Invite rooms are
   still handled only on report.
-- **Hate incitement (꼴드 2026-11-15):** banned in public rooms only. General chat profanity stays flexible (D6).
+- **Swearing, hate and sexual harassment in public rooms (꼴드 2026-11-15, widened 2026-12-12):** public rooms ban
+  swearing in chat, signs and books, hateful speech and incitement, and sexual harassment (the last two in whispers
+  too). The writer is responsible; the host only for their own text and the room settings. Invite rooms: swearing is
+  the host's call. Details: `operations-policy/references/decisions.md`, "Rules remake".
 - **Brokerage principle (2026-12-09):** the public list is a brokerage platform. In every room, operators act only on
   crimes and service abuse (terms 3-1) plus the public-room rules of section 4; harassment, griefing, spam, cheats and
   the host's own kicks/bans are the host's (3-2). Cheats get a global ban only when one account is caught in several
   rooms. The AI rule book follows the same scope. Details: `operations-policy/references/decisions.md`.
+  Refined 2026-12-12: the host's room rules (3-2) are defaults the host may change, except sexual harassment and
+  cheats; sexual harassment in public rooms is an operator matter (4-3).
 - Never present a user report as an automatic sanction; reports are signals for the admin (AGENTS.md).
 
 ## Code today
@@ -67,5 +73,4 @@ Decided in the meeting of 2026-10-25..11-04. Rooms in code: skills `signaling-cl
   카이트's, so until it lands the code still delists automatically; do not widen it.
 
 ## Do not decide (open)
-- Chat profanity action scope / the room-creation option.
 - Which sanction ladder, thresholds or SLA numbers apply (draft only).

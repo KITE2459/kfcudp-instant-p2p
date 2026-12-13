@@ -1,6 +1,6 @@
 # Instant P2P Player Rules and Terms of Use
 
-> Effective: 2026-11-15 · Revised: 2026-12-09 · Version 1.1 · Operator: Team.GB
+> Effective: 2026-11-15 · Revised: 2026-12-12 · Version 2.0 · Operator: Team.GB
 > You must agree to this document to use this mod's multiplayer (invite-code rooms and public rooms). Singleplayer works without agreeing.
 > The consent form shown the first time you open the Create Room screen or the room list is a short version of this document.
 
@@ -10,47 +10,61 @@
 
 - Instant P2P is a client mod that lets you join a friend's Minecraft world without port forwarding.
 - This mod and the public room list are a **brokerage platform** that connects players with rooms. Each room is run by the host who opened it (the server operator), and the host is responsible for order inside the room.
-- Operators act directly only on crimes, abuse of the service and breaks of the public room list rules (3-1, section 4). Arguments and harassment between players are handled by the host of that room (3-2).
+- Operators act directly only on crimes, abuse of the service and breaks of the public room rules (3-1, section 4). Anything else that happens inside a room follows the rules set by that room's host (3-2).
 - Do not tell strangers your real name, contacts or address, and do not install links or programs from people you do not know.
 
 ## 2. Kinds of rooms
 
-- **Public rooms:** rooms shown in the public room list. The public room rules below also apply.
+- **Public rooms:** rooms shown in the public room list. The public room rules below (section 4) also apply.
 - **Invite-code rooms:** rooms only people with the invite code can join.
 - **Connection type:** with a Direct connection the host can see your IP. If the host turns on Force Relay, they cannot. If you do not trust the host, join only rooms that use Relay.
 
 ## 3. Rules for every room
 
-These apply to public rooms and invite-code rooms alike. What happens inside a room is first handled by that room's host; operators act directly only on crimes and abuse of the service.
+The rules come in three kinds.
 
-### 3-1. Rules operators act on
+- **3-1. Rules operators act on:** apply in every room. Operators act on them.
+- **Section 4. Public room rules:** apply only in public rooms. Operators act on them.
+- **3-2. Room rules:** apply in that room. The host sets and handles them.
+
+Hosts cannot change 3-1 or section 4. The examples in these rules are not a complete list: anything that falls under 3-1 or section 4 is judged by the same rule even if the method is not written down. Everything else is up to the host of that room.
+
+### 3-1. Rules operators act on (every room)
 These are crimes or harm to the service as a whole. Operators act on them directly, whichever room they happen in.
 
 1. **No sexual approaches to children or teens.** Sexual talk or requests toward someone who appears to be a minor, or trying to move them to photos, meetings or outside messengers.
 2. **No sharing of sexual exploitation material, illegal recordings or deepfakes.** This covers making, selling, sharing and posting links.
 3. **No drug trading.** Buying, selling, brokering or advertising drugs.
-4. **No scams, phishing or illegal trades.** Scams, malicious links, selling accounts or in-game goods as a business or trading them for real money, and running gambling.
+4. **No scams, phishing or illegal trades.** Scams, malicious links, selling accounts or in-game goods as a business or trading them for real money, and running gambling. (Trading items or in-game money inside the game is fine.)
 5. **No threats, stalking or doxxing.** Threatening to hurt someone, stalking someone beyond the room, or posting or spreading someone's real name, address, phone number or IP. This includes a host showing players' nicknames, IPs or similar details on stream or in public.
 6. **No impersonating operators.** Pretending to be an operator or admin, or scaring people with fake notices such as "you will be sanctioned" or "your account will be suspended".
 7. **No abuse of the service.** Flooding connections with bots or automation tools, or deliberately overloading the service.
 8. **No ban evasion.** Repeatedly using new accounts or workarounds to get around a sanction.
-9. **No disabling of logging or consent.** Using modified mods or tools that turn off or fake the logging, consent or sanctions.
+9. **No disabling of logging or consent.** Using modified mods or tools that turn off or fake the logging, consent, chat signatures or sanctions.
 10. **No false reports.** Reporting someone while knowing it is not true. (Honest mistakes are not punished; each case is judged on its own.)
 11. **Follow the Minecraft EULA.** Every room must follow the Minecraft EULA and Mojang's usage guidelines (including the commercial use guidelines). Acts that go against the EULA, such as selling items, permissions or perks that affect gameplay for money, or spreading or selling Minecraft assets or code without permission, count as breaking these rules and are handled the same way.
-### 3-2. Rules the host handles
-These are problems inside a room. The host of that room handles them with their own rules and with kick and ban; operators do not step in. When such a report reaches the operators, they point the reporter to the host. If the same act is a crime, it is handled under 3-1.
+### 3-2. Room rules (set and handled by the host)
+Problems inside a room are handled by that room's host with their own rules and with kick and ban; operators do not step in. When such a report reaches the operators, they point the reporter to the host. If the same act is a crime it is handled under 3-1, and if it falls under section 4 in a public room, under section 4.
 
-12. **No sexual harassment or bullying.** Sexual remarks someone does not want, or repeated insults and mockery.
+Hosts can announce their room rules with a join message, signs, Discord and so on. A room that announces no rules follows the default room rules below.
+
+**Default room rules:** the host can change them or add to them. (For example, a server that allows PvP or raiding.)
+
+12. **No bullying.** Repeated insults and mockery, or keeping on after someone asks you to stop.
 13. **No griefing or stream disruption.** Following people to get in their way, destroying others' builds, or crowding in to ruin a stream.
 14. **No impersonating other players, no spam.** Pretending to be another player, or spamming chat.
 15. **Respect the broadcast setting.** A room with Allow Broadcast on must tell joiners they may appear on a stream. Do not stream secretly in a room where broadcasting is not allowed.
-16. **No hacks or macros without permission.** Hacked clients, cheat mods, macros, auto-clickers, X-ray and similar programs or mods that give an unfair advantage may only be used when the host of that room (public or invite) allows them. Using them without permission is handled by that room's host. If the same account is caught again and again in several rooms, the operators can give a global ban: no access to any room of this mod.
 
-> General swearing in chat is left flexible because of streams. In public rooms, swearing and hateful words in titles and hate incitement are not allowed. (See section 4.)
+**Room rules the host cannot change:** the host handles them, but they are the same in every room.
+
+16. **No sexual harassment.** Sexual remarks someone does not want. In public rooms, operators act on it under 4-3.
+17. **No hacks or macros without permission.** Hacked clients, cheat mods, macros, auto-clickers, X-ray and similar programs or mods that give an unfair advantage may only be used when the host of that room (public or invite) allows them. Using them without permission is handled by that room's host. If the same account is caught again and again in several rooms, the operators can give a global ban: no access to any room of this mod.
+
+> Swearing in invite-code rooms is up to that room's host. Swearing is not allowed in public rooms (4-3).
 
 ## 4. Public room rules
 
-The public room list is run by the operators, so operators check these rules directly.
+Anyone can find and join a public room from the list, so operators check these rules directly and hosts cannot change them. Section 4 applies only to public rooms.
 
 ### 4-1. Titles
 Do not put the following in a public room title. A room whose title breaks these rules may be left off the public list; fix the title to list it again.
@@ -70,11 +84,18 @@ Public rooms cannot be used to make money with this service.
 - Keeping a room open 24 hours is not a violation by itself.
 - This is a rule of this mod. Following the Minecraft EULA is required separately, in 3-1, rule 11.
 
-### 4-3. No hate incitement
-In public rooms you may not stir up hatred (hate incitement). This is judged separately from the flexible handling of general swearing in chat.
+### 4-3. No swearing, hate or sexual harassment
+In public rooms you may not do the following, even if the host allows it.
+
+- **Swearing:** swearing in chat, signs, books or other text that several people in the room can see. Swear words disguised with abbreviations, symbols or spacing count too.
+- **Hateful speech and hate incitement:** words that belittle people or stir up hatred because of their region, gender, disability, race, religion, sexual orientation and so on. Whispers count too.
+- **Sexual harassment and sexual insults:** sexual remarks or insults someone does not want. Whispers count too.
+
+The person who writes it is responsible. The host is responsible only for what they write themselves and for the room's settings (such as the title).
 
 ### 4-4. Public room restrictions
-Accounts restricted from public rooms cannot use them. Rooms that do not meet the conditions set by the operators may also be left off the public list.
+- Accounts restricted from public rooms cannot open or join public rooms. They can still use invite-code rooms.
+- Rooms that do not meet the conditions set by the operators may also be left off the public list.
 
 ## 5. Records
 
@@ -125,6 +146,8 @@ Scams, harassment and crimes against children can happen in rooms. We keep recor
 - Suspension (temporary or permanent ban)
 - Keeping records when a case needs to go to investigators
 
+If an account sanctioned for a crime (3-1, rules 1-5) is linked to a Discord account, that Discord account is also actioned on the official Discord.
+
 Exact durations and steps will be set after some time in operation, and this document will be updated when they are.
 
 ### 6-4. Sanction notices
@@ -139,7 +162,7 @@ Take a kick or ban by a host in their own room up with that host. Operators do n
 
 ## 7. Host and streamer powers
 
-- A host is the operator of their own room. They set the room's rules and can kick and ban with vanilla commands and the mod's player-blocking screen.
+- A host is the operator of their own room. They set the room rules (3-2) and can kick and ban with vanilla commands and the mod's player-blocking screen. Hosts cannot change 3-1, section 4 (public rooms) or rules 16 and 17 in 3-2.
 - Kicks and bans by a host in their own room are the host's call. Operators do not step into those decisions.
 - A streamer can kick and ban only in rooms that have **Allow Broadcast on and carry that streamer's tag**.
 - Accounts linked to a Chzzk channel currently count as streamers.
