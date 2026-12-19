@@ -68,7 +68,7 @@ loom {
 }
 
 // 26.4 개발 실행은 Fabric Loader 0.20 이상이 필요하다(Fabric API 모듈이 그렇게 선언한다) — 그 이전 버전은 그대로 둔다.
-val loaderVersion26x = if (stonecutter.current.version == "26.4") "0.20.1" else project.property("loader_version_26x").toString()
+val loaderVersion26x = if (stonecutter.current.version.startsWith("26.4")) "0.20.1" else project.property("loader_version_26x").toString()
 
 dependencies {
     minecraft("com.mojang:minecraft:${stonecutter.current.version}")

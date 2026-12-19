@@ -42,9 +42,10 @@ public class MergeJars {
 
     /**
      * 빌드 노드 없이 기존 노드의 코드를 그대로 받는 Fabric 버전(새 버전 → 노드 버전). 아직 정식판이 없는 핫픽스를 미리 열어 둔다 —
-     * 정식 출시되면 실제 jar 로 로드를 확인하고, 코드가 달라졌으면 여기서 빼고 노드를 만든다. 26.4.1-rc.1 은 Fabric 이 부르는 후보판 이름.
+     * 정식 출시되면 실제 jar 로 로드를 확인하고 노드를 만든다(코드가 같으면 같은 묶음이 되어 jar 는 커지지 않는다. 26.4.1 이 그랬다).
+     * 26.4.1-rc.1 은 Fabric 이 부르는 후보판 이름.
      */
-    static final Map<String, String> ALIASES = Map.of("26.4.1", "26.4", "26.4.1-rc.1", "26.4");
+    static final Map<String, String> ALIASES = Map.of("26.4.1-rc.1", "26.4.1");
 
     record Variant(String mc, Map<String, byte[]> entries, String mixinJson, String refmapName, String commonJson, String commonRefmap) {}
 

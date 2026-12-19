@@ -1328,9 +1328,9 @@ public class RoomListScreen extends Screen {
             // Maker — 둘째 줄 오른쪽 끝에 둔다. 인증자·방송허용·인원수가 있으면 그 폭만큼 왼쪽으로 밀린다(없는 닫힌 방은 맨 오른쪽 끝).
             int makerX = -1;
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
-            // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
+            // 버전 — 다른 버전인 방에만(방장 ViaVersion 으로 들어가는 방은 같은 버전처럼 비운다 — 툴팁이 알려 준다), 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (!r.sameVersion() && !closed) { verX = limit - this.font.width(r.baseVersion()); limit = verX - COUNT_GAP; }
+            if (!r.sameVersion() && !r.viaHosted() && !closed) { verX = limit - this.font.width(r.baseVersion()); limit = verX - COUNT_GAP; }
             NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
             int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);
@@ -1438,9 +1438,9 @@ public class RoomListScreen extends Screen {
             // Maker — 둘째 줄 오른쪽 끝에 둔다. 인증자·방송허용·인원수가 있으면 그 폭만큼 왼쪽으로 밀린다(없는 닫힌 방은 맨 오른쪽 끝).
             int makerX = -1;
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
-            // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
+            // 버전 — 다른 버전인 방에만(방장 ViaVersion 으로 들어가는 방은 같은 버전처럼 비운다 — 툴팁이 알려 준다), 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (!r.sameVersion() && !closed) { verX = limit - this.textRenderer.getWidth(r.baseVersion()); limit = verX - COUNT_GAP; }
+            if (!r.sameVersion() && !r.viaHosted() && !closed) { verX = limit - this.textRenderer.getWidth(r.baseVersion()); limit = verX - COUNT_GAP; }
             NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
             int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);
@@ -1548,9 +1548,9 @@ public class RoomListScreen extends Screen {
             // Maker — 둘째 줄 오른쪽 끝에 둔다. 인증자·방송허용·인원수가 있으면 그 폭만큼 왼쪽으로 밀린다(없는 닫힌 방은 맨 오른쪽 끝).
             int makerX = -1;
             if (makerW > 0) { makerX = limit - makerW; limit = makerX - COUNT_GAP; }
-            // 버전 — 다른 버전인 방에만, 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
+            // 버전 — 다른 버전인 방에만(방장 ViaVersion 으로 들어가는 방은 같은 버전처럼 비운다 — 툴팁이 알려 준다), 둘째 줄 오른쪽 묶음에서 우선순위가 가장 왼쪽(Maker 보다도 왼쪽)이다. 같은 버전이면 안 보인다.
             int verX = -1;
-            if (!r.sameVersion() && !closed) { verX = limit - this.textRenderer.getWidth(r.baseVersion()); limit = verX - COUNT_GAP; }
+            if (!r.sameVersion() && !r.viaHosted() && !closed) { verX = limit - this.textRenderer.getWidth(r.baseVersion()); limit = verX - COUNT_GAP; }
             NickParts np = this.nickParts(r.hostNickname(), pingX - NICK_GAP);
             int line1W = (np.nameX() - NICK_GAP) - (x + CELL_PAD_X);
             int line2W = limit - (x + CELL_PAD_X);

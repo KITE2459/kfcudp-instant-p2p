@@ -1,6 +1,18 @@
 {
   "versions": [
     {
+      "version": "1.10",
+      "date": "",
+      "ko": [
+        "**마인크래프트 26.4.1**을 지원합니다(Fabric, NeoForge 26.4.1.x-beta).",
+        "**방장이 ViaVersion으로 열어 준 낮은 버전 방**은 방 목록에서 버전을 적지 않고 같은 버전 방처럼 보입니다. 마우스를 올리면 \"접속 가능 ViaVersion [방장 버전]\"이 뜹니다."
+      ],
+      "en": [
+        "**Minecraft 26.4.1** is supported (Fabric, and NeoForge 26.4.1.x-beta).",
+        "**Older-version rooms that the host opens to you through ViaVersion** no longer show a version in the room list and look like same-version rooms. Hover one to see \"Joinable via ViaVersion [host version]\"."
+      ]
+    },
+    {
       "version": "1.9",
       "date": "",
       "ko": [

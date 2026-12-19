@@ -24,8 +24,12 @@ class JoinableRoomTest {
 
     private static final String BEFORE = P2PConfig.MC_VERSION;
 
+    private static RoomEntry room(String version) {
+        return new RoomEntry("C", "t", "h", "", false, 1, 8, version, "u", "", 0, 0, false, false);
+    }
+
     private static boolean joinable(String version) {
-        return new RoomEntry("C", "t", "h", "", false, 1, 8, version, "u", "", 0, 0, false, false).joinable();
+        return room(version).joinable();
     }
 
     @Test
@@ -43,5 +47,13 @@ class JoinableRoomTest {
         assertTrue(joinable("1.0+"));
         assertTrue(joinable(P2PConfig.MC_VERSION + "+"));
         assertFalse(joinable("999.0+"));
+    }
+
+    @Test
+    void ViaVersion으로_들어가는_낮은_버전_방만_viaHosted다() {
+        assertTrue(room("1.0+").viaHosted());
+        assertFalse(room(P2PConfig.MC_VERSION + "+").viaHosted()); // 같은 버전이면 따로 알릴 것이 없다
+        assertFalse(room("1.0").viaHosted());                      // ViaVersion 표시가 없으면(변환기로 들어가는 방) 버전을 그대로 보인다
+        assertFalse(room("999.0+").viaHosted());                   // 더 새 버전 방은 못 들어간다
     }
 }

@@ -62,6 +62,11 @@ public final class PublicRoomBrowser {
             return version.endsWith("+");
         }
 
+        /** 방장의 ViaVersion 덕에 들어가는 더 낮은 버전 방 — 목록은 이 방의 버전을 적지 않고(같은 버전처럼 보인다) 마우스를 올릴 때만 알려 준다. */
+        public boolean viaHosted() {
+            return acceptsNewer() && !sameVersion() && joinable();
+        }
+
         /** 목록에서 누를 수 있는 방인지 — 같은 마인크래프트 버전이거나, 방이 더 낮은 버전인데 방장이 받아 주거나({@link #acceptsNewer})
          * 내 쪽에 변환기가 있다({@link #joinsOlder}). 아니면 회색으로 뜨고 들어갈 수 없다. */
         public boolean joinable() {
@@ -217,9 +222,9 @@ public final class PublicRoomBrowser {
                 // (공지 문자열 형식은 P2PConfig.announcedChannel 참고).
                 String fakeChannel = channel + (i % 3 == 0 ? ",broadcast" : "")
                         + (i % 6 == 0 ? ",streamer=테스트방송" + (i / 6 % 3 + 1) + ",streamer=FakeStreamer" : "");
-                // 다섯 개마다 하나는 다른 버전으로 — 회색 표시·버전 숨기기 확인용.
+                // 다섯 개마다 하나는 다른 버전으로 — 회색 표시·버전 숨기기 확인용(그 앞 칸은 방장이 ViaVersion 을 쓰는 낮은 버전 방).
                 all.add(new RoomEntry(String.format("FAKE%06d", i), title, "Dummy" + i, fakeChannel, false,
-                        1 + i % 8, 8, i % 5 == 4 ? "1.21.1" : P2PConfig.MC_VERSION,
+                        1 + i % 8, 8, i % 5 == 4 ? "1.21.1" : i % 5 == 3 ? "1.21.1+" : P2PConfig.MC_VERSION,
                         "00000000-0000-0000-0000-" + String.format("%012d", i),
                         "", new long[]{15, 90, 200, 450, 800, 1500, -1}[i % 7], i,
                         i % 4 == 0, i % 4 == 1)); // 넷에 하나는 Maker 방장, 또 하나는 디스코드 인증자만 — 표시 확인용
