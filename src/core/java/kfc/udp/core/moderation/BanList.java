@@ -332,13 +332,7 @@ public final class BanList {
 
     // SHA-256 앞 8바이트면 충돌은 사실상 없고, UUID 원문(36자)보다 짧아 공지 URL도 줄어든다.
     private static String banHash(String roomCode, String uuid) {
-        try {
-            byte[] d = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest((roomCode + ":" + uuid).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(java.util.Arrays.copyOf(d, 8));
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e); // SHA-256은 모든 JVM에 필수로 들어 있다
-        }
+        return BanHash.of(roomCode, uuid);
     }
 
     public static synchronized boolean isIpBanned(String ip) {

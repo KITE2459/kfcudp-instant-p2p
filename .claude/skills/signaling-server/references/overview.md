@@ -11,7 +11,7 @@ The server only sees the rendezvous socket, so the host mod reports `{"room":…
 (`QuicHost.pushRoomInfo`/`sendPeer`; the ticket → sid map tells which QUIC connection is which joiner). Identity comes from the token the
 server read itself, never from the host. `/api/v1/journal`; `bans.go` persists
 UUID/IP bans to `bans.json`; admin API only from the server shell — `localDirect`). Operate it with `server/ops/p2p-lookup`
-(`recent`/`live`/`who`/`stats`/`ban <nickname>`/`ban-ip`…), `rendezvous.go` (invite-room pairing, see above), `turncreds.go` (TURN credentials for verified players: `-turn-secret`
+(`recent`/`live`/`who`/`stats`/`ban <nickname>`/`ban-ip`/`bans`…), `hostbans.go` (**who banned whom**, admin only, `/api/v1/hostbans`, `hostbans.jsonl`, 30 days: a public room announce carries the host's ban list as `SHA-256(roomCode:dashed UUID)[:8]` hashes; the server hashes every account the journal knows and matches — the hash must use the **dashed** UUID like the mod's `UUID.toString()`, a dashless one never matches; hashes of accounts unknown to the server are only counted; invite rooms never announce so they are invisible; no IP is stored; client mods hash their own ban list, Paper/Fabric/NeoForge servers hash the server's `banned-players.json` via `core.server.ServerBans`, a proxy (Velocity) has none), `rendezvous.go` (invite-room pairing, see above), `turncreds.go` (TURN credentials for verified players: `-turn-secret`
 → coturn `use-auth-secret` accounts `<exp>:<uuid>`; coturn has no static users). It listens on loopback only
 — the public entry is Caddy (TLS); `clientIP` trusts `X-Forwarded-For` only from loopback.
 **1.3 dropped compatibility with older mods** (they used plaintext signaling and the static TURN account).
