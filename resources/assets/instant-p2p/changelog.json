@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.11",
+      "date": "",
+      "ko": [
+        "서버사이드 플러그인(Paper)의 버전 표기를 점검하는 검사를 빌드에 넣었습니다(1.10 플러그인이 버전을 1.1로 알려 공방이 안 뜨던 문제의 재발 방지)."
+      ],
+      "en": [
+        "Added a build check for the server-side plugin (Paper) version string, so it can no longer be read as 1.1 and keep public rooms from showing (the 1.10 plugin problem)."
+      ]
+    },
+    {
       "version": "1.10.2",
       "date": "",
       "ko": [

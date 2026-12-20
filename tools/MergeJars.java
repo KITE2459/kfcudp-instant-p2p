@@ -236,6 +236,10 @@ public class MergeJars {
             }
         }
 
+        // plugin.yml 의 version 이 따옴표 없는 숫자(1.10)면 YAML 이 1.1 로 읽어 서버가 "모드가 너무 오래됨"으로 공방을 거절한다(1.10 사고) — 막는다
+        byte[] py = merged.get("plugin.yml");
+        if (py != null && !new String(py, StandardCharsets.UTF_8).matches("(?s).*(^|\\n)version: ['\"][^\\n]+['\"]\\s*(\\n.*)?"))
+            throw new IllegalStateException("plugin.yml 의 version 이 따옴표로 감싸여 있지 않다 — 1.10 이 숫자 1.1 로 읽힌다");
         byte[] entry = merged.get("kfc/udp/merged/Entry.class");
         if (entry == null || entry[7] > 65) throw new IllegalStateException("런타임 선택 코드가 Java 21 바이트코드가 아니다 — 1.21.x jar 를 먼저 넘길 것");
 
