@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.10.2",
+      "date": "",
+      "ko": [
+        "**서버사이드 플러그인(Paper)의 공방이 안 뜨던 문제**를 고쳤습니다. 1.10 플러그인이 자기 버전을 1.1로 잘못 알려 서버가 \"모드가 너무 오래됨\"으로 거절했습니다(1.10.1부터 해결, 1.10.2에서 원인을 없앰)."
+      ],
+      "en": [
+        "Fixed public rooms not showing for the **server-side plugin (Paper)**: the 1.10 plugin reported its version as 1.1, so the server rejected it as \"mod too old\" (works since 1.10.1, root cause removed in 1.10.2)."
+      ]
+    },
+    {
       "version": "1.10.1",
       "date": "",
       "ko": [
