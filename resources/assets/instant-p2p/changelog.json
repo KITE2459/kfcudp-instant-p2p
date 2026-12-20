@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.10.1",
+      "date": "",
+      "ko": [
+        "방 만들기에서 최대 인원 100이 \"00\"으로, 방 제목 앞부분이 잘려 보이던 문제를 제대로 고쳤습니다(1.10 의 수정이 적용되지 않았습니다)."
+      ],
+      "en": [
+        "Properly fixed max players 100 showing as \"00\" and the room title scrolled out of view in the room wizard (the 1.10 fix did not take effect)."
+      ]
+    },
+    {
       "version": "1.10",
       "date": "",
       "ko": [

@@ -885,9 +885,9 @@ public class RoomWizardScreen extends Screen {
                 this.form.allowCheats, this.form.publicRoom, roomTitle);
     }
 
-    // 입력란 — 테두리 없이 만들어 우리가 그린 상자 안에 얹는다. 화면 자식으로만 넣고(입력·초점) 그리기는 render 에서 직접 한다.
+    // 입력란 — 만들 때 폭을 넉넉히 둔다(좁게 만들면 글자가 그 폭 기준으로 밀려 "100"이 "00"으로 보인다). 테두리 없이 만들어 우리가 그린 상자 안에 얹는다. 화면 자식으로만 넣고(입력·초점) 그리기는 render 에서 직접 한다.
     private EditBox newField(int maxLength, String value, Consumer<String> onChange) {
-        EditBox f = new EditBox(this.font, 0, 0, 10, 10, Component.empty());
+        EditBox f = new EditBox(this.font, 0, 0, 400, 10, Component.empty());
         f.setBordered(false);
         f.setMaxLength(maxLength);
         f.setValue(value);
@@ -902,10 +902,7 @@ public class RoomWizardScreen extends Screen {
         f.setX(x);
         f.setY(y);
         int nw = Math.max(1, w);
-        boolean resized = f.getWidth() != nw;
         f.setWidth(nw);
-        // 만들 때 폭이 10 이라 글자를 그 폭 기준으로 밀어 둔다 — 폭이 정해지면 끝으로 다시 맞춘다(제목·인원 앞글자가 잘려 보이던 문제)
-        if (resized) f.setValue(f.getValue());
         kfc.udp.client.gui.WidgetVis.visible(f, visible);
         f.active = active;
     }
@@ -981,9 +978,9 @@ public class RoomWizardScreen extends Screen {
                 this.form.allowCheats, this.form.publicRoom, roomTitle);
     }
 
-    // 입력란 — 테두리 없이 만들어 우리가 그린 상자 안에 얹는다. 화면 자식으로만 넣고(입력·초점) 그리기는 render 에서 직접 한다.
+    // 입력란 — 만들 때 폭을 넉넉히 둔다(좁게 만들면 글자가 그 폭 기준으로 밀려 "100"이 "00"으로 보인다). 테두리 없이 만들어 우리가 그린 상자 안에 얹는다. 화면 자식으로만 넣고(입력·초점) 그리기는 render 에서 직접 한다.
     private TextFieldWidget newField(int maxLength, String value, Consumer<String> onChange) {
-        TextFieldWidget f = new TextFieldWidget(this.textRenderer, 0, 0, 10, 10, Text.empty());
+        TextFieldWidget f = new TextFieldWidget(this.textRenderer, 0, 0, 400, 10, Text.empty());
         f.setDrawsBackground(false);
         f.setMaxLength(maxLength);
         f.setText(value);
@@ -998,10 +995,7 @@ public class RoomWizardScreen extends Screen {
         f.setX(x);
         f.setY(y);
         int nw = Math.max(1, w);
-        boolean resized = f.getWidth() != nw;
         f.setWidth(nw);
-        // 만들 때 폭이 10 이라 글자를 그 폭 기준으로 밀어 둔다 — 폭이 정해지면 끝으로 다시 맞춘다(제목·인원 앞글자가 잘려 보이던 문제)
-        if (resized) f.setText(f.getText());
         kfc.udp.client.gui.WidgetVis.visible(f, visible);
         f.active = active;
     }

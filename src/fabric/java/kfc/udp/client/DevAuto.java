@@ -424,14 +424,36 @@ public final class DevAuto {
     }
     //?}
 
+    /** -Dkfcudp.dev.wizard=true: 일시정지 메뉴 대신 방 만들기 마법사를 열고 인원 100·제목을 넣은 채 게임 단계 → 태그 → 게임 단계로 오간다(입력란 글자 밀림 확인용). */
+    private static final boolean WIZARD = Boolean.getBoolean("kfcudp.dev.wizard");
+
+    private static Object wizard() {
+        try {
+            Class<?> k = Class.forName("kfc.udp.client.gui.room.RoomWizardScreen");
+            Object w = k.getConstructors()[0].newInstance((Object) null);
+            java.lang.reflect.Field ff = k.getDeclaredField("form"); ff.setAccessible(true);
+            Object form = ff.get(w);
+            form.getClass().getField("maxPlayers").set(form, 100);
+            form.getClass().getField("maxText").set(form, "100");
+            form.getClass().getField("title").set(form, "Test title long");
+            form.getClass().getField("publicRoom").set(form, true);
+            Class<?> st = Class.forName("kfc.udp.core.room.WizardSteps$Step");
+            java.lang.reflect.Method go = k.getDeclaredMethod("go", st); go.setAccessible(true);
+            for (String n : new String[]{"GAME", "TAGS", "ROOM", "GAME", System.getProperty("kfcudp.dev.wizard.last", "GAME")}) go.invoke(w, Enum.valueOf((Class) st, n));
+            return w;
+        } catch (Exception e) { LOG.warn("[dev-auto] wizard 실패", e); return null; }
+    }
+
     /** 일시정지 메뉴를 연다(-Dkfcudp.dev.auto=pause). */
     //? if >=26.1 {
     /*private static void openPause(net.minecraft.client.Minecraft c) {
         c.pauseGame(false);
+        if (WIZARD) kfc.udp.client.room.McClient.kfcudp$setScreen(c, (net.minecraft.client.gui.screens.Screen) wizard());
     }
     *///?} else {
     private static void openPause(net.minecraft.client.MinecraftClient c) {
         c.openGameMenu(false);
+        if (WIZARD) kfc.udp.client.room.McClient.kfcudp$setScreen(c, (net.minecraft.client.gui.screen.Screen) wizard());
     }
     //?}
 
