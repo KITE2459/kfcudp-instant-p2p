@@ -32,10 +32,10 @@ public final class RoomListFilter {
 
     public static List<RoomEntry> filter(List<RoomEntry> all, String query, String myUuid) {
         String q = query.trim().toLowerCase(Locale.ROOT);
-        List<String> mine = P2PConfig.getChannels();
-        boolean mineAnd = P2PConfig.isChannelAnd();
+        List<String> mine = P2PConfig.getWatchChannels();
+        boolean mineAnd = P2PConfig.isWatchAnd();
         boolean seesAll = P2PConfig.seesAllRooms(); // 기본 채널뿐 = 태그 없음 → 모든 태그의 방
-        List<String> myStreamer = P2PConfig.getStreamerChannels();
+        List<String> myStreamer = P2PConfig.getWatchStreamerChannels();
         boolean hideOtherVersions = P2PConfig.isHideOtherVersions();
         P2PConfig.BroadcastFilter broadcast = P2PConfig.getBroadcastFilter();
         return all.stream()

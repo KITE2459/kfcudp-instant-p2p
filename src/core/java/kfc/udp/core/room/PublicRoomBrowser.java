@@ -212,7 +212,7 @@ public final class PublicRoomBrowser {
         Snapshot real = this.current.get();
         if (FAKE_ROOMS <= 0) return real;
         // 참조가 같으면 내용도 같다는 약속을 지키려고, 실제 답·채널이 그대로면 같은 합본을 돌려준다.
-        String channel = P2PConfig.getChannel();
+        String channel = P2PConfig.getWatchChannel();
         int b = this.baseline;
         if (real != fakeSource || !channel.equals(fakeChannel) || b != fakeBaseline) {
             List<RoomEntry> all = new ArrayList<>(real.rooms());
@@ -363,10 +363,10 @@ public final class PublicRoomBrowser {
         StringBuilder q = new StringBuilder("/api/v1/rooms?v=").append(P2PConfig.modVersionTag())
                 .append("&limit=").append(this.limit);
         if (!P2PConfig.seesAllRooms()) {
-            for (String t : P2PConfig.effectiveChannels(P2PConfig.getChannels(), P2PConfig.isChannelAnd())) {
+            for (String t : P2PConfig.effectiveChannels(P2PConfig.getWatchChannels(), P2PConfig.isWatchAnd())) {
                 q.append("&t=").append(URLEncoder.encode(t, StandardCharsets.UTF_8));
             }
-            for (String s : P2PConfig.getStreamerChannels()) {
+            for (String s : P2PConfig.getWatchStreamerChannels()) {
                 q.append("&s=").append(URLEncoder.encode(s, StandardCharsets.UTF_8));
             }
         }

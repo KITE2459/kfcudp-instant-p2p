@@ -654,9 +654,9 @@ public final class P2PConfig {
         return channelAnd;
     }
 
-    /** 태그도 스트리머 채널도 없으면 방 목록이 모든 태그의 방을 한꺼번에 본다(서버가 모아 준다). */
+    /** 내 방 목록 필터(접속자용)에 태그도 스트리머 채널도 없으면 방 목록이 모든 태그의 방을 한꺼번에 본다(서버가 모아 준다). */
     public static boolean seesAllRooms() {
-        return streamerChannels.isEmpty() && channels.isEmpty();
+        return watchStreamers.isEmpty() && watchChannels.isEmpty();
     }
 
     /** 방 목록 질문에 실리는 모드 버전 해시 — 모드 버전이 다른 방은 서로 안 보인다(publicRoomsLobbyId 주석). */
@@ -796,4 +796,47 @@ public final class P2PConfig {
     }
 
     private P2PConfig() {}
+
+    // ── 방 목록을 볼 때의 필터(접속자용) — 방을 여는 값(room.json 의 channels 등, 방장용)과 따로 둔다. 이 PC 의 settings.json 에만 있다. ──
+
+    private static volatile List<String> watchChannels = parseChannels(settingsString("watchChannels"));
+    private static volatile boolean watchAnd = loadWatchAnd();
+    private static volatile List<String> watchStreamers = parseStreamerChannels(settingsString("watchStreamerChannel"));
+
+    private static String settingsString(String key) {
+        JsonObject o = readSettingsFile();
+        return o == null || !o.has(key) ? null : o.get(key).getAsString();
+    }
+
+    private static boolean loadWatchAnd() {
+        JsonObject o = readSettingsFile();
+        return o != null && o.has("watchChannelAnd") && o.get("watchChannelAnd").getAsBoolean();
+    }
+
+    public static List<String> getWatchChannels() { return watchChannels; }
+
+    public static String getWatchChannel() { return String.join(",", watchChannels); }
+
+    public static boolean isWatchAnd() { return watchAnd; }
+
+    public static List<String> getWatchStreamerChannels() { return watchStreamers; }
+
+    public static String getWatchStreamerChannel() { return String.join(",", watchStreamers); }
+
+    /** 필터가 바뀌었는지 비교하는 문자열(방 목록 캐시 키). */
+    public static String getWatchKey() {
+        return getWatchChannel() + (watchAnd ? "&" : "|") + (watchStreamers.isEmpty() ? "" : "#s" + getWatchStreamerChannel());
+    }
+
+    public static void setWatch(String tags, boolean and, String streamers) {
+        List<String> t = parseChannels(tags), s = parseStreamerChannels(streamers);
+        watchChannels = t;
+        watchAnd = and;
+        watchStreamers = s;
+        updateSettingsFile(o -> {
+            o.addProperty("watchChannels", String.join(",", t));
+            o.addProperty("watchChannelAnd", and);
+            o.addProperty("watchStreamerChannel", String.join(",", s));
+        });
+    }
 }

@@ -253,6 +253,10 @@ public class RoomWizardScreen extends Screen {
 
     private void onTagInput(String text) {
         if (text.indexOf(',') < 0) {
+            if (text.length() > P2PConfig.MAX_CHANNEL_LENGTH) { // 25번째 자리는 쉼표만 받는다
+                setValueOf(this.tagField, text.substring(0, P2PConfig.MAX_CHANNEL_LENGTH));
+                return;
+            }
             this.form.tagTyped = text;
             return;
         }
@@ -897,7 +901,11 @@ public class RoomWizardScreen extends Screen {
     private static void place(EditBox f, int x, int y, int w, boolean visible, boolean active) {
         f.setX(x);
         f.setY(y);
-        f.setWidth(Math.max(1, w));
+        int nw = Math.max(1, w);
+        boolean resized = f.getWidth() != nw;
+        f.setWidth(nw);
+        // 만들 때 폭이 10 이라 글자를 그 폭 기준으로 밀어 둔다 — 폭이 정해지면 끝으로 다시 맞춘다(제목·인원 앞글자가 잘려 보이던 문제)
+        if (resized) f.setValue(f.getValue());
         kfc.udp.client.gui.WidgetVis.visible(f, visible);
         f.active = active;
     }
@@ -989,7 +997,11 @@ public class RoomWizardScreen extends Screen {
     private static void place(TextFieldWidget f, int x, int y, int w, boolean visible, boolean active) {
         f.setX(x);
         f.setY(y);
-        f.setWidth(Math.max(1, w));
+        int nw = Math.max(1, w);
+        boolean resized = f.getWidth() != nw;
+        f.setWidth(nw);
+        // 만들 때 폭이 10 이라 글자를 그 폭 기준으로 밀어 둔다 — 폭이 정해지면 끝으로 다시 맞춘다(제목·인원 앞글자가 잘려 보이던 문제)
+        if (resized) f.setText(f.getText());
         kfc.udp.client.gui.WidgetVis.visible(f, visible);
         f.active = active;
     }

@@ -658,7 +658,7 @@ public class RoomListScreen extends Screen {
         // all/searchQuery/banVersion이 그대로라 재계산을 건너뛰어서, 체크박스를 눌러도 화면을
         // 나갔다 들어와야(다른 값이 바뀌어 캐시가 깨져야) 반영되는 것처럼 보인다 — 방송 필터가
         // 실제로 이 버그였다.
-        String channel = kfc.udp.core.config.P2PConfig.getChannelKey()
+        String channel = kfc.udp.core.config.P2PConfig.getWatchKey()
                 + (kfc.udp.core.config.P2PConfig.isHideOtherVersions() ? "#v" : "")
                 + "#b" + kfc.udp.core.config.P2PConfig.getBroadcastFilter();
         int banVersion = kfc.udp.core.moderation.BanList.banListVersion();
@@ -860,7 +860,7 @@ public class RoomListScreen extends Screen {
     // 너비가 정해지고 문구를 바꿔도 그대로라, 문구를 바꿀 때 너비도 다시 잡아 가운데 정렬이 어긋나지 않게 한다.
     //? if >=26.1 {
     /*private void openChannelSettings() {
-        Objects.requireNonNull(this.minecraft).setScreenAndShow(new ChannelScreen(this));
+        Objects.requireNonNull(this.minecraft).setScreenAndShow(new ChannelScreen(this, true));
     }
 
     private Component filterLabel() {
@@ -894,7 +894,7 @@ public class RoomListScreen extends Screen {
     }
     *///?} else {
     private void openChannelSettings() {
-        Objects.requireNonNull(this.client).setScreen(new ChannelScreen(this));
+        Objects.requireNonNull(this.client).setScreen(new ChannelScreen(this, true));
     }
 
     private Text filterLabel() {

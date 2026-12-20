@@ -92,9 +92,11 @@ public class ChannelScreen extends Screen {
     //?}
 
     private final Screen parent;
-    private String text = P2PConfig.getChannel();
-    private String streamerText = P2PConfig.getStreamerChannel();
-    private boolean and = P2PConfig.isChannelAnd();
+    /** true = 방 목록을 볼 때의 필터(접속자용), false = 내 방에 다는 태그(방장용) — 저장 칸이 따로다. */
+    private final boolean watch;
+    private String text;
+    private String streamerText;
+    private boolean and;
     //? if >=26.1 {
     /*private EditBox field;
     private EditBox streamerField;
@@ -123,8 +125,16 @@ public class ChannelScreen extends Screen {
     private final StreamerDropdown drop = new StreamerDropdown(this::isAdded, this::chooseStreamer);
 
     public ChannelScreen(Screen parent) {
+        this(parent, false);
+    }
+
+    public ChannelScreen(Screen parent, boolean watch) {
         super(TITLE_TEXT);
         this.parent = parent;
+        this.watch = watch;
+        this.text = watch ? P2PConfig.getWatchChannel() : P2PConfig.getChannel();
+        this.streamerText = watch ? P2PConfig.getWatchStreamerChannel() : P2PConfig.getStreamerChannel();
+        this.and = watch ? P2PConfig.isWatchAnd() : P2PConfig.isChannelAnd();
         Roles.refreshAsync(); // "내 채널"(연동된 치지직 채널) 표시가 최신이도록 — 응답이 오면 tick 이 화면을 다시 짠다
     }
 
@@ -208,7 +218,8 @@ public class ChannelScreen extends Screen {
         this.cancelButton.setY(this.buttonsY);
     }
 
-    private void apply() {
+    // 내 방에 다는 태그를 저장하고 열려 있는 공개 방에 다시 알린다.
+    private void saveHost() {
         P2PConfig.setChannels(this.text);
         P2PConfig.setChannelAnd(this.and);
         P2PConfig.setStreamerChannel(this.streamerText);
@@ -219,6 +230,11 @@ public class ChannelScreen extends Screen {
         assert this.client != null;
         kfc.udp.client.room.RoomHosting.republishForChannelChange(this.client);
         //?}
+    }
+
+    private void apply() {
+        if (this.watch) P2PConfig.setWatch(this.text, this.and, this.streamerText);
+        else this.saveHost();
         if (this.parent instanceof RoomListScreen list) list.onChannelsChanged();
         this.closeScreen();
     }
