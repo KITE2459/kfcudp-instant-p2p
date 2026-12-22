@@ -4,9 +4,11 @@
       "version": "1.11",
       "date": "",
       "ko": [
+        "**중계(Relay) 연결에서 약 1초마다 지연이 튀던 문제**를 고쳤습니다.",
         "서버사이드 플러그인(Paper)의 버전 표기를 점검하는 검사를 빌드에 넣었습니다(1.10 플러그인이 버전을 1.1로 알려 공방이 안 뜨던 문제의 재발 방지)."
       ],
       "en": [
+        "Fixed a lag spike about once a second on **Relay** connections.",
         "Added a build check for the server-side plugin (Paper) version string, so it can no longer be read as 1.1 and keep public rooms from showing (the 1.10 plugin problem)."
       ]
     },

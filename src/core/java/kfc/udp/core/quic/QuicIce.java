@@ -1165,7 +1165,10 @@ final class QuicIce {
         }
 
         @Override public void receive(DatagramPacket p) throws IOException {
+            // 중계 껍데기를 벗길 때 setLength 로 줄이면 다음 수신의 버퍼 한도까지 줄어 큰 QUIC 패킷이 잘린다(중계에서 1초마다 지연이 튀던 원인) — 매번 되돌린다
+            int capacity = p.getLength();
             while (true) {
+                p.setLength(capacity);
                 super.receive(p);
                 try {
                     if (process(p)) return;
