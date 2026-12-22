@@ -42,8 +42,19 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class PublicRoomBrowser {
 
-    /** 더 낮은 버전 서버에 들어갈 수 있는 클라이언트인지 — ViaFabricPlus 가 깔려 있으면 시작할 때 켠다. */
-    public static volatile boolean joinsOlder;
+    /** 다른 버전 서버에 들어갈 수 있는 클라이언트인지 — ViaFabricPlus 가 깔려 있으면 시작할 때 켠다. */
+    public static volatile boolean translates;
+
+    /** 방 공지에 싣는 버전 — 이름·프로토콜·방장 Via 방향. */
+    public static String versionSpec(String mc, int protocol, boolean newer, boolean older) {
+        return mc + (protocol > 0 ? "/" + protocol : "") + (newer ? "+" : "") + (older ? "-" : "");
+    }
+
+    /** 공지 버전에서 프로토콜 번호(없으면 0). */
+    public static int protocolOf(String spec) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("/(\\d{1,10})").matcher(spec);
+        return m.find() ? (int) Math.min(Long.parseLong(m.group(1)), Integer.MAX_VALUE) : 0;
+    }
 
     /** 공개 방 하나의 표시 정보. channel/version/차단 필터링은 여기서 하지 않는다 —
      * 클래스 주석 참고, RoomListScreen이 매 tick 다시 걸러서 즉시 반응하게 한다.
@@ -52,35 +63,58 @@ public final class PublicRoomBrowser {
                              int currentPlayers, int maxPlayers, String version, String hostUuid,
                              String bannedHashes, long hostRttMs, long openedAtMs, boolean official, boolean discordOnly) {
         // official·discordOnly 는 서버가 계산해 붙인다(official = 방장이 warden 에서 고른 디스코드 역할로 인증됨 — 방 목록의 Maker 표시, discordOnly = 그 방의 랑데부 acl) — 공지 내용이 아니다.
-        /** 방장의 마인크래프트 버전 — 공지의 {@code +}(ViaVersion) 표시를 뗀 것. */
+        /*
+         * 호환은 바닐라와 ViaVersion 계열만 따른다. version = "이름/프로토콜[+][-]" —
+         * 바닐라: 프로토콜 번호가 같으면 그대로 들어간다(1.21.7 과 1.21.8 처럼). + = 방장 ViaVersion(더 새 접속자를 받음),
+         * - = 방장 ViaBackwards(더 낮은 접속자를 받음). 내 쪽 ViaFabricPlus({@link #translates})는 양방향이다.
+         */
+        private String spec() {
+            int end = version.length();
+            while (end > 0 && (version.charAt(end - 1) == '+' || version.charAt(end - 1) == '-')) end--;
+            return version.substring(0, end);
+        }
+
+        /** 방장의 마인크래프트 버전 이름. */
         public String baseVersion() {
-            return acceptsNewer() ? version.substring(0, version.length() - 1) : version;
+            String s = spec();
+            int slash = s.indexOf('/');
+            return slash < 0 ? s : s.substring(0, slash);
         }
 
-        /** 방장 쪽에 ViaVersion 이 있어 더 새 버전 접속자도 받는 방. */
+        public int protocol() {
+            return protocolOf(version);
+        }
+
         public boolean acceptsNewer() {
-            return version.endsWith("+");
+            return version.substring(spec().length()).indexOf('+') >= 0;
         }
 
-        /** 방장의 ViaVersion 덕에 들어가는 더 낮은 버전 방 — 목록은 이 방의 버전을 적지 않고(같은 버전처럼 보인다) 마우스를 올릴 때만 알려 준다. */
-        public boolean viaHosted() {
-            return acceptsNewer() && !sameVersion() && joinable();
+        public boolean acceptsOlder() {
+            return version.substring(spec().length()).indexOf('-') >= 0;
         }
 
-        /** 목록에서 누를 수 있는 방인지 — 같은 마인크래프트 버전이거나, 방이 더 낮은 버전인데 방장이 받아 주거나({@link #acceptsNewer})
-         * 내 쪽에 변환기가 있다({@link #joinsOlder}). 아니면 회색으로 뜨고 들어갈 수 없다. */
-        public boolean joinable() {
-            return sameVersion() || (acceptsNewer() || joinsOlder) && !baseVersion().isBlank()
-                    && kfc.udp.core.signaling.ModVersionCheck.compare(baseVersion(), P2PConfig.MC_VERSION) < 0;
-        }
-
-        /** 내 마인크래프트 버전과 같은 방인지. 모드
-         * 버전은 여기서 다시 안 본다 — P2PConfig.publicRoomsLobbyId가 모드 버전을 lobby 자체에
-         * 섞어서, 모드 버전이 다른 방은 애초에 이 목록에 도착하지도 않는다(중복 검사였다가
-         * 걷어냄 — 전송 중 빈 문자열이 되는 버그까지 겹쳐서 "로비는 통과했는데 화면엔 다르다고
-         * 뜨는" 모순이 있었다). */
         public boolean sameVersion() {
-            return P2PConfig.MC_VERSION.equals(baseVersion());
+            int p = protocol();
+            return p > 0 && P2PConfig.MC_PROTOCOL > 0 ? p == P2PConfig.MC_PROTOCOL : P2PConfig.MC_VERSION.equals(baseVersion());
+        }
+
+        /** 방 버전과 내 버전의 앞뒤: 음수면 방이 더 낮다. */
+        private int order() {
+            int p = protocol();
+            return p > 0 && P2PConfig.MC_PROTOCOL > 0 ? Integer.compare(p, P2PConfig.MC_PROTOCOL)
+                    : kfc.udp.core.signaling.ModVersionCheck.compare(baseVersion(), P2PConfig.MC_VERSION);
+        }
+
+        /** 방장 쪽 Via 덕에 들어가는 다른 버전 방 — 목록은 이 방의 버전을 적지 않고(같은 버전처럼 보인다) 마우스를 올릴 때만 알려 준다. */
+        public boolean viaHosted() {
+            if (sameVersion() || baseVersion().isBlank()) return false;
+            int o = order();
+            return o < 0 && acceptsNewer() || o > 0 && acceptsOlder();
+        }
+
+        /** 목록에서 누를 수 있는 방인지. 아니면 회색으로 뜨고 들어갈 수 없다. */
+        public boolean joinable() {
+            return sameVersion() || viaHosted() || translates && !baseVersion().isBlank();
         }
 
         /** 내 RTT + 방장 RTT(둘 다 시그널링 서버까지), 아직 모르면 -1 — SignalingRtt 클래스 주석 참고. */

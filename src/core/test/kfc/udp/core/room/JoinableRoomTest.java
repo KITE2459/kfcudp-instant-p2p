@@ -18,7 +18,7 @@ class JoinableRoomTest {
 
     @AfterEach
     void reset() {
-        PublicRoomBrowser.joinsOlder = false;
+        PublicRoomBrowser.translates = false;
         P2PConfig.MC_VERSION = BEFORE;
     }
 
@@ -36,9 +36,9 @@ class JoinableRoomTest {
     void 낮은_버전은_변환기가_있을_때만_들어간다() {
         assertTrue(joinable(P2PConfig.MC_VERSION));
         assertFalse(joinable("1.0"));
-        PublicRoomBrowser.joinsOlder = true;
+        PublicRoomBrowser.translates = true;
         assertTrue(joinable("1.0"));
-        assertFalse(joinable("999.0"));
+        assertTrue(joinable("999.0")); // ViaFabricPlus 는 양방향
         assertFalse(joinable(""));
     }
 
@@ -55,5 +55,22 @@ class JoinableRoomTest {
         assertFalse(room(P2PConfig.MC_VERSION + "+").viaHosted()); // 같은 버전이면 따로 알릴 것이 없다
         assertFalse(room("1.0").viaHosted());                      // ViaVersion 표시가 없으면(변환기로 들어가는 방) 버전을 그대로 보인다
         assertFalse(room("999.0+").viaHosted());                   // 더 새 버전 방은 못 들어간다
+    }
+
+    @Test
+    void 프로토콜이_같으면_바닐라처럼_들어가고_방향별_Via를_따른다() {
+        P2PConfig.MC_PROTOCOL = 772;
+        try {
+            assertTrue(joinable("1.21.8/772"));          // 이름이 달라도 프로토콜이 같다
+            assertFalse(joinable("1.21.6/771"));
+            assertTrue(joinable("1.21.6/771+"));          // 낮은 방 + 방장 ViaVersion
+            assertFalse(joinable("1.21.6/771-"));
+            assertFalse(joinable("1.21.11/774+"));        // 높은 방은 ViaVersion 만으로는 못 간다
+            assertTrue(joinable("1.21.11/774+-"));        // ViaBackwards
+            assertEquals("1.21.11", room("1.21.11/774+-").baseVersion());
+            assertEquals("26.4.1-rc.1", room(PublicRoomBrowser.versionSpec("26.4.1-rc.1", 800, false, false)).baseVersion());
+        } finally {
+            P2PConfig.MC_PROTOCOL = 0;
+        }
     }
 }

@@ -14,11 +14,14 @@ final class ViaBridge {
 
     private ViaBridge() {}
 
-    static void target(String mcVersion) {
-        if (!PublicRoomBrowser.joinsOlder || mcVersion == null || mcVersion.isBlank()) return;
+    static void target(String roomVersion) {
+        if (!PublicRoomBrowser.translates || roomVersion == null || roomVersion.isBlank()) return;
+        int protocol = PublicRoomBrowser.protocolOf(roomVersion);
+        String mcVersion = roomVersion.split("[/+]", 2)[0];
         try {
             Class<?> version = Class.forName("com.viaversion.viaversion.api.protocol.version.ProtocolVersion");
-            Object target = version.getMethod("getClosest", String.class).invoke(null, mcVersion);
+            Object target = protocol > 0 ? version.getMethod("getProtocol", int.class).invoke(null, protocol)
+                    : version.getMethod("getClosest", String.class).invoke(null, mcVersion);
             if (target == null) {
                 LOG.warn("[via] 모르는 버전 {} — ViaFabricPlus 설정을 그대로 둔다", mcVersion);
                 return;

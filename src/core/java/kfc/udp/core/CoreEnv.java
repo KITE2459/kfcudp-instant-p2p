@@ -18,6 +18,12 @@ public interface CoreEnv {
     /** 방장 쪽에 ViaVersion 이 있어 더 새 마인크래프트 접속자도 받는지 — 공개 방 버전에 {@code +} 를 붙여 알린다(방 목록이 접속 가능으로 본다). */
     default boolean acceptsNewerClients() { return false; }
 
+    /** 방장 쪽에 ViaBackwards 도 있어 더 낮은 버전 접속자를 받는지 — {@code -}. */
+    default boolean acceptsOlderClients() { return false; }
+
+    /** 마인크래프트 프로토콜 번호 — 같으면 바닐라끼리 그대로 접속된다. 모르면 0. */
+    default int mcProtocol() { return 0; }
+
     // ---- 주소 ----
     /** 시그널링 웹소켓 주소(wss://…). */
     String signalingUrl();

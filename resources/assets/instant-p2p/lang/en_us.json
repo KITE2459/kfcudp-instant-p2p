@@ -120,7 +120,7 @@
   "instant-p2p.room_list.hide_other_versions": "Hide other versions",
   "instant-p2p.room_list.server_list_first": "Open the server list first in Multiplayer",
   "instant-p2p.room_list.via_host_tooltip": "Joinable via ViaVersion [%s]",
-  "instant-p2p.room_list.older_version_tooltip": "Older version: joins with ViaFabricPlus set to %s",
+  "instant-p2p.room_list.older_version_tooltip": "Different version: joins with ViaFabricPlus set to %s",
   "instant-p2p.room_list.other_version_tooltip": "Different version, cannot join",
   "instant-p2p.room_list.broadcast_filter.all": "All rooms",
   "instant-p2p.room_list.broadcast_filter.allowed_only": "Broadcast-allowed only",

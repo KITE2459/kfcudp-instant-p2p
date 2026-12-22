@@ -49,6 +49,9 @@ public final class P2PConfig {
     public static volatile String MOD_VERSION = "unknown";
 
     /** 플랫폼(Fabric·NeoForge)이 시작할 때 한 번 — 마인크래프트·모드 버전을 넣어 준다(코어는 로더 API 를 모른다). */
+    /** 내 마인크래프트 프로토콜 번호(모르면 0 — 그러면 버전 이름으로 비교한다). */
+    public static volatile int MC_PROTOCOL;
+
     public static void initVersions(String mc, String mod) {
         MC_VERSION = mc;
         MOD_VERSION = mod;

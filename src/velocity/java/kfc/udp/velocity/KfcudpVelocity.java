@@ -190,6 +190,10 @@ public final class KfcudpVelocity {
         }
 
         /** 프록시는 여러 마크 버전을 받는다 — 가장 새로 지원하는 버전을 알린다(설정의 mcVersion 으로 바꿀 수 있다). */
+        // 프록시 뒤 서버의 버전·Via 는 여기서 알 수 없다 — 목록에서 막지 않고 바닐라·Via 가 접속 때 판정하게 둔다
+        @Override public boolean acceptsNewerClients() { return true; }
+        @Override public boolean acceptsOlderClients() { return true; }
+
         @Override public String mcVersion() {
             return com.velocitypowered.api.network.ProtocolVersion.MAXIMUM_VERSION.getMostRecentSupportedVersion();
         }

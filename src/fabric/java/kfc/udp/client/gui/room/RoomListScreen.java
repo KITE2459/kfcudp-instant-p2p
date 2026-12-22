@@ -768,7 +768,7 @@ public class RoomListScreen extends Screen {
     private void joinRoom(String code) {
         // 목록에 있는 방이면 그 마인크래프트 버전을 알려 준다(ViaFabricPlus 대상 버전).
         String roomVersion = this.filteredRooms.stream().filter(r -> r.code().equalsIgnoreCase(code))
-                .map(PublicRoomBrowser.RoomEntry::baseVersion).findFirst().orElse(null);
+                .map(PublicRoomBrowser.RoomEntry::version).findFirst().orElse(null);
         //? if >=26.1 {
         /*assert this.minecraft != null;
         kfc.udp.client.room.RoomJoin.joinRoomByCode(this.minecraft, this, code, roomVersion);
@@ -1385,7 +1385,7 @@ public class RoomListScreen extends Screen {
             context.setTooltipForNextFrame(this.font, DISCORD_ONLY_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (this.hoveredOtherVersionRow() >= 0) {
             var other = this.rowRoom[this.hoveredOtherVersionRow()]; // 들어갈 수 있는 하위 버전은 ViaFabricPlus 설정을 알려 준다
-            context.setTooltipForNextFrame(this.font, other.joinable() ? Component.translatable(other.acceptsNewer() ? "instant-p2p.room_list.via_host_tooltip" : "instant-p2p.room_list.older_version_tooltip", other.baseVersion()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
+            context.setTooltipForNextFrame(this.font, other.joinable() ? Component.translatable(other.viaHosted() ? "instant-p2p.room_list.via_host_tooltip" : "instant-p2p.room_list.older_version_tooltip", other.baseVersion()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
     *///?}
@@ -1495,7 +1495,7 @@ public class RoomListScreen extends Screen {
             context.drawTooltip(this.textRenderer, DISCORD_ONLY_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (this.hoveredOtherVersionRow() >= 0) {
             var other = this.rowRoom[this.hoveredOtherVersionRow()]; // 들어갈 수 있는 하위 버전은 ViaFabricPlus 설정을 알려 준다
-            context.drawTooltip(this.textRenderer, other.joinable() ? Text.translatable(other.acceptsNewer() ? "instant-p2p.room_list.via_host_tooltip" : "instant-p2p.room_list.older_version_tooltip", other.baseVersion()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
+            context.drawTooltip(this.textRenderer, other.joinable() ? Text.translatable(other.viaHosted() ? "instant-p2p.room_list.via_host_tooltip" : "instant-p2p.room_list.older_version_tooltip", other.baseVersion()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
     *///?}
@@ -1605,7 +1605,7 @@ public class RoomListScreen extends Screen {
             context.drawTooltip(this.textRenderer, DISCORD_ONLY_TOOLTIP_TEXT, mouseX, mouseY);
         } else if (this.hoveredOtherVersionRow() >= 0) {
             var other = this.rowRoom[this.hoveredOtherVersionRow()]; // 들어갈 수 있는 하위 버전은 ViaFabricPlus 설정을 알려 준다
-            context.drawTooltip(this.textRenderer, other.joinable() ? Text.translatable(other.acceptsNewer() ? "instant-p2p.room_list.via_host_tooltip" : "instant-p2p.room_list.older_version_tooltip", other.baseVersion()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
+            context.drawTooltip(this.textRenderer, other.joinable() ? Text.translatable(other.viaHosted() ? "instant-p2p.room_list.via_host_tooltip" : "instant-p2p.room_list.older_version_tooltip", other.baseVersion()) : OTHER_VERSION_TOOLTIP_TEXT, mouseX, mouseY);
         }
     }
     //?}

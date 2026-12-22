@@ -232,6 +232,12 @@ public final class KfcudpServer implements DedicatedServerModInitializer {
             return FabricLoader.getInstance().getModContainer("viaversion").isPresent();
         }
 
+        @Override public boolean acceptsOlderClients() {
+            return acceptsNewerClients() && FabricLoader.getInstance().getModContainer("viabackwards").isPresent();
+        }
+
+        @Override public int mcProtocol() { return net.minecraft.SharedConstants.getProtocolVersion(); }
+
         @Override public String mcVersion() {
             return FabricLoader.getInstance().getModContainer("minecraft")
                     .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("unknown");

@@ -164,7 +164,7 @@ public final class PublicRoomAnnouncer {  // QuicBridge 가 들고 쓴다(패키
             lastSentMs = System.currentTimeMillis();
             CoreEnv env = Core.env();
             String msg = SignalingMsg.roomUpdate(roomCode, title, hostNickname, env.publicRoom().announcedChannel(),
-                    env.publicRoom().channelAnd(), currentPlayers, maxPlayers, env.mcVersion() + (env.acceptsNewerClients() ? "+" : ""),
+                    env.publicRoom().channelAnd(), currentPlayers, maxPlayers, PublicRoomBrowser.versionSpec(env.mcVersion(), env.mcProtocol(), env.acceptsNewerClients(), env.acceptsOlderClients()),
                     hostUuid, env.publicRoom().bannedPlayerHashes(roomCode), rtt, openedAtMs);
             for (WebSocketClient client : ws) client.send(msg);
         });

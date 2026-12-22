@@ -57,11 +57,16 @@ public final class ClientCoreEnv implements CoreEnv {
         java.util.function.Function<String, String> ver = id -> net.fabricmc.loader.api.FabricLoader.getInstance()
                 .getModContainer(id).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("unknown");
         P2PConfig.initVersions(ver.apply("minecraft"), ver.apply("instant-p2p"));
+        P2PConfig.MC_PROTOCOL = net.minecraft.SharedConstants.getProtocolVersion();
     }
 
     @Override public String modVersion() { return P2PConfig.MOD_VERSION; }
     @Override public String mcVersion() { return P2PConfig.MC_VERSION; }
-    @Override public boolean acceptsNewerClients() { return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("viaversion").isPresent(); }
+    // ViaFabricPlus 안에 든 ViaVersion 은 접속 쪽 전용이라 방장 변환기가 아니다 — ViaFabric 이 있거나, ViaFabricPlus 없이 ViaVersion 이 있을 때만
+    private static boolean loaded(String id) { return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(id).isPresent(); }
+    @Override public boolean acceptsNewerClients() { return loaded("viafabric") || loaded("viaversion") && !loaded("viafabricplus"); }
+    @Override public boolean acceptsOlderClients() { return acceptsNewerClients() && loaded("viabackwards"); }
+    @Override public int mcProtocol() { return net.minecraft.SharedConstants.getProtocolVersion(); }
     @Override public String signalingUrl() { return P2PConfig.SIGNALING_URL; }
     @Override public String signalingHttpUrl() { return P2PConfig.SIGNALING_HTTP_URL; }
     @Override public String stunUrl() { return P2PConfig.STUN_URL; }

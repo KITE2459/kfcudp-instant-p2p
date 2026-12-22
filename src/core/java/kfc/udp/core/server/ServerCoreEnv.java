@@ -74,6 +74,9 @@ final class ServerCoreEnv implements CoreEnv {
 
     @Override public String modVersion() { return platform.modVersion(); }
     @Override public boolean acceptsNewerClients() { return platform.acceptsNewerClients(); }
+    @Override public boolean acceptsOlderClients() { return platform.acceptsOlderClients(); }
+    // 설정으로 버전 이름을 바꿨으면 프로토콜은 모른다
+    @Override public int mcProtocol() { return cfg.mcVersion != null && !cfg.mcVersion.isBlank() ? 0 : platform.mcProtocol(); }
     @Override public String mcVersion() { return cfg.mcVersion != null && !cfg.mcVersion.isBlank() ? cfg.mcVersion : platform.mcVersion(); }
     @Override public String signalingUrl() { return cfg.signaling; }
     @Override public String signalingHttpUrl() { return cfg.signalingHttp(); }
