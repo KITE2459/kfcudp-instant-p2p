@@ -164,7 +164,7 @@ D4, D5, D6 and D11.
   Sanction numbers (durations, thresholds) are set after some time in operation; draft numbers stay drafts.
 - Report channels: players report and ask through the official Discord server; courts, investigative agencies and
   other legal requests use an email address. Not set yet: the address, the Discord channel and the operator's name in
-  the terms. Later (2026-11-15, 꼴드): operator name Team.GB, effective date 2026-11-15; the player contact is the official Discord invite https://discord.gg/3JT2YMTAPb (no specific channel); there is no legal-request email yet, so the terms leave it out. The `no-public` refusal still says only "공지된 운영 채널".
+  the terms. Later (2026-11-15, 꼴드): operator name Team.GB, effective date 2026-11-15; the player contact is the official Discord invite https://discord.gg/q4D3BjGSKy (no specific channel); there is no legal-request email yet, so the terms leave it out. The `no-public` refusal still says only "공지된 운영 채널".
 - False reports: judged case by case, since a report can be an honest mistake. The response runs from a warning up to
   a ban at most; nobody is banned just for being one of the reporters. Code today: deciding "false" bans every
   reporter with an open report on that target (`S/report.go:784-793`); changing it is server work for 카이트, and

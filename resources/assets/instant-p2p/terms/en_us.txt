@@ -127,7 +127,7 @@ Scams, harassment and crimes against children can happen in rooms. We keep recor
 ## 6. Reports, actions and appeals
 
 ### 6-1. Reports
-- Reports and questions go to the official Discord: https://discord.gg/3JT2YMTAPb
+- Reports and questions go to the official Discord: https://discord.gg/q4D3BjGSKy
 - You can also report from the report screen in the mod. (Money or donation pressure / Sexual harassment or bullying / Illegal or dangerous / Griefing / Room title or content / Other)
 - **Tell the room's host first about problems inside a room (3-2).** Operators handle only breaks of 3-1 and section 4 themselves and point 3-2 reports to the host.
 
@@ -185,4 +185,4 @@ Take a kick or ban by a host in their own room up with that host. Operators do n
 
 - This mod is a brokerage tool that helps you connect. Arguments or losses inside a room are settled by the host and the people involved; operators are not responsible for them.
 - This is an unofficial mod, not affiliated with Minecraft or Mojang.
-- Contact: official Discord https://discord.gg/3JT2YMTAPb
+- Contact: official Discord https://discord.gg/q4D3BjGSKy

@@ -18,7 +18,7 @@ import net.minecraft.client.gui.screen.Screen;
 public final class OfficialDiscordButton {
 
     /** 공식 디스코드 초대 링크(운영 결정 2026-11-15, 약관의 문의처와 같은 링크). */
-    public static final String URL = "https://discord.gg/3JT2YMTAPb";
+    public static final String URL = "https://discord.gg/q4D3BjGSKy";
     public static final String SPRITE = "discord";
 
     private OfficialDiscordButton() {}

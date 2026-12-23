@@ -286,7 +286,7 @@ public final class ServerRoomService implements P2pService {
         if (backend) return BACKEND_NOTE;
         ServerAccount a = account();
         return List.of("운영자 계정(" + (a.loggedIn() ? a.name() : "로그인 필요") + ")이 약관(판 " + CONSENT_REV + ")에 동의해야 방을 열 수 있다",
-                "약관 전문: 공식 디스코드 https://discord.gg/3JT2YMTAPb 또는 모드 jar 의 assets/instant-p2p/terms/*.txt",
+                "약관 전문: 공식 디스코드 https://discord.gg/q4D3BjGSKy 또는 모드 jar 의 assets/instant-p2p/terms/*.txt",
                 "동의하려면: p2p consent accept (시간·판·운영자 계정이 시그널링 서버에 기록된다)");
     }
 
