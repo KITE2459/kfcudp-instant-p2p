@@ -47,8 +47,8 @@ import java.util.function.Consumer;
  * 그리고(즉시 모드), 그리면서 누를 수 있는 자리({@link #hits})를 적어 둔다 — 클릭은 직전 프레임에 그린 그대로 판정된다.
  * 버전마다 다른 코드는 그리기 어댑터(Gfx)·키/마우스 콜백·입력란 도우미·번역 도우미에만 있다.
  * <p>
- * 설정은 "방 열기"를 누를 때 한꺼번에 반영한다(중간에 나가면 아무것도 안 바뀐다). 채널은 공개 방일 때만 바꾼다(초대 코드 방은 목록에 없다).
- * 초대 코드는 지금처럼 채팅의 "눌러서 복사"로만 알린다
+ * 설정은 "방 열기"를 누를 때 한꺼번에 반영한다(중간에 나가면 아무것도 안 바뀐다). 태그는 공개 방일 때만 바꾼다 — 방 목록 필터와 같은 값이라서
+ * (P2PConfig.channels) 초대 코드 방을 만들다가 내 방 목록 필터가 바뀌면 안 된다. 초대 코드는 지금처럼 채팅의 "눌러서 복사"로만 알린다
  * (kfc.udp.client.room.RoomHosting.openRoomNow — 화면 공유·방송으로 코드가 새지 않게) — 시안의 "코드를 크게 보여 주는 완료 화면"은 그래서 두지 않는다.
  */
 public class RoomWizardScreen extends Screen {
@@ -68,6 +68,9 @@ public class RoomWizardScreen extends Screen {
     static final int C_YELLOW = 0xFFFFFF55, C_AQUA = 0xFF55FFFF, C_OK = 0xFF55FF55, C_ERR = 0xFFFF5555;
     static final int C_BOX = 0xFF000000, C_BORDER = 0xFFA0A0A0, C_BORDER_HOVER = 0xFFFFFFFF, C_DIVIDER = 0xFF555555;
     static final int C_SEL_BG = 0xFF1D1D1D, C_CHIP = 0xFF303030, C_ROW_SEL = 0xFF303030;
+
+    /** 추천 태그 — 번역하지 않는다. 태그는 서로 맞춰 보는 값이라 클라이언트 언어와 상관없이 모두에게 같아야 한다(영어 화면에서 고른 "survival" 방은 "야생" 으로 찾는 사람에게 안 보인다). */
+    private static final String[] SUGGESTED_TAGS = {"야생", "건축", "미니게임", "초보환영", "시참", "내전"};
 
     // 26.3에서 키 번호 체계가 바뀌었다(ConfirmPopup 클래스 주석) — 26.x는 바닐라 상수를 그대로 쓴다.
     //? if >=26.1 {
@@ -144,8 +147,7 @@ public class RoomWizardScreen extends Screen {
                 if (this.form.publicRoom) this.setInitialFocus(this.titleField);
             }
             case TAGS -> {
-                this.tagField = this.newField(P2PConfig.MAX_CHANNEL_LENGTH, this.form.channel, this::onTagInput);
-                setHintOf(this.tagField, tr("instant-p2p.wizard.tags.placeholder"));
+                this.tagField = this.newField(P2PConfig.MAX_CHANNEL_LENGTH + 1, this.form.tagTyped, this::onTagInput); // +1: 24자 뒤의 쉼표까지 받는다
                 this.setInitialFocus(this.tagField);
             }
             case STREAMERS -> {
@@ -188,6 +190,7 @@ public class RoomWizardScreen extends Screen {
     }
 
     private void prev() {
+        if (!this.commitTypedTag()) return;
         this.go(WizardSteps.move(this.step, -1, this.form.publicRoom));
     }
 
@@ -201,11 +204,19 @@ public class RoomWizardScreen extends Screen {
 
     // 다음으로 넘어가기 전에 막는 건 인원 숫자뿐이다(나머지는 다 선택).
     private boolean leaveStep() {
+        if (!this.commitTypedTag()) return false;
         if (this.step == Step.GAME && !this.validateMax()) {
             this.setFocused(this.maxField);
             return false;
         }
         return true;
+    }
+
+    // 태그 단계를 떠날 때 칩으로 안 만든 글자를 넣어 본다 — 못 넣으면(길이·중복·개수) 이유를 보여 주고 머문다. 조용히 버리지 않게.
+    private boolean commitTypedTag() {
+        if (this.step != Step.TAGS || this.form.tagTyped.isBlank()) return true;
+        this.commitTag();
+        return this.form.tagError.isEmpty();
     }
 
     private void closeWizard() {
@@ -235,23 +246,48 @@ public class RoomWizardScreen extends Screen {
 
     // ======================= 2. 태그 =======================
 
-    // 채널은 하나라 적는 그대로가 값이다. 쉼표는 여러 개로 읽히므로 받지 않는다.
-    private void onTagInput(String text) {
-        if (text.indexOf(',') >= 0) {
-            setValueOf(this.tagField, text.replace(",", "")); // 다시 불린 응답이 값을 적는다
-            return;
-        }
-        this.form.channel = text.trim();
+    private List<String> effTags() {
+        return this.form.tags;
     }
 
 
-    private void removeChip(int index) {
-        this.form.removeStreamer(index);
+    private void onTagInput(String text) {
+        if (text.indexOf(',') < 0) {
+            if (text.length() > P2PConfig.MAX_CHANNEL_LENGTH) { // 25번째 자리는 쉼표만 받는다
+                setValueOf(this.tagField, text.substring(0, P2PConfig.MAX_CHANNEL_LENGTH));
+                return;
+            }
+            this.form.tagTyped = text;
+            return;
+        }
+        this.form.tagTyped = "";
+        setValueOf(this.tagField, ""); // 다시 불린 응답은 쉼표가 없으니 위에서 끝난다
+        this.form.addTags(text, RoomWizardScreen::tr);
+        this.refreshChipFields();
+    }
+
+    private void commitTag() {
+        if (this.form.tagTyped.isBlank()) return;
+        String t = this.form.tagTyped;
+        this.form.tagTyped = "";
+        setValueOf(this.tagField, "");
+        this.form.addTags(t, RoomWizardScreen::tr);
+        this.refreshChipFields();
+    }
+
+
+    private void removeChip(boolean streamer, int index) {
+        this.form.removeChip(streamer, index);
         this.refreshChipFields();
     }
 
     // 칸이 다 차면 입력란을 잠그고 안내 글자를 "최대 N개"로 바꾼다.
     private void refreshChipFields() {
+        if (this.tagField != null) {
+            boolean full = this.form.tags.size() >= P2PConfig.MAX_CHANNELS;
+            this.tagField.setEditable(!full);
+            setHintOf(this.tagField, full ? tr("instant-p2p.channel.max_hint", P2PConfig.MAX_CHANNELS) : tr("instant-p2p.wizard.tags.placeholder"));
+        }
         if (this.streamerField != null) {
             boolean full = this.form.streamers.size() >= P2PConfig.MAX_STREAMER_CHANNELS;
             this.streamerField.setEditable(!full);
@@ -331,6 +367,7 @@ public class RoomWizardScreen extends Screen {
 
     private boolean handleKey(int key) {
         boolean enter = key == KEY_ENTER || key == KEY_KP_ENTER;
+        boolean inTag = this.tagField != null && this.tagField.isFocused();
         boolean inStreamer = this.streamerField != null && this.streamerField.isFocused();
         if (inStreamer && this.drop.keyPressed(key, this.form.streamerTyped)) return true; // 목록이 열려 있으면 ↑↓·Esc·Enter 는 목록이 받는다
         if (inStreamer && key == KEY_DOWN && !this.form.streamerTyped.isBlank()) {
@@ -338,14 +375,19 @@ public class RoomWizardScreen extends Screen {
             return true;
         }
         if (key == KEY_BACKSPACE) {
+            if (inTag && this.form.tagTyped.isEmpty() && !this.form.tags.isEmpty()) {
+                this.removeChip(false, this.form.tags.size() - 1);
+                return true;
+            }
             if (inStreamer && this.form.streamerTyped.isEmpty() && !this.form.streamers.isEmpty()) {
-                this.removeChip(this.form.streamers.size() - 1);
+                this.removeChip(true, this.form.streamers.size() - 1);
                 return true;
             }
             return false;
         }
         if (!enter) return false;
-        if (inStreamer && !this.form.streamerTyped.isBlank()) this.drop.open(); // 적던 이름을 버리고 넘어가지 않게 — 목록을 다시 연다
+        if (inTag && !this.form.tagTyped.isBlank()) this.commitTag();
+        else if (inStreamer && !this.form.streamerTyped.isBlank()) this.drop.open(); // 적던 이름을 버리고 넘어가지 않게 — 목록을 다시 연다
         else this.next();
         return true;
     }
@@ -501,31 +543,40 @@ public class RoomWizardScreen extends Screen {
 
     private int drawTags(Gfx g, int x, int y, int mx, int my) {
         y = this.heading(g, x, y, "instant-p2p.wizard.tags.heading", "instant-p2p.wizard.tags.desc") + GAP;
-        this.labelRow(g, x, y, COL_W, tr("instant-p2p.channel.tags.label"), tr("instant-p2p.wizard.optional"), null, false);
-        y += LINE_H + 3;
-        boolean focused = this.tagField != null && this.tagField.isFocused();
-        this.fieldBox(g, x, y, COL_W, FIELD_H, true, focused, false, () -> this.setFocused(this.tagField));
-        if (this.tagField != null) place(this.tagField, x + 4, y + 6, COL_W - 8, this.inView(y, FIELD_H), true);
-        y += FIELD_H + GAP;
-        // 지금 적은 값이면 누구에게 보이는지 — 안내 상자(스트리머 단계와 같은 모양)
-        List<String> result = this.wrap(this.form.channel.isEmpty() ? tr("instant-p2p.wizard.tags.result_all")
-                : tr("instant-p2p.wizard.tags.result_channel", this.form.channel), COL_W - 12);
-        int h = result.size() * LINE_H + 6;
-        box(g, x, y, COL_W, h, C_BOX, C_DIVIDER);
-        g.fill(x, y, x + 2, y + h, C_AQUA);
-        int ty = y + 4;
-        for (String line : result) {
-            g.text(line, x + 7, ty, C_FG);
-            ty += LINE_H;
+        this.labelRow(g, x, y, COL_W, tr("instant-p2p.channel.tags.label"), tr("instant-p2p.channel.max_hint", P2PConfig.MAX_CHANNELS),
+                this.effTags().size() + " / " + P2PConfig.MAX_CHANNELS, this.form.tags.size() >= P2PConfig.MAX_CHANNELS);
+        y = this.chipBox(g, x, y + LINE_H + 3, mx, my, false);
+        y = this.suggestions(g, x, y + 4, mx, my) + 4;
+        y = this.lines(g, x, y, tr("instant-p2p.wizard.tags.hint", P2PConfig.MAX_CHANNEL_LENGTH), C_MUTED);
+        if (!this.form.tagError.isEmpty()) y = this.lines(g, x, y, this.form.tagError, C_ERR);
+        return y;
+    }
+
+    // 추천 태그 — 작은 바닐라 버튼. 이미 넣은 건 빼고, 다 차면 비활성. 다 넣어서 보일 게 없으면 줄 자체를 없앤다(뒤에서 4 를 더한다).
+    private int suggestions(Gfx g, int x, int y, int mx, int my) {
+        boolean full = this.form.tags.size() >= P2PConfig.MAX_CHANNELS;
+        int cx = x, cy = y;
+        boolean any = false;
+        for (String s : SUGGESTED_TAGS) {
+            if (this.form.hasTag(s)) continue;
+            String label = "+ " + s;
+            int w = this.textW(label) + 10;
+            if (cx + w > x + COL_W && cx > x) {
+                cx = x;
+                cy += SMALL_BTN_H + 3;
+            }
+            this.button(g, cx, cy, w, SMALL_BTN_H, label, !full, mx, my, () -> { this.form.addTags(s, RoomWizardScreen::tr); this.refreshChipFields(); });
+            cx += w + 3;
+            any = true;
         }
-        return this.lines(g, x, y + h + 4, tr("instant-p2p.wizard.tags.note"), C_MUTED);
+        return any ? cy + SMALL_BTN_H : y - 4;
     }
 
     private int drawStreamers(Gfx g, int x, int y, int mx, int my) {
         y = this.heading(g, x, y, "instant-p2p.wizard.streamers.heading", "instant-p2p.wizard.streamers.desc") + GAP;
         this.labelRow(g, x, y, COL_W, tr("instant-p2p.wizard.streamers.label"), tr("instant-p2p.wizard.optional"),
                 this.form.streamers.size() + " / " + P2PConfig.MAX_STREAMER_CHANNELS, this.form.streamers.size() >= P2PConfig.MAX_STREAMER_CHANNELS);
-        y = this.chipBox(g, x, y + LINE_H + 3, mx, my);
+        y = this.chipBox(g, x, y + LINE_H + 3, mx, my, true);
         this.dropAnchorX = x;
         this.dropAnchorY = y + 2;
         y = this.lines(g, x, y + 4, tr("instant-p2p.wizard.streamers.hint"), C_MUTED);
@@ -545,13 +596,13 @@ public class RoomWizardScreen extends Screen {
     }
 
     // 칩 상자 — 칩을 줄바꿈하며 늘어놓고 마지막 칩 뒤(자리가 모자라면 다음 줄)에 입력란을 얹는다. 상자 아래 y 를 돌려준다.
-    private int chipBox(Gfx g, int x, int y, int mx, int my) {
-        int count = this.form.streamers.size();
+    private int chipBox(Gfx g, int x, int y, int mx, int my, boolean st) {
+        int count = st ? this.form.streamers.size() : this.form.tags.size();
         int left = x + 3, right = x + COL_W - 3;
         int[][] at = new int[count][];
         int cx = left, cy = y + 3;
         for (int i = 0; i < count; i++) {
-            int w = this.chipWidth(i);
+            int w = this.chipWidth(st, i);
             if (cx + w > right && cx > left) {
                 cx = left;
                 cy += CHIP_H + 2;
@@ -565,36 +616,49 @@ public class RoomWizardScreen extends Screen {
             fy = cy + CHIP_H + 2;
         }
         int h = fy + CHIP_H + 3 - y;
-        boolean focused = this.streamerField != null && this.streamerField.isFocused();
+        boolean focused = st ? this.streamerField != null && this.streamerField.isFocused()
+                : this.tagField != null && this.tagField.isFocused();
         g.sprite(focused ? "widget/text_field_highlighted" : "widget/text_field", x, y, COL_W, h);
-        this.hitQuiet(x, y, x + COL_W, y + h, this::focusStreamerField);
-        for (int i = 0; i < count; i++) this.drawChip(g, at[i], i, mx, my);
+        this.hitQuiet(x, y, x + COL_W, y + h, st ? this::focusStreamerField : () -> this.setFocused(this.tagField));
+        for (int i = 0; i < count; i++) this.drawChip(g, at[i], st, i, mx, my);
         boolean view = this.inView(fy, CHIP_H);
-        if (this.streamerField != null) place(this.streamerField, fx + 2, fy + 3, right - fx - 2, view, true);
-        this.streamerBoxRect = new int[]{x, y, x + COL_W, y + h};
+        if (st) {
+            if (this.streamerField != null) place(this.streamerField, fx + 2, fy + 3, right - fx - 2, view, true);
+            this.streamerBoxRect = new int[]{x, y, x + COL_W, y + h};
+        } else if (this.tagField != null) {
+            place(this.tagField, fx + 2, fy + 3, right - fx - 2, view, true);
+        }
         return y + h;
     }
 
     // 칩 폭 — drawChip 과 같은 배치: 왼쪽 4(+스트리머는 첫 글자 상자 12) + 글자 + 3 + "×" + 3.
-    private int chipWidth(int i) {
-        WizardForm.Streamer s = this.form.streamers.get(i);
-        int w = 16 + this.textW(this.trimTo(s.name(), CHIP_TEXT_MAX)) + 3 + this.textW("×") + 3;
-        return s.id() == null ? w : w + this.textW(this.trimTo(" (" + s.id() + ")", CHIP_TEXT_MAX));
+    private int chipWidth(boolean st, int i) {
+        int close = 3 + this.textW("×") + 3;
+        if (st) {
+            WizardForm.Streamer s = this.form.streamers.get(i);
+            int w = 16 + this.textW(this.trimTo(s.name(), CHIP_TEXT_MAX)) + close;
+            return s.id() == null ? w : w + this.textW(this.trimTo(" (" + s.id() + ")", CHIP_TEXT_MAX));
+        }
+        return 4 + this.textW(this.trimTo(this.form.tags.get(i), CHIP_TEXT_MAX)) + close;
     }
 
-    // 칩 — ChannelScreen 의 채널 칩과 같은 색(303030 바탕·A0A0A0 테두리). × 를 가리키면 테두리가 희고 × 가 빨간다.
-    private void drawChip(Gfx g, int[] r, int i, int mx, int my) {
+    // 칩 — ChannelScreen 의 태그 칩과 같은 색(303030 바탕·A0A0A0 테두리). × 를 가리키면 테두리가 희고 × 가 빨간다.
+    private void drawChip(Gfx g, int[] r, boolean st, int i, int mx, int my) {
         int x = r[0], y = r[1], w = r[2];
         int cx = x + w - 3 - this.textW("×");
         boolean hover = inside(mx, my, cx - 3, y, x + w - (cx - 3), CHIP_H);
         box(g, x, y, w, CHIP_H, C_CHIP, hover ? C_BORDER_HOVER : C_BORDER);
-        WizardForm.Streamer s = this.form.streamers.get(i);
-        StreamerDropdown.avatar(g, x + 2, y + 2, 10, s.name(), s.id());
-        String main = this.trimTo(s.name(), CHIP_TEXT_MAX);
-        g.text(main, x + 16, y + 3, C_FG);
-        if (s.id() != null) g.text(this.trimTo(" (" + s.id() + ")", CHIP_TEXT_MAX), x + 16 + this.textW(main), y + 3, C_AQUA);
+        if (st) {
+            WizardForm.Streamer s = this.form.streamers.get(i);
+            StreamerDropdown.avatar(g, x + 2, y + 2, 10, s.name(), s.id());
+            String main = this.trimTo(s.name(), CHIP_TEXT_MAX);
+            g.text(main, x + 16, y + 3, C_FG);
+            if (s.id() != null) g.text(this.trimTo(" (" + s.id() + ")", CHIP_TEXT_MAX), x + 16 + this.textW(main), y + 3, C_AQUA);
+        } else {
+            g.text(this.trimTo(this.form.tags.get(i), CHIP_TEXT_MAX), x + 4, y + 3, C_FG);
+        }
         g.text("×", cx, y + 3, hover ? C_ERR : C_MUTED);
-        this.hit(cx - 3, y, x + w, y + CHIP_H, () -> this.removeChip(i));
+        this.hit(cx - 3, y, x + w, y + CHIP_H, () -> this.removeChip(st, i));
     }
 
     private int drawGame(Gfx g, int x, int y, int mx, int my) {

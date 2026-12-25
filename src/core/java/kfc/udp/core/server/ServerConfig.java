@@ -41,7 +41,7 @@ public final class ServerConfig {
     /** 공개 방 목록에 올릴지. */
     public boolean publicRoom = false;
     public String title = "";
-    /** 공개 방 채널(하나) — 적으면 그 채널을 검색한 사람에게만 목록에 보이고, 비우면 모두에게 보인다. 여러 개면 첫 번째만 쓴다. */
+    /** 공개 방 채널(태그) — 방 목록 필터와 맞는 사람에게만 보인다. */
     public String channel = "";
     /** 방송 허용 — 공개 방 목록에 방송 표시가 붙고, 접속자는 방송에 나올 수 있다는 안내를 본다. */
     public boolean allowBroadcast = false;
@@ -150,8 +150,7 @@ public final class ServerConfig {
     public String announcedChannel() {
         java.util.List<String> parts = new java.util.ArrayList<>();
         String tags = P2PConfig.stripBroadcastTag(channel == null ? "" : channel); // 태그 칸의 broadcast·streamer= 는 버린다(아래 설정만 본다)
-        java.util.List<String> own = P2PConfig.parseChannels(tags);
-        if (!own.isEmpty()) parts.add(own.get(0));
+        if (!tags.isBlank()) parts.add(tags);
         for (String s : P2PConfig.parseStreamerChannels(streamerChannel)) parts.add("streamer=" + s);
         if (allowBroadcast) parts.add("broadcast");
         return String.join(",", parts);

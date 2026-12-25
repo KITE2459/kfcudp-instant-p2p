@@ -6,6 +6,8 @@ public interface PublicRoomEnv {
     /** 방이 공지할 채널(태그) 문자열 — 방 목록 필터와 맞는 사람에게만 보인다. */
     String announcedChannel();
 
+    /** 태그 조건이 AND 인지(아니면 OR). */
+
     /** 이 방에서 차단한 플레이어의 해시 목록 — 시그널링에 공지할 때 함께 보낸다(원문은 안 나간다). 없으면 빈 문자열. */
     String bannedPlayerHashes(String roomCode);
 }

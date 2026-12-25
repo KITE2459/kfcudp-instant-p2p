@@ -4,15 +4,13 @@
       "version": "1.11",
       "date": "",
       "ko": [
-        "**'태그'가 '채널'로 바뀌었습니다.** 방에는 채널을 하나만 달 수 있고, 방 목록은 검색한 채널(최대 5개, 하나라도 같으면 표시)별로 묶어 보여 준 뒤 채널 미지정 방을 아래에 보여 줍니다. and 규칙은 없어졌고, 초대 코드 접속은 채널과 상관없습니다.",
-        "'스트리머 채널'은 **'방송허용 스트리머'**가 됐고, 방 목록 표시에는 영향을 주지 않습니다.",
+        "**방 태그 검색은 항상 '하나라도 일치(or)'입니다.** '전부 일치(and)' 규칙 버튼을 없앴습니다.",
         "**버전 호환은 바닐라와 ViaVersion 계열을 그대로 따릅니다.** 프로토콜이 같은 버전(예: 1.21.7·1.21.8)은 바로 들어가고, 방장의 ViaVersion·ViaBackwards 나 내 ViaFabricPlus 가 있으면 위아래 버전 모두 들어갑니다.",
         "**중계(Relay) 연결에서 약 1초마다 지연이 튀던 문제**를 고쳤습니다.",
         "서버사이드 플러그인(Paper)의 버전 표기를 점검하는 검사를 빌드에 넣었습니다(1.10 플러그인이 버전을 1.1로 알려 공방이 안 뜨던 문제의 재발 방지)."
       ],
       "en": [
-        "**\"Tags\" are now \"Channels\".** A room has one channel; the room list groups rooms by the channels you search (up to 5, any match) and lists rooms without a channel below. The AND rule is gone, and joining by invite code ignores channels.",
-        "\"Streamer channel\" is now **\"Broadcast streamers\"** and no longer affects what the room list shows.",
+        "**Room tag search is now always \"match any (or)\".** The \"match all (and)\" rule button is gone.",
         "**Version compatibility now simply follows vanilla and the ViaVersion family.** Versions with the same protocol (e.g. 1.21.7 and 1.21.8) join directly, and with ViaVersion/ViaBackwards on the host or ViaFabricPlus on your side you can join both newer and older rooms.",
         "Fixed a lag spike about once a second on **Relay** connections.",
         "Added a build check for the server-side plugin (Paper) version string, so it can no longer be read as 1.1 and keep public rooms from showing (the 1.10 plugin problem)."

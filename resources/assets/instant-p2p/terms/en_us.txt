@@ -164,7 +164,7 @@ Take a kick or ban by a host in their own room up with that host. Operators do n
 
 - A host is the operator of their own room. They set the room rules (3-2) and can kick and ban with vanilla commands and the mod's player-blocking screen. Hosts cannot change 3-1, section 4 (public rooms) or rules 16 and 17 in 3-2.
 - Kicks and bans by a host in their own room are the host's call. Operators do not step into those decisions.
-- A streamer can kick and ban only in rooms that have **Allow Broadcast on and list that streamer as a broadcast streamer**.
+- A streamer can kick and ban only in rooms that have **Allow Broadcast on and carry that streamer's tag**.
 - Accounts linked to a Chzzk channel currently count as streamers.
 - Streamer accounts start with Force Relay on and see a notice. You can turn it off, but then your IP may be exposed.
 - Using these powers for crimes such as doxxing, threats or sexual exploitation breaks 3-1, and operators act on it.

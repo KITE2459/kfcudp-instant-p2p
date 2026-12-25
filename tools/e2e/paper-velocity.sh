@@ -64,7 +64,7 @@ mkdir -p $D/plugins/instant-p2p
 printf "testsecret" > $D/forwarding.secret
 python - "$(cygpath -w $D/plugins/instant-p2p/p2p-server.json)" <<'PY'
 import json,sys
-json.dump({"enabled":True,"inviteCode":"","target":"","publicRoom":False,"title":"","channel":"","channelAnd":False,"relayOnly":False,"maxPlayers":0,"offlineName":"KITE2459Player1"},open(sys.argv[1],"w",encoding="utf-8"),ensure_ascii=False)
+json.dump({"enabled":True,"inviteCode":"","target":"","publicRoom":False,"title":"","channel":"","relayOnly":False,"maxPlayers":0,"offlineName":"KITE2459Player1"},open(sys.argv[1],"w",encoding="utf-8"),ensure_ascii=False)
 PY
 for i in $(seq 1 60); do grep -aq "Done (" $B/server.log 2>/dev/null && break; sleep 2; done
 say "velocity version: $VEL"

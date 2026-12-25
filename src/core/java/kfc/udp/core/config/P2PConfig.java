@@ -448,9 +448,9 @@ public final class P2PConfig {
     private static final String BROADCAST_TAG = "broadcast";
 
     /** 공지용 채널 문자열 — {@link #isAllowBroadcast()}가 켜져 있으면 {@link #BROADCAST_TAG}를 덧붙인다.
-     * and 모드(여러 채널을 하나로 묶어 보내는 규칙)에서도 그냥 붙인다 — {@link #roomVisible}로 실제 채널
+     * 그냥 붙인다 — {@link #roomVisible}로 실제 채널
      * 매칭에 쓰기 전에 {@link #stripBroadcastTag}로 먼저 떼어내는 쪽(PublicRoomBrowser)이 책임진다.
-     * 방송 허용 여부는 사용자가 정한 채널 목록·and/or 규칙과는 독립적인 별개의 태그로 취급한다. */
+     * 방송 허용 여부는 사용자가 정한 채널 목록과는 독립적인 별개의 태그로 취급한다. */
     public static String announcedChannel() {
         List<String> parts = new ArrayList<>(channels);
         for (String s : streamerChannels) parts.add(STREAMER_TAG_PREFIX + s);
@@ -555,7 +555,7 @@ public final class P2PConfig {
         return false;
     }
 
-    /** {@link #roomVisible}에 넘기기 전에 방송 태그를 떼어낸 채널 문자열 — and 묶음 채널 매칭이 방송
+    /** {@link #roomVisible}에 넘기기 전에 방송 태그를 떼어낸 채널 문자열 — 태그 매칭이 방송
      * 태그 때문에 깨지지 않게(붙인 채로 넘기면 묶인 값 자체가 달라져 원래 겹쳐야 할 채널까지 안 보인다). */
     public static String stripBroadcastTag(String channelStr) {
         if (channelStr == null) return null;
@@ -632,23 +632,28 @@ public final class P2PConfig {
      * 구분하지 않는다(오타로 채널이 갈리는 걸 막기 위한 선택 — 필요하면 나중에
      * 구분하게 바꿀 수 있다). 빈 문자열은 저장 시 기본값으로 되돌린다.
      */
-    // 채널은 여러 개다 — 쉼표로 구분해 저장하고("normal,minedapple"), 방을 공개할 때 목록 전체와 or/and 규칙이
-    // 같이 실려 나간다. 보는 쪽은 자기 채널 목록으로 그 규칙을 판정한다(roomVisible).
+    // 채널은 여러 개다 — 쉼표로 구분해 저장하고("normal,minedapple"), 방을 공개할 때 목록 전체가
+    // 실려 나간다. 보는 쪽 태그와 하나라도 겹치면 보인다(roomVisible).
     private static volatile List<String> channels = loadChannels();
 
-    /** 내 방의 채널 — 최대 {@link #MAX_HOST_CHANNELS}개, 비어 있으면 미지정. */
+    /** 내 채널(태그) 목록 — 비어 있으면 태그 없음. */
     public static List<String> getChannels() {
         return channels;
     }
 
-    /** 방 공지에 실리는 채널 문자열 — 입력란 표시에도 그대로 쓴다. */
+    /** 방 공지에 실리는 채널 문자열("a,b") — 입력란 표시에도 그대로 쓴다. */
     public static String getChannel() {
         return String.join(",", channels);
     }
 
-    /** 채널·방송허용 스트리머를 한 문자열로 — 방 설정이 바뀌었는지 비교할 때 쓴다. */
+    /** 채널 목록 + 규칙을 한 문자열로 — 방 설정이 바뀌었는지 비교할 때 쓴다. */
     public static String getChannelKey() {
-        return getChannel() + (streamerChannels.isEmpty() ? "" : "#s" + getStreamerChannel());
+        return getChannel() + "|" + (streamerChannels.isEmpty() ? "" : "#s" + getStreamerChannel());
+    }
+
+    /** 내 방 목록 필터(접속자용)에 태그도 스트리머 채널도 없으면 방 목록이 모든 태그의 방을 한꺼번에 본다(서버가 모아 준다). */
+    public static boolean seesAllRooms() {
+        return watchStreamers.isEmpty() && watchChannels.isEmpty();
     }
 
     /** 방 목록 질문에 실리는 모드 버전 해시 — 모드 버전이 다른 방은 서로 안 보인다(publicRoomsLobbyId 주석). */
@@ -656,16 +661,14 @@ public final class P2PConfig {
         return versionTag();
     }
 
-    /** 접속자가 한 번에 검색하는 채널 수 상한. */
+    /** 채널 개수 상한 — 채널마다 lobby에 접속(방장 1개, 구경꾼 샤드 수만큼)하므로 소켓 수를 묶어 둔다. */
     public static final int MAX_CHANNELS = 5;
-    /** 방 하나에 다는 채널 수 상한. */
-    public static final int MAX_HOST_CHANNELS = 1;
     /** 채널 하나의 글자 수 상한 — 부하와는 무관(채널 이름은 고정 크기 해시로만 쓰인다), 칩 표시가 줄바꿈
      * 없이 들어가고 공지 payload 크기를 예측 가능하게 두기 위함. */
     public static final int MAX_CHANNEL_LENGTH = 24;
 
     /** 쉼표로 구분한 입력을 목록으로 — 공백은 걷어내고 빈 항목은 버린다(태그가 없으면 빈 목록 = 태그 없음).
-     * 대소문자·띄어쓰기 무시 중복 제거, MAX_CHANNELS개까지, 채널 하나당 MAX_CHANNEL_LENGTH자까지(넘으면 자른다). */
+     * 대소문자 무시 중복 제거, MAX_CHANNELS개까지, 채널 하나당 MAX_CHANNEL_LENGTH자까지(넘으면 자른다). */
     public static List<String> parseChannels(String text) {
         List<String> out = new ArrayList<>();
         String[] parts = (text == null ? "" : text).split(",", -1);
@@ -673,7 +676,7 @@ public final class P2PConfig {
             String t = part.trim();
             if (t.isEmpty()) continue;
             if (t.length() > MAX_CHANNEL_LENGTH) t = t.substring(0, MAX_CHANNEL_LENGTH);
-            if (out.stream().map(P2PConfig::channelKey).anyMatch(channelKey(t)::equals)) continue;
+            if (out.stream().anyMatch(t::equalsIgnoreCase)) continue;
             if (out.size() >= MAX_CHANNELS) break;
             out.add(t);
         }
@@ -681,39 +684,27 @@ public final class P2PConfig {
     }
 
     public static void setChannels(String text) {
-        List<String> parsed = hostChannels(text);
+        List<String> parsed = parseChannels(text);
         if (parsed.equals(channels)) return;
         channels = parsed;
         updateRoomFile(o -> o.addProperty("channels", String.join(",", parsed)));
     }
 
-    /** 방에 다는 채널 — 여러 개를 적었거나 저장돼 있으면 첫 번째만 남긴다. */
-    private static List<String> hostChannels(String text) {
-        List<String> all = parseChannels(text);
-        return all.size() > MAX_HOST_CHANNELS ? List.copyOf(all.subList(0, MAX_HOST_CHANNELS)) : all;
-    }
-
-    /** 채널 비교용 정규형 — 대소문자·띄어쓰기·전각/반각 무시. 서버의 roomindex.go channelKey 와 같은 규칙. */
-    public static String channelKey(String channel) {
-        return java.text.Normalizer.normalize(channel, java.text.Normalizer.Form.NFKC)
-                .replaceAll("\\s+", "").toLowerCase(java.util.Locale.ROOT);
-    }
-
-    /**
-     * 방 목록에서 이 방이 놓일 자리. 방의 채널이 내가 검색하는 채널이면 그 입력 순서(0부터), 채널 미지정 방은 {@code mine.size()},
-     * 내가 찾지 않는 채널의 방은 -1(안 보인다). announced 는 공지 문자열 그대로(방송·스트리머 표지는 여기서 뗀다).
-     */
-    public static int channelRank(String announced, List<String> mine) {
-        List<String> host = parseChannels(stripBroadcastTag(announced));
-        if (host.isEmpty()) return mine.size();
-        String key = channelKey(host.get(0));
-        for (int i = 0; i < mine.size(); i++) if (channelKey(mine.get(i)).equals(key)) return i;
-        return -1;
+    /** 이 방이 내게 보이는지 — 태그가 하나라도 겹치면(항상 or). 대소문자 구분 없음.
+     * hostChannels 는 공지 문자열 그대로(방송·스트리머 표지는 여기서 뗀다). 방의 스트리머 채널이 내 태그·스트리머 채널 중 하나와 같거나,
+     * 내 스트리머 채널이 방의 일반 태그 중 하나여도 보인다. */
+    public static boolean roomVisible(String hostChannels, List<String> mine, List<String> myStreamers) {
+        List<String> host = parseChannels(stripBroadcastTag(hostChannels));
+        if (host.stream().anyMatch(h -> mine.stream().anyMatch(h::equalsIgnoreCase))) return true;
+        for (String hs : streamerTagsOf(hostChannels)) {
+            if (mine.stream().anyMatch(hs::equalsIgnoreCase) || myStreamers.stream().anyMatch(m -> sameStreamerChannel(hs, m))) return true;
+        }
+        return myStreamers.stream().anyMatch(m -> host.stream().anyMatch(m::equalsIgnoreCase));
     }
 
     private static List<String> loadChannels() {
         JsonObject o = readRoomFile();
-        return hostChannels(o == null || !o.has("channels") ? null : o.get("channels").getAsString());
+        return parseChannels(o == null || !o.has("channels") ? null : o.get("channels").getAsString());
     }
 
     /**
@@ -782,6 +773,7 @@ public final class P2PConfig {
     // ── 방 목록을 볼 때의 필터(접속자용) — 방을 여는 값(room.json 의 channels 등, 방장용)과 따로 둔다. 이 PC 의 settings.json 에만 있다. ──
 
     private static volatile List<String> watchChannels = parseChannels(settingsString("watchChannels"));
+    private static volatile List<String> watchStreamers = parseStreamerChannels(settingsString("watchStreamerChannel"));
 
     private static String settingsString(String key) {
         JsonObject o = readSettingsFile();
@@ -792,14 +784,22 @@ public final class P2PConfig {
 
     public static String getWatchChannel() { return String.join(",", watchChannels); }
 
+    public static List<String> getWatchStreamerChannels() { return watchStreamers; }
+
+    public static String getWatchStreamerChannel() { return String.join(",", watchStreamers); }
+
     /** 필터가 바뀌었는지 비교하는 문자열(방 목록 캐시 키). */
     public static String getWatchKey() {
-        return getWatchChannel();
+        return getWatchChannel() + "|" + (watchStreamers.isEmpty() ? "" : "#s" + getWatchStreamerChannel());
     }
 
-    public static void setWatch(String channelText) {
-        List<String> t = parseChannels(channelText);
+    public static void setWatch(String tags, String streamers) {
+        List<String> t = parseChannels(tags), s = parseStreamerChannels(streamers);
         watchChannels = t;
-        updateSettingsFile(o -> o.addProperty("watchChannels", String.join(",", t)));
+        watchStreamers = s;
+        updateSettingsFile(o -> {
+            o.addProperty("watchChannels", String.join(",", t));
+            o.addProperty("watchStreamerChannel", String.join(",", s));
+        });
     }
 }

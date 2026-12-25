@@ -27,8 +27,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * 방 목록 화면(RoomListScreen)이 쓰는 공개 방 목록 관전자.
  * <p>
  * 방 목록은 서버가 한 곳에 모아 둔다(mc-signaling roomindex.go) — 방장은 공지를 로비에 하나 올리고(PublicRoomAnnouncer), 여기서는
- * 소켓을 열지 않고 {@code GET /api/v1/rooms}로 <b>오래된 방부터 처음 30개</b>를 물어 온다. 내 검색 채널·
- * 검색어·방송 필터·버전 숨기기를 질문에 실어 서버가 가려 주고, 채널은 내 검색 채널(입력 순) 다음에 미지정 방이 온다.
+ * 소켓을 열지 않고 {@code GET /api/v1/rooms}로 <b>오래된 방부터 처음 30개</b>를 물어 온다. 태그는 내 채널(규칙 적용 뒤)·스트리머 채널·
+ * 검색어·방송 필터·버전 숨기기를 질문에 실어 서버가 가려 주고, 기본 채널("normal")뿐이면 태그 없음 = 모든 태그의 방이다.
  * 화면 끝까지 스크롤하면 {@link #loadMore()}로 70개씩 늘린다 — 갱신은 5초마다 같은 질문을 {@code If-None-Match}로 다시 물어 바뀐 게
  * 없으면 서버가 304 한 줄만 준다.
  * <p>
@@ -254,9 +254,7 @@ public final class PublicRoomBrowser {
                 String title = FAKE_TITLES[i % FAKE_TITLES.length];
                 // 셋에 하나는 방송 허용, 그중 둘에 하나는 허용 스트리머까지 단다 — 방 목록의 방송 표시·툴팁 확인용
                 // (공지 문자열 형식은 P2PConfig.announcedChannel 참고).
-                List<String> mine = P2PConfig.getWatchChannels(); // 검색 채널마다 하나씩, 그다음 미지정
-                int slot = i % (mine.size() + 1);
-                String fakeChannel = (slot < mine.size() ? mine.get(slot) : "") + (i % 3 == 0 ? ",broadcast" : "")
+                String fakeChannel = channel + (i % 3 == 0 ? ",broadcast" : "")
                         + (i % 6 == 0 ? ",streamer=테스트방송" + (i / 6 % 3 + 1) + ",streamer=FakeStreamer" : "");
                 // 다섯 개마다 하나는 다른 버전으로 — 회색 표시·버전 숨기기 확인용(그 앞 칸은 방장이 ViaVersion 을 쓰는 낮은 버전 방).
                 all.add(new RoomEntry(String.format("FAKE%06d", i), title, "Dummy" + i, fakeChannel,
@@ -398,9 +396,14 @@ public final class PublicRoomBrowser {
     private String queryString() {
         StringBuilder q = new StringBuilder("/api/v1/rooms?v=").append(P2PConfig.modVersionTag())
                 .append("&limit=").append(this.limit);
-        // rule=ch: 서버가 내 채널(입력 순) → 채널 미지정 순으로 정렬한 뒤 limit 를 자른다(roomindex.go). 1.10 까지는 안 보내 옛 규칙을 받는다.
-        q.append("&rule=ch");
-        for (String t : P2PConfig.getWatchChannels()) q.append("&t=").append(URLEncoder.encode(t, StandardCharsets.UTF_8));
+        if (!P2PConfig.seesAllRooms()) {
+            for (String t : P2PConfig.getWatchChannels()) {
+                q.append("&t=").append(URLEncoder.encode(t, StandardCharsets.UTF_8));
+            }
+            for (String s : P2PConfig.getWatchStreamerChannels()) {
+                q.append("&s=").append(URLEncoder.encode(s, StandardCharsets.UTF_8));
+            }
+        }
         if (!this.search.isEmpty()) q.append("&q=").append(URLEncoder.encode(this.search, StandardCharsets.UTF_8));
         switch (P2PConfig.getBroadcastFilter()) {
             case ALLOWED_ONLY -> q.append("&bc=only");
