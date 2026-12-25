@@ -86,7 +86,6 @@ public final class QuicProbe {
         @Override public kfc.udp.core.PublicRoomEnv publicRoom() {
             return new kfc.udp.core.PublicRoomEnv() {
                 @Override public String announcedChannel() { return ""; }
-                @Override public boolean channelAnd() { return false; }
                 @Override public String bannedPlayerHashes(String roomCode) { return ""; }
             };
         }

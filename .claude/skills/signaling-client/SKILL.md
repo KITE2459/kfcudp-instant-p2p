@@ -1,6 +1,6 @@
 ---
 name: signaling-client
-description: "Use when changing the mod-side signaling/room code (rendezvous, P2PConfig, MojangAuth tokens, public room list and channels, the streamer channel tag and in-room streamer powers, Candidate.parse trust boundary, ModVersionCheck, Roles, ExpelManager)."
+description: "Use when changing the mod-side signaling/room code (rendezvous, P2PConfig, MojangAuth tokens, public room list and channels, channels, broadcast streamers and in-room streamer powers, Candidate.parse trust boundary, ModVersionCheck, Roles, ExpelManager)."
 ---
 
 # Signaling & room services (`signaling/`, `room/`, `streamer/`, `moderation/`, `util/` under `src/fabric/java/kfc/udp/client/`)
@@ -39,11 +39,12 @@ description: "Use when changing the mod-side signaling/room code (rendezvous, P2
   not above `MOD_VERSION` is ignored so an old manifest cannot downgrade anyone; a path-only jar url like `/dl/...` resolves against
   `P2PConfig.SIGNALING_HTTP_URL`, so test clients download from the test server), `Roles`/`RoomRoles` (badges from the
   server's roles.json, pushed by the host so everyone judges the same), `ExpelManager`, `ChzzkLink`.
-- **Streamer channel tag (2026-11-04, test server only):** the channel screen (`ChannelScreen`) has a separate "스트리머 채널"
-  input (`P2PConfig.streamerChannel`, ≤30 chars, **always OR**, independent of the 5 normal tags and the and/or rule). It adds
-  one extra effective channel (own lobby, `getEffectiveChannels`), is announced as `streamer=<name>` inside the channel string
-  (stripped before matching like `broadcast`, `roomVisible(..., myStreamer)`), and the host pushes it to guests in
-  `P2PNet.RoomState`. **Powers:** a streamer (rank 1) acts in a room only if broadcast is allowed **and** the room's streamer
+- **Channels and broadcast streamers (1.11).** "Tags" are now **channels**: a room has at most one (`P2PConfig.MAX_HOST_CHANNELS`), a viewer
+  searches up to 5 (always OR, compare with `channelKey` = NFKC, no spaces, lower case). The list shows the searched channels first (input
+  order, one header each, `core.room.RoomListRows`) and then rooms without a channel; other channels are hidden; the invite code ignores
+  channels. The client asks with `rule=ch` and the server sorts **before** cutting to the limit (`roomindex.go`); 1.10 and older do not send it
+  and keep the old rule. **Broadcast streamers** (`P2PConfig.streamerChannel`, ≤30 chars, up to 5; announced as `streamer=<name>`) only decide
+  in-room powers and the broadcast tooltip, never what the list shows. **Powers:** a streamer (rank 1) acts in a room only if broadcast is allowed **and** the room's streamer
   channel equals that streamer's Chzzk channel name (`ExpelManager.streamerEntitled`, NFKC+lowercase compare) — the name comes
   from the **signed roles response** (`streamerNames`: uuid→name, only linked channels with ≥1000 followers and not blocked,
   `chzzkAutoStreamerNames`), never from what a player says; manually listed streamers have no name → no powers. The announced

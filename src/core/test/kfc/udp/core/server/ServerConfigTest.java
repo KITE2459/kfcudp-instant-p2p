@@ -17,11 +17,11 @@ class ServerConfigTest {
     @Test
     void 공지_채널에_방송과_스트리머_표지를_붙인다() {
         ServerConfig c = new ServerConfig();
-        c.channel = "a,b";
-        assertEquals("a,b", c.announcedChannel());
+        c.channel = "a,b"; // 방의 채널은 첫 번째 하나
+        assertEquals("a", c.announcedChannel());
         c.streamerChannel = " 하나 , 둘 ";
         c.allowBroadcast = true;
-        assertEquals("a,b,streamer=하나,streamer=둘,broadcast", c.announcedChannel());
+        assertEquals("a,streamer=하나,streamer=둘,broadcast", c.announcedChannel());
     }
 
     @Test

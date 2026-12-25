@@ -22,7 +22,7 @@ class RoomListStateTest {
 
     private static Snapshot snap(int baseline, int limit, String... codes) {
         List<RoomEntry> rooms = new ArrayList<>();
-        for (String c : codes) rooms.add(new RoomEntry(c, "t" + c, "h", "", false, 1, 8, "1.7.5", "u", "", 0, c.charAt(0), false, false));
+        for (String c : codes) rooms.add(new RoomEntry(c, "t" + c, "h", "", 1, 8, "1.7.5", "u", "", 0, c.charAt(0), false, false));
         return new Snapshot(rooms, baseline, limit, false, "", null);
     }
 
@@ -50,7 +50,7 @@ class RoomListStateTest {
         state.update(snap(1, 30, "A"), 1, 0, null);
         state.update(new Snapshot(List.of(), 1, 30, false, "", null), 1, 100, null);
         assertEquals(List.of("A"), codes(state.update(new Snapshot(List.of(), 1, 30, false, "", null), 1, 200, null))); // 삭제됨으로 남음
-        RoomEntry reopened = new RoomEntry("Z", "tA", "h", "", false, 1, 8, "1.7.5", "u", "", 0, 1, false, false);
+        RoomEntry reopened = new RoomEntry("Z", "tA", "h", "", 1, 8, "1.7.5", "u", "", 0, 1, false, false);
         assertEquals(List.of("Z"), codes(state.update(new Snapshot(List.of(reopened), 1, 30, false, "", null), 1, 300, null)));
         assertFalse(state.isRemoved("A", 600_000));
     }

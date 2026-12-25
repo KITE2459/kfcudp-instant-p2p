@@ -27,7 +27,6 @@ public final class ClientCoreEnv implements CoreEnv {
 
     private static final PublicRoomEnv PUBLIC = new PublicRoomEnv() {
         @Override public String announcedChannel() { return P2PConfig.announcedChannel(); }
-        @Override public boolean channelAnd() { return P2PConfig.isChannelAnd(); }
         @Override public String bannedPlayerHashes(String roomCode) { return BanList.encodeBannedPlayerHashes(roomCode); }
     };
 

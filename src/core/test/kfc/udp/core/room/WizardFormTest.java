@@ -88,7 +88,7 @@ class WizardFormTest {
     void 태그를_더하고_뺀다() {
         WizardForm f = new WizardForm();
         f.tags.clear();
-        f.addTags("야생,건축", TR);
+        f.addTags("야생", TR);
         assertEquals("", f.tagError);
         assertTrue(f.hasTag("야생"));
         f.removeChip(false, 0);

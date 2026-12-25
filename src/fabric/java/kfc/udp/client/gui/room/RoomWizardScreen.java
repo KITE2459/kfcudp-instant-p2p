@@ -47,8 +47,8 @@ import java.util.function.Consumer;
  * 그리고(즉시 모드), 그리면서 누를 수 있는 자리({@link #hits})를 적어 둔다 — 클릭은 직전 프레임에 그린 그대로 판정된다.
  * 버전마다 다른 코드는 그리기 어댑터(Gfx)·키/마우스 콜백·입력란 도우미·번역 도우미에만 있다.
  * <p>
- * 설정은 "방 열기"를 누를 때 한꺼번에 반영한다(중간에 나가면 아무것도 안 바뀐다). 태그는 공개 방일 때만 바꾼다 — 방 목록 필터와 같은 값이라서
- * (P2PConfig.channels) 초대 코드 방을 만들다가 내 방 목록 필터가 바뀌면 안 된다. 초대 코드는 지금처럼 채팅의 "눌러서 복사"로만 알린다
+ * 설정은 "방 열기"를 누를 때 한꺼번에 반영한다(중간에 나가면 아무것도 안 바뀐다). 채널은 공개 방일 때만 바꾼다(초대 코드 방은 목록에 없다).
+ * 초대 코드는 지금처럼 채팅의 "눌러서 복사"로만 알린다
  * (kfc.udp.client.room.RoomHosting.openRoomNow — 화면 공유·방송으로 코드가 새지 않게) — 시안의 "코드를 크게 보여 주는 완료 화면"은 그래서 두지 않는다.
  */
 public class RoomWizardScreen extends Screen {
@@ -69,7 +69,7 @@ public class RoomWizardScreen extends Screen {
     static final int C_BOX = 0xFF000000, C_BORDER = 0xFFA0A0A0, C_BORDER_HOVER = 0xFFFFFFFF, C_DIVIDER = 0xFF555555;
     static final int C_SEL_BG = 0xFF1D1D1D, C_CHIP = 0xFF303030, C_ROW_SEL = 0xFF303030;
 
-    /** 추천 태그 — 번역하지 않는다. 태그는 서로 맞춰 보는 값이라 클라이언트 언어와 상관없이 모두에게 같아야 한다(영어 화면에서 고른 "survival" 방은 "야생" 으로 찾는 사람에게 안 보인다). */
+    /** 추천 채널 — 번역하지 않는다. 채널은 서로 맞춰 보는 값이라 클라이언트 언어와 상관없이 모두에게 같아야 한다(영어 화면에서 고른 "survival" 방은 "야생" 으로 찾는 사람에게 안 보인다). */
     private static final String[] SUGGESTED_TAGS = {"야생", "건축", "미니게임", "초보환영", "시참", "내전"};
 
     // 26.3에서 키 번호 체계가 바뀌었다(ConfirmPopup 클래스 주석) — 26.x는 바닐라 상수를 그대로 쓴다.
@@ -284,9 +284,9 @@ public class RoomWizardScreen extends Screen {
     // 칸이 다 차면 입력란을 잠그고 안내 글자를 "최대 N개"로 바꾼다.
     private void refreshChipFields() {
         if (this.tagField != null) {
-            boolean full = this.form.tags.size() >= P2PConfig.MAX_CHANNELS;
+            boolean full = this.form.tags.size() >= P2PConfig.MAX_HOST_CHANNELS;
             this.tagField.setEditable(!full);
-            setHintOf(this.tagField, full ? tr("instant-p2p.channel.max_hint", P2PConfig.MAX_CHANNELS) : tr("instant-p2p.wizard.tags.placeholder"));
+            setHintOf(this.tagField, full ? tr("instant-p2p.channel.max_hint", P2PConfig.MAX_HOST_CHANNELS) : tr("instant-p2p.wizard.tags.placeholder"));
         }
         if (this.streamerField != null) {
             boolean full = this.form.streamers.size() >= P2PConfig.MAX_STREAMER_CHANNELS;
@@ -543,25 +543,18 @@ public class RoomWizardScreen extends Screen {
 
     private int drawTags(Gfx g, int x, int y, int mx, int my) {
         y = this.heading(g, x, y, "instant-p2p.wizard.tags.heading", "instant-p2p.wizard.tags.desc") + GAP;
-        this.labelRow(g, x, y, COL_W, tr("instant-p2p.channel.tags.label"), tr("instant-p2p.channel.max_hint", P2PConfig.MAX_CHANNELS),
-                this.effTags().size() + " / " + P2PConfig.MAX_CHANNELS, this.form.tags.size() >= P2PConfig.MAX_CHANNELS);
+        this.labelRow(g, x, y, COL_W, tr("instant-p2p.channel.tags.label"), tr("instant-p2p.channel.max_hint", P2PConfig.MAX_HOST_CHANNELS),
+                this.effTags().size() + " / " + P2PConfig.MAX_HOST_CHANNELS, this.form.tags.size() >= P2PConfig.MAX_HOST_CHANNELS);
         y = this.chipBox(g, x, y + LINE_H + 3, mx, my, false);
         y = this.suggestions(g, x, y + 4, mx, my) + 4;
         y = this.lines(g, x, y, tr("instant-p2p.wizard.tags.hint", P2PConfig.MAX_CHANNEL_LENGTH), C_MUTED);
         if (!this.form.tagError.isEmpty()) y = this.lines(g, x, y, this.form.tagError, C_ERR);
-        y += GAP - 4;
-        // 규칙 — 누를 때마다 바뀌는 버튼(게임 모드와 같은 바닐라 CycleButton 동작). 값은 ChannelScreen 의 규칙 버튼과 같은 P2PConfig.channelAnd
-        g.text(tr("instant-p2p.wizard.tags.rule"), x, y + 6, C_FG);
-        String or = tr("instant-p2p.wizard.tags.rule.or"), and = tr("instant-p2p.wizard.tags.rule.and");
-        int rw = Math.max(this.textW(or), this.textW(and)) + 16;
-        this.button(g, x + COL_W - rw, y, rw, BTN_H, this.form.tagsAnd ? and : or, true, mx, my, () -> this.form.tagsAnd = !this.form.tagsAnd);
-        y += BTN_H + 4;
-        return this.lines(g, x, y, tr(this.form.tagsAnd ? "instant-p2p.channel.rule.desc.and" : "instant-p2p.channel.rule.desc.or"), C_MUTED);
+        return y;
     }
 
-    // 추천 태그 — 작은 바닐라 버튼. 이미 넣은 건 빼고, 다 차면 비활성. 다 넣어서 보일 게 없으면 줄 자체를 없앤다(뒤에서 4 를 더한다).
+    // 추천 채널 — 작은 바닐라 버튼. 이미 넣은 건 빼고, 다 차면 비활성. 다 넣어서 보일 게 없으면 줄 자체를 없앤다(뒤에서 4 를 더한다).
     private int suggestions(Gfx g, int x, int y, int mx, int my) {
-        boolean full = this.form.tags.size() >= P2PConfig.MAX_CHANNELS;
+        boolean full = this.form.tags.size() >= P2PConfig.MAX_HOST_CHANNELS;
         int cx = x, cy = y;
         boolean any = false;
         for (String s : SUGGESTED_TAGS) {

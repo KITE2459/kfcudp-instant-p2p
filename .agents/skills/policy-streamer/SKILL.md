@@ -27,7 +27,7 @@ Decided in the meeting of 2026-10-25..11-04. Mod-side code: skill `signaling-cli
 - Only Chzzk is linked. YouTube is not planned for now (channel-trading risk, effort).
 
 ## Code today (1.5.2, test server only)
-- Powers need "allow broadcast" plus a room streamer channel tag equal to the streamer's Chzzk channel name in the
+- Powers need "allow broadcast" plus a room broadcast-streamer entry equal to the streamer's Chzzk channel name (since 1.11 it no longer affects the room list) in the
   signed roles list. Manually listed streamers have no name, so no in-room powers.
 - Relay default is still applied once per config with a toast at client start (`StreamerRelay`). Since 2026-11-10 the D2
   popup exists too: `gui/safety/RelayNoticeScreen` opens for a streamer account **every time** it joins a `quic.` room

@@ -29,21 +29,18 @@ import net.minecraft.util.Formatting;
 import java.util.List;
 
 /**
- * 태그 및 채널 설정 — 방 목록(접속자)과 방 설정(방장) 어디서 열어도 같은 화면.
+ * 채널 설정 — 방 목록(접속자)과 방 설정(방장)이 같은 화면을 쓴다.
  * <p>
- * <b>태그</b>는 쉼표로 여러 개("kite2459,loggamja")를 적고, 아래에 칸으로 나뉘어 보인다. or면 태그 하나하나가 각각 채널이고, and면 전부를
- * 묶은 채널 하나로 친다 — 방장이든 접속자든 실제 채널이 하나라도 겹쳐야 서로 보인다(P2PConfig.effectiveChannels/roomVisible).
+ * <b>접속자</b>는 검색할 채널을 쉼표로 최대 5개 적는다(하나라도 같으면 보인다 = 상시 or). <b>방장</b>은 방의 채널 하나를 적고, 그 아래에
+ * <b>방송허용 스트리머</b>(최대 5명)를 적는다 — 스트리머는 방 안의 방송인 권한만 정하고 목록 표시와는 무관하다.
  * <p>
- * 그 아래의 <b>스트리머 채널</b>은 같은 입력란·칸 모양이고 항상 or 로만 동작한다(규칙 버튼은 위쪽 태그에만 걸린다). 둘 다 최대 5개이고, 각자의 제목줄에
- * "최대 5개"가 같은 방식으로 붙는다(P2PConfig.streamerChannels, ExpelManager.streamerEntitled).
- * <p>
- * 스트리머 채널 입력란은 방 만들기 마법사(RoomWizardScreen)의 스트리머 단계처럼 치지직 채널을 검색해 입력란 아래에 목록으로 보여 준다 — 쉼표로
+ * 방송허용 스트리머 입력란은 방 만들기 마법사(RoomWizardScreen)의 스트리머 단계처럼 치지직 채널을 검색해 입력란 아래에 목록으로 보여 준다 — 쉼표로
  * 적는 칸이라 지금 적고 있는 마지막 이름(마지막 쉼표 뒤)으로 찾고, 고르면(↑↓·Enter 또는 클릭) 그 이름을 바꿔 넣고 쉼표를 붙여 다음 이름을 바로
  * 적게 한다. 목록은 마법사와 같은 부품(StreamerDropdown)이다.
  * <p>
  * 적용을 누르면 저장하고, 공개 중인 방이 있으면 새 채널로 다시 공지한다(kfc.udp.client.room.RoomHosting.republishForChannelChange).
  * <p>
- * 세로 위치는 설명이 몇 줄로 접히는지, 두 칸에 칩이 몇 줄 들어가는지에 맞춰 {@link #computeLayout}이 위에서부터 빈틈 없이 계산한다. 칩 줄 수가 바뀌면
+ * 세로 위치는 설명이 몇 줄로 접히는지, 칩이 몇 줄 들어가는지에 맞춰 {@link #computeLayout}이 위에서부터 빈틈 없이 계산한다. 칩 줄 수가 바뀌면
  * tick 이 아래 위젯만 옮긴다(화면을 다시 짜지 않아 입력 중인 칸의 포커스가 안 풀린다).
  */
 public class ChannelScreen extends Screen {
@@ -54,8 +51,6 @@ public class ChannelScreen extends Screen {
     private static final int CHIP_H = 14, CHIP_PAD = 4, CHIP_GAP = 4;
     /** 칩이 차지할 수 있는 최대 줄 수 — 넘치면 "…" 로 줄인다(화면 높이를 지키려고). */
     private static final int CHIP_ROWS_MAX = 2;
-    /** 규칙 버튼(태그 입력란 오른쪽 위)의 폭·높이. */
-    private static final int RULE_W = 112, RULE_H = 16;
     /** 채널 하나가 칸에 보이는 폭 한도(한글 11자·영문 15자쯤)와 전체 입력 길이 한도. */
     private static final int CHANNEL_MAX_W = 99, TEXT_MAX_LENGTH = 120;
     private static final int CHIP_BG = 0xFF303030, CHIP_BORDER = 0xFFA0A0A0;
@@ -63,10 +58,11 @@ public class ChannelScreen extends Screen {
 
     //? if >=26.1 {
     /*private static final Component TITLE_TEXT = Component.translatable("instant-p2p.channel.title");
-    private static final Component DESC_TEXT = Component.translatable("instant-p2p.channel.desc");
-    private static final Component RULE_TOOLTIP_TEXT = Component.translatable("instant-p2p.channel.rule.tooltip");
+    private static final Component WATCH_DESC_TEXT = Component.translatable("instant-p2p.channel.desc.watch");
+    private static final Component HOST_DESC_TEXT = Component.translatable("instant-p2p.channel.desc.host");
     private static final Component TAGS_LABEL_TEXT = Component.translatable("instant-p2p.channel.tags.label");
-    private static final Component MAX_HINT_TEXT = Component.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_CHANNELS);
+    private static final Component WATCH_HINT_TEXT = Component.translatable("instant-p2p.channel.watch_hint", P2PConfig.MAX_CHANNELS);
+    private static final Component HOST_HINT_TEXT = Component.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_HOST_CHANNELS);
     private static final Component STREAMER_MAX_HINT_TEXT = Component.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_STREAMER_CHANNELS);
     private static final Component STREAMER_LABEL_TEXT = Component.translatable("instant-p2p.channel.streamer.label");
     private static final Component STREAMER_HINT_TEXT = Component.translatable("instant-p2p.channel.streamer.hint");
@@ -77,10 +73,11 @@ public class ChannelScreen extends Screen {
     private static final Component MINE_COPIED_TEXT = Component.translatable("instant-p2p.channel.streamer.copied");
     *///?} else {
     private static final Text TITLE_TEXT = Text.translatable("instant-p2p.channel.title");
-    private static final Text DESC_TEXT = Text.translatable("instant-p2p.channel.desc");
-    private static final Text RULE_TOOLTIP_TEXT = Text.translatable("instant-p2p.channel.rule.tooltip");
+    private static final Text WATCH_DESC_TEXT = Text.translatable("instant-p2p.channel.desc.watch");
+    private static final Text HOST_DESC_TEXT = Text.translatable("instant-p2p.channel.desc.host");
     private static final Text TAGS_LABEL_TEXT = Text.translatable("instant-p2p.channel.tags.label");
-    private static final Text MAX_HINT_TEXT = Text.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_CHANNELS);
+    private static final Text WATCH_HINT_TEXT = Text.translatable("instant-p2p.channel.watch_hint", P2PConfig.MAX_CHANNELS);
+    private static final Text HOST_HINT_TEXT = Text.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_HOST_CHANNELS);
     private static final Text STREAMER_MAX_HINT_TEXT = Text.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_STREAMER_CHANNELS);
     private static final Text STREAMER_LABEL_TEXT = Text.translatable("instant-p2p.channel.streamer.label");
     private static final Text STREAMER_HINT_TEXT = Text.translatable("instant-p2p.channel.streamer.hint");
@@ -92,22 +89,19 @@ public class ChannelScreen extends Screen {
     //?}
 
     private final Screen parent;
-    /** true = 방 목록을 볼 때의 필터(접속자용), false = 내 방에 다는 태그(방장용) — 저장 칸이 따로다. */
+    /** true = 방 목록을 볼 때의 필터(접속자용), false = 내 방에 다는 채널(방장용) — 저장 칸이 따로다. */
     private final boolean watch;
     private String text;
     private String streamerText;
-    private boolean and;
     //? if >=26.1 {
     /*private EditBox field;
     private EditBox streamerField;
-    private Button ruleButton;
     private Button doneButton;
     private Button cancelButton;
     private PlainTextButton mineButton;
     *///?} else {
     private TextFieldWidget field;
     private TextFieldWidget streamerField;
-    private ButtonWidget ruleButton;
     private ButtonWidget doneButton;
     private ButtonWidget cancelButton;
     private PressableTextWidget mineButton;
@@ -119,7 +113,7 @@ public class ChannelScreen extends Screen {
     private int rowsTags = 1, rowsStreamer = 1, descLines = 4;
 
     // computeLayout 이 채우는 세로 위치(위에서부터 차례로).
-    private int titleY, descY, ruleY, fieldY, chipsY, streamerLabelY, streamerFieldY, streamerChipY, buttonsY;
+    private int titleY, descY, labelY, fieldY, chipsY, streamerLabelY, streamerFieldY, streamerChipY, buttonsY;
 
     // ---- 스트리머 검색 목록(StreamerDropdown — 방 만들기 마법사와 같이 쓴다) ----
     private final StreamerDropdown drop = new StreamerDropdown(this::isAdded, this::chooseStreamer);
@@ -133,8 +127,7 @@ public class ChannelScreen extends Screen {
         this.parent = parent;
         this.watch = watch;
         this.text = watch ? P2PConfig.getWatchChannel() : P2PConfig.getChannel();
-        this.streamerText = watch ? P2PConfig.getWatchStreamerChannel() : P2PConfig.getStreamerChannel();
-        this.and = watch ? P2PConfig.isWatchAnd() : P2PConfig.isChannelAnd();
+        this.streamerText = P2PConfig.getStreamerChannel();
         Roles.refreshAsync(); // "내 채널"(연동된 치지직 채널) 표시가 최신이도록 — 응답이 오면 tick 이 화면을 다시 짠다
     }
 
@@ -147,7 +140,12 @@ public class ChannelScreen extends Screen {
     }
 
     private List<String> chips() {
-        return P2PConfig.parseChannels(this.text);
+        List<String> all = P2PConfig.parseChannels(this.text);
+        return this.watch || all.size() <= P2PConfig.MAX_HOST_CHANNELS ? all : all.subList(0, P2PConfig.MAX_HOST_CHANNELS);
+    }
+
+    private int maxChips() {
+        return this.watch ? P2PConfig.MAX_CHANNELS : P2PConfig.MAX_HOST_CHANNELS;
     }
 
     /** 스트리머 채널 칸 — 쉼표로 적은 이름들(최대 {@link P2PConfig#MAX_STREAMER_CHANNELS}개). */
@@ -155,13 +153,13 @@ public class ChannelScreen extends Screen {
         return P2PConfig.parseStreamerChannels(this.streamerText);
     }
 
-    /** 위에서부터: 제목, 설명, [태그 제목줄 ··· 규칙 버튼], 태그 입력란, 태그 칸, [스트리머 채널 제목줄 ··· 내 채널], 입력란, 칸, 완료/취소. */
+    /** 위에서부터: 제목, 설명, 채널 제목줄, 입력란, 칸, (방장만) [방송허용 스트리머 제목줄 ··· 내 채널], 입력란, 칸, 완료/취소. */
     private void computeLayout() {
         int[] ys = layoutFrom(8);
         int bottom = ys[8] + 20;
         int shift = Math.min(0, Math.max(-6, this.height - bottom - 4)); // 낮은 창에서 아래가 잘리지 않게(제목이 밖으로 나가지 않는 선까지만)
         if (shift != 0) ys = layoutFrom(8 + shift);
-        titleY = ys[0]; descY = ys[1]; ruleY = ys[2]; fieldY = ys[3]; chipsY = ys[4];
+        titleY = ys[0]; descY = ys[1]; labelY = ys[2]; fieldY = ys[3]; chipsY = ys[4];
         streamerLabelY = ys[5]; streamerFieldY = ys[6]; streamerChipY = ys[7]; buttonsY = ys[8];
     }
 
@@ -171,19 +169,21 @@ public class ChannelScreen extends Screen {
         c += 13;
         int desc = c;
         c += this.descLines * LINE_H + 4;
-        int rule = c;
-        c += RULE_H + 2;
+        int label = c;
+        c += 12;
         int field = c;
         c += 20 + 3;
         int chips = c;
         c += rowsHeight(this.rowsTags) + 5;
-        int sLabel = c;
-        c += 12;
-        int sField = c;
-        c += 20 + 3;
-        int sChip = c;
-        c += rowsHeight(this.rowsStreamer) + 6;
-        return new int[]{title, desc, rule, field, chips, sLabel, sField, sChip, c};
+        int sLabel = c, sField = c, sChip = c;
+        if (!this.watch) {
+            c += 12;
+            sField = c;
+            c += 20 + 3;
+            sChip = c;
+            c += rowsHeight(this.rowsStreamer) + 6;
+        }
+        return new int[]{title, desc, label, field, chips, sLabel, sField, sChip, c};
     }
 
     private static int rowsHeight(int rows) {
@@ -210,18 +210,16 @@ public class ChannelScreen extends Screen {
         this.rowsTags = t;
         this.rowsStreamer = s;
         this.computeLayout();
-        this.ruleButton.setY(this.ruleY);
         this.field.setY(this.fieldY);
-        this.streamerField.setY(this.streamerFieldY);
+        if (this.streamerField != null) this.streamerField.setY(this.streamerFieldY);
         if (this.mineButton != null) this.mineButton.setY(this.streamerLabelY);
         this.doneButton.setY(this.buttonsY);
         this.cancelButton.setY(this.buttonsY);
     }
 
-    // 내 방에 다는 태그를 저장하고 열려 있는 공개 방에 다시 알린다.
+    // 내 방에 다는 채널을 저장하고 열려 있는 공개 방에 다시 알린다.
     private void saveHost() {
         P2PConfig.setChannels(this.text);
-        P2PConfig.setChannelAnd(this.and);
         P2PConfig.setStreamerChannel(this.streamerText);
         //? if >=26.1 {
         /*assert this.minecraft != null;
@@ -233,7 +231,7 @@ public class ChannelScreen extends Screen {
     }
 
     private void apply() {
-        if (this.watch) P2PConfig.setWatch(this.text, this.and, this.streamerText);
+        if (this.watch) P2PConfig.setWatch(this.text);
         else this.saveHost();
         if (this.parent instanceof RoomListScreen list) list.onChannelsChanged();
         this.closeScreen();
@@ -258,6 +256,7 @@ public class ChannelScreen extends Screen {
     }
 
     private void tickSearch() {
+        if (this.streamerField == null) return;
         if (this.drop.isOpen() && !this.streamerField.isFocused()) this.drop.close(); // 다른 칸으로 옮기면 닫는다
         this.drop.tick(this.typedName());
     }
@@ -278,11 +277,12 @@ public class ChannelScreen extends Screen {
 
     // 스트리머 입력란에 초점이 있을 때만 목록이 키를 받는다(↑↓·Esc·Enter).
     private boolean handleDropKey(int key) {
-        return this.streamerField.isFocused() && this.drop.keyPressed(key, this.typedName());
+        return this.streamerField != null && this.streamerField.isFocused() && this.drop.keyPressed(key, this.typedName());
     }
 
     // 목록 위 클릭은 목록이 받고, 목록·입력란 밖을 누르면 목록만 닫는다(클릭은 그대로 아래 위젯으로 간다).
     private boolean handleDropClick(double x, double y) {
+        if (this.streamerField == null) return false;
         if (this.drop.click(x, y)) return true;
         if (this.drop.isOpen() && !this.streamerField.isMouseOver(x, y)) this.drop.close();
         return false;
@@ -303,55 +303,43 @@ public class ChannelScreen extends Screen {
         //?}
     }
 
-    private void toggleRule() {
-        this.and = !this.and;
-        this.updateRuleLabel();
-    }
-
     //? if >=26.1 {
-    /*private void updateRuleLabel() {
-        this.ruleButton.setMessage(Component.translatable(this.and ? "instant-p2p.channel.rule.and" : "instant-p2p.channel.rule.or"));
-    }
-
-    @Override
+    /*@Override
     protected void init() {
         int x = this.panelX();
         int w = this.panelW();
-        this.descLines = this.font.split(DESC_TEXT, w).size();
+        this.descLines = this.font.split(this.watch ? WATCH_DESC_TEXT : HOST_DESC_TEXT, w).size();
         this.rowsTags = this.chipRows(this.chips());
         this.rowsStreamer = this.chipRows(this.streamerChips());
         this.computeLayout();
 
-        this.ruleButton = Button.builder(Component.empty(), b -> this.toggleRule())
-                .bounds(x + w - RULE_W, this.ruleY, RULE_W, RULE_H).build();
-        this.ruleButton.setTooltip(Tooltip.create(RULE_TOOLTIP_TEXT));
-        this.updateRuleLabel();
-        this.addRenderableWidget(this.ruleButton);
-
         this.field = new EditBox(this.font, x, this.fieldY, w, 20, TITLE_TEXT);
         this.field.setMaxLength(TEXT_MAX_LENGTH);
         this.field.setValue(this.text);
-        this.field.setHint(Component.literal("kite2459,loggamja").withStyle(ChatFormatting.DARK_GRAY));
+        this.field.setHint(Component.literal(this.watch ? "kite2459,loggamja" : "kite2459").withStyle(ChatFormatting.DARK_GRAY));
         this.field.setResponder(t -> this.text = t);
         this.addRenderableWidget(this.field);
 
-        this.streamerField = new EditBox(this.font, x, this.streamerFieldY, w, 20, STREAMER_LABEL_TEXT);
-        this.streamerField.setMaxLength(P2PConfig.MAX_STREAMER_CHANNEL_LENGTH * P2PConfig.MAX_STREAMER_CHANNELS + P2PConfig.MAX_STREAMER_CHANNELS);
-        this.streamerField.setValue(this.streamerText);
-        this.streamerField.setHint(STREAMER_HINT_TEXT.copy().withStyle(ChatFormatting.DARK_GRAY));
-        this.streamerField.setTooltip(Tooltip.create(STREAMER_TOOLTIP_TEXT));
-        this.streamerField.setResponder(this::onStreamerInput);
-        this.addRenderableWidget(this.streamerField);
-
+        this.streamerField = null;
         this.mineBuiltKey = this.mineKey();
         this.mineButton = null;
-        String mine = this.mineName();
-        if (mine != null) {
-            Component shown = Component.literal(this.font.plainSubstrByWidth(mine, this.mineAvail())).withStyle(ChatFormatting.GREEN);
-            int mw = this.font.width(shown);
-            this.mineButton = new PlainTextButton(x + w - mw, this.streamerLabelY, mw, 9, shown, b -> this.copyMine(mine), this.font);
-            this.mineButton.setTooltip(Tooltip.create(MINE_COPY_TEXT));
-            this.addRenderableWidget(this.mineButton);
+        if (!this.watch) {
+            this.streamerField = new EditBox(this.font, x, this.streamerFieldY, w, 20, STREAMER_LABEL_TEXT);
+            this.streamerField.setMaxLength(P2PConfig.MAX_STREAMER_CHANNEL_LENGTH * P2PConfig.MAX_STREAMER_CHANNELS + P2PConfig.MAX_STREAMER_CHANNELS);
+            this.streamerField.setValue(this.streamerText);
+            this.streamerField.setHint(STREAMER_HINT_TEXT.copy().withStyle(ChatFormatting.DARK_GRAY));
+            this.streamerField.setTooltip(Tooltip.create(STREAMER_TOOLTIP_TEXT));
+            this.streamerField.setResponder(this::onStreamerInput);
+            this.addRenderableWidget(this.streamerField);
+
+            String mine = this.mineName();
+            if (mine != null) {
+                Component shown = Component.literal(this.font.plainSubstrByWidth(mine, this.mineAvail())).withStyle(ChatFormatting.GREEN);
+                int mw = this.font.width(shown);
+                this.mineButton = new PlainTextButton(x + w - mw, this.streamerLabelY, mw, 9, shown, b -> this.copyMine(mine), this.font);
+                this.mineButton.setTooltip(Tooltip.create(MINE_COPY_TEXT));
+                this.addRenderableWidget(this.mineButton);
+            }
         }
 
         this.doneButton = Button.builder(CommonComponents.GUI_DONE, b -> this.apply())
@@ -391,22 +379,24 @@ public class ChannelScreen extends Screen {
         int x = this.panelX();
         int w = this.panelW();
         context.centeredText(this.font, this.title, this.width / 2, this.titleY, 0xFFFFFFFF);
-        this.drawWrapped(context, DESC_TEXT, x, this.descY, 0xFFA0A0A0);
-        // 제목줄 — "라벨 최대 N개" 가 두 칸에서 같은 방식이다(오른쪽 끝은 각각 규칙 버튼 / 내 채널).
-        this.drawHeading(context, TAGS_LABEL_TEXT, MAX_HINT_TEXT, this.chips().size() >= P2PConfig.MAX_CHANNELS, x, this.ruleY + 4);
+        this.drawWrapped(context, this.watch ? WATCH_DESC_TEXT : HOST_DESC_TEXT, x, this.descY, 0xFFA0A0A0);
+        // 제목줄 — "라벨 최대 N개". 방송허용 스트리머 줄 오른쪽 끝에는 내 치지직 채널.
+        this.drawHeading(context, TAGS_LABEL_TEXT, this.watch ? WATCH_HINT_TEXT : HOST_HINT_TEXT, this.chips().size() >= this.maxChips(), x, this.labelY);
         this.drawChips(context, this.chips(), x, this.chipsY);
-        this.drawHeading(context, STREAMER_LABEL_TEXT, STREAMER_MAX_HINT_TEXT, this.streamerChips().size() >= P2PConfig.MAX_STREAMER_CHANNELS, x, this.streamerLabelY);
-        // 오른쪽 끝: "내 채널: <이름>" — 이름은 위젯(초록, 클릭하면 복사)이 그리고, 조건이 안 되면 여기서 빨간 글씨로 직접 그린다.
-        if (Roles.isLoaded()) {
-            String mine = this.mineName();
-            int nameW = mine == null ? this.font.width(MINE_LACK_TEXT) : this.font.width(this.font.plainSubstrByWidth(mine, this.mineAvail()));
-            int prefixX = x + w - nameW - this.font.width(MINE_PREFIX_TEXT);
-            context.text(this.font, MINE_PREFIX_TEXT, prefixX, this.streamerLabelY, 0xFFA0A0A0);
-            if (mine == null) context.text(this.font, MINE_LACK_TEXT, x + w - nameW, this.streamerLabelY, 0xFFFFFFFF);
+        if (!this.watch) {
+            this.drawHeading(context, STREAMER_LABEL_TEXT, STREAMER_MAX_HINT_TEXT, this.streamerChips().size() >= P2PConfig.MAX_STREAMER_CHANNELS, x, this.streamerLabelY);
+            // 오른쪽 끝: "내 채널: <이름>" — 이름은 위젯(초록, 클릭하면 복사)이 그리고, 조건이 안 되면 여기서 빨간 글씨로 직접 그린다.
+            if (Roles.isLoaded()) {
+                String mine = this.mineName();
+                int nameW = mine == null ? this.font.width(MINE_LACK_TEXT) : this.font.width(this.font.plainSubstrByWidth(mine, this.mineAvail()));
+                int prefixX = x + w - nameW - this.font.width(MINE_PREFIX_TEXT);
+                context.text(this.font, MINE_PREFIX_TEXT, prefixX, this.streamerLabelY, 0xFFA0A0A0);
+                if (mine == null) context.text(this.font, MINE_LACK_TEXT, x + w - nameW, this.streamerLabelY, 0xFFFFFFFF);
+            }
+            this.drawChips(context, this.streamerChips(), x, this.streamerChipY);
+            this.drop.draw(new Gfx(context, this.font, java.util.Objects.requireNonNull(this.minecraft).level != null),
+                    this.panelX(), this.streamerFieldY + 21, this.panelW(), this.height - 4, mouseX, mouseY);
         }
-        this.drawChips(context, this.streamerChips(), x, this.streamerChipY);
-        this.drop.draw(new Gfx(context, this.font, java.util.Objects.requireNonNull(this.minecraft).level != null),
-                this.panelX(), this.streamerFieldY + 21, this.panelW(), this.height - 4, mouseX, mouseY);
     }
 
     // 라벨(흰색) 뒤에 "최대 N개"(회색, 가득 차면 노란색).
@@ -479,49 +469,42 @@ public class ChannelScreen extends Screen {
         this.streamerField.setValue(s);
     }
     *///?} else {
-    private void updateRuleLabel() {
-        this.ruleButton.setMessage(Text.translatable(this.and ? "instant-p2p.channel.rule.and" : "instant-p2p.channel.rule.or"));
-    }
-
     @Override
     protected void init() {
         int x = this.panelX();
         int w = this.panelW();
-        this.descLines = this.textRenderer.wrapLines(DESC_TEXT, w).size();
+        this.descLines = this.textRenderer.wrapLines(this.watch ? WATCH_DESC_TEXT : HOST_DESC_TEXT, w).size();
         this.rowsTags = this.chipRows(this.chips());
         this.rowsStreamer = this.chipRows(this.streamerChips());
         this.computeLayout();
 
-        this.ruleButton = ButtonWidget.builder(Text.empty(), b -> this.toggleRule())
-                .dimensions(x + w - RULE_W, this.ruleY, RULE_W, RULE_H).build();
-        this.ruleButton.setTooltip(Tooltip.of(RULE_TOOLTIP_TEXT));
-        this.updateRuleLabel();
-        this.addDrawableChild(this.ruleButton);
-
         this.field = new TextFieldWidget(this.textRenderer, x, this.fieldY, w, 20, TITLE_TEXT);
         this.field.setMaxLength(TEXT_MAX_LENGTH);
         this.field.setText(this.text);
-        this.field.setPlaceholder(Text.literal("kite2459,loggamja").formatted(Formatting.DARK_GRAY));
+        this.field.setPlaceholder(Text.literal(this.watch ? "kite2459,loggamja" : "kite2459").formatted(Formatting.DARK_GRAY));
         this.field.setChangedListener(t -> this.text = t);
         this.addDrawableChild(this.field);
 
-        this.streamerField = new TextFieldWidget(this.textRenderer, x, this.streamerFieldY, w, 20, STREAMER_LABEL_TEXT);
-        this.streamerField.setMaxLength(P2PConfig.MAX_STREAMER_CHANNEL_LENGTH * P2PConfig.MAX_STREAMER_CHANNELS + P2PConfig.MAX_STREAMER_CHANNELS);
-        this.streamerField.setText(this.streamerText);
-        this.streamerField.setPlaceholder(STREAMER_HINT_TEXT.copy().formatted(Formatting.DARK_GRAY));
-        this.streamerField.setTooltip(Tooltip.of(STREAMER_TOOLTIP_TEXT));
-        this.streamerField.setChangedListener(this::onStreamerInput);
-        this.addDrawableChild(this.streamerField);
-
+        this.streamerField = null;
         this.mineBuiltKey = this.mineKey();
         this.mineButton = null;
-        String mine = this.mineName();
-        if (mine != null) {
-            Text shown = Text.literal(this.textRenderer.trimToWidth(mine, this.mineAvail())).formatted(Formatting.GREEN);
-            int mw = this.textRenderer.getWidth(shown);
-            this.mineButton = new PressableTextWidget(x + w - mw, this.streamerLabelY, mw, 9, shown, b -> this.copyMine(mine), this.textRenderer);
-            this.mineButton.setTooltip(Tooltip.of(MINE_COPY_TEXT));
-            this.addDrawableChild(this.mineButton);
+        if (!this.watch) {
+            this.streamerField = new TextFieldWidget(this.textRenderer, x, this.streamerFieldY, w, 20, STREAMER_LABEL_TEXT);
+            this.streamerField.setMaxLength(P2PConfig.MAX_STREAMER_CHANNEL_LENGTH * P2PConfig.MAX_STREAMER_CHANNELS + P2PConfig.MAX_STREAMER_CHANNELS);
+            this.streamerField.setText(this.streamerText);
+            this.streamerField.setPlaceholder(STREAMER_HINT_TEXT.copy().formatted(Formatting.DARK_GRAY));
+            this.streamerField.setTooltip(Tooltip.of(STREAMER_TOOLTIP_TEXT));
+            this.streamerField.setChangedListener(this::onStreamerInput);
+            this.addDrawableChild(this.streamerField);
+
+            String mine = this.mineName();
+            if (mine != null) {
+                Text shown = Text.literal(this.textRenderer.trimToWidth(mine, this.mineAvail())).formatted(Formatting.GREEN);
+                int mw = this.textRenderer.getWidth(shown);
+                this.mineButton = new PressableTextWidget(x + w - mw, this.streamerLabelY, mw, 9, shown, b -> this.copyMine(mine), this.textRenderer);
+                this.mineButton.setTooltip(Tooltip.of(MINE_COPY_TEXT));
+                this.addDrawableChild(this.mineButton);
+            }
         }
 
         this.doneButton = ButtonWidget.builder(ScreenTexts.DONE, b -> this.apply())
@@ -553,22 +536,24 @@ public class ChannelScreen extends Screen {
         int x = this.panelX();
         int w = this.panelW();
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, this.titleY, 0xFFFFFFFF);
-        this.drawWrapped(context, DESC_TEXT, x, this.descY, 0xFFA0A0A0);
-        // 제목줄 — "라벨 최대 N개" 가 두 칸에서 같은 방식이다(오른쪽 끝은 각각 규칙 버튼 / 내 채널).
-        this.drawHeading(context, TAGS_LABEL_TEXT, MAX_HINT_TEXT, this.chips().size() >= P2PConfig.MAX_CHANNELS, x, this.ruleY + 4);
+        this.drawWrapped(context, this.watch ? WATCH_DESC_TEXT : HOST_DESC_TEXT, x, this.descY, 0xFFA0A0A0);
+        // 제목줄 — "라벨 최대 N개". 방송허용 스트리머 줄 오른쪽 끝에는 내 치지직 채널.
+        this.drawHeading(context, TAGS_LABEL_TEXT, this.watch ? WATCH_HINT_TEXT : HOST_HINT_TEXT, this.chips().size() >= this.maxChips(), x, this.labelY);
         this.drawChips(context, this.chips(), x, this.chipsY);
-        this.drawHeading(context, STREAMER_LABEL_TEXT, STREAMER_MAX_HINT_TEXT, this.streamerChips().size() >= P2PConfig.MAX_STREAMER_CHANNELS, x, this.streamerLabelY);
-        // 오른쪽 끝: "내 채널: <이름>" — 이름은 위젯(초록, 클릭하면 복사)이 그리고, 조건이 안 되면 여기서 빨간 글씨로 직접 그린다.
-        if (Roles.isLoaded()) {
-            String mine = this.mineName();
-            int nameW = mine == null ? this.textRenderer.getWidth(MINE_LACK_TEXT) : this.textRenderer.getWidth(this.textRenderer.trimToWidth(mine, this.mineAvail()));
-            int prefixX = x + w - nameW - this.textRenderer.getWidth(MINE_PREFIX_TEXT);
-            context.drawTextWithShadow(this.textRenderer, MINE_PREFIX_TEXT, prefixX, this.streamerLabelY, 0xFFA0A0A0);
-            if (mine == null) context.drawTextWithShadow(this.textRenderer, MINE_LACK_TEXT, x + w - nameW, this.streamerLabelY, 0xFFFFFFFF);
+        if (!this.watch) {
+            this.drawHeading(context, STREAMER_LABEL_TEXT, STREAMER_MAX_HINT_TEXT, this.streamerChips().size() >= P2PConfig.MAX_STREAMER_CHANNELS, x, this.streamerLabelY);
+            // 오른쪽 끝: "내 채널: <이름>" — 이름은 위젯(초록, 클릭하면 복사)이 그리고, 조건이 안 되면 여기서 빨간 글씨로 직접 그린다.
+            if (Roles.isLoaded()) {
+                String mine = this.mineName();
+                int nameW = mine == null ? this.textRenderer.getWidth(MINE_LACK_TEXT) : this.textRenderer.getWidth(this.textRenderer.trimToWidth(mine, this.mineAvail()));
+                int prefixX = x + w - nameW - this.textRenderer.getWidth(MINE_PREFIX_TEXT);
+                context.drawTextWithShadow(this.textRenderer, MINE_PREFIX_TEXT, prefixX, this.streamerLabelY, 0xFFA0A0A0);
+                if (mine == null) context.drawTextWithShadow(this.textRenderer, MINE_LACK_TEXT, x + w - nameW, this.streamerLabelY, 0xFFFFFFFF);
+            }
+            this.drawChips(context, this.streamerChips(), x, this.streamerChipY);
+            this.drop.draw(new Gfx(context, this.textRenderer, java.util.Objects.requireNonNull(this.client).world != null),
+                    this.panelX(), this.streamerFieldY + 21, this.panelW(), this.height - 4, mouseX, mouseY);
         }
-        this.drawChips(context, this.streamerChips(), x, this.streamerChipY);
-        this.drop.draw(new Gfx(context, this.textRenderer, java.util.Objects.requireNonNull(this.client).world != null),
-                this.panelX(), this.streamerFieldY + 21, this.panelW(), this.height - 4, mouseX, mouseY);
     }
 
     // 라벨(흰색) 뒤에 "최대 N개"(회색, 가득 차면 노란색).

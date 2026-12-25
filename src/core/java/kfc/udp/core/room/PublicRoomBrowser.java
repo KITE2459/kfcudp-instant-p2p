@@ -27,8 +27,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * 방 목록 화면(RoomListScreen)이 쓰는 공개 방 목록 관전자.
  * <p>
  * 방 목록은 서버가 한 곳에 모아 둔다(mc-signaling roomindex.go) — 방장은 공지를 로비에 하나 올리고(PublicRoomAnnouncer), 여기서는
- * 소켓을 열지 않고 {@code GET /api/v1/rooms}로 <b>오래된 방부터 처음 30개</b>를 물어 온다. 태그는 내 채널(규칙 적용 뒤)·스트리머 채널·
- * 검색어·방송 필터·버전 숨기기를 질문에 실어 서버가 가려 주고, 기본 채널("normal")뿐이면 태그 없음 = 모든 태그의 방이다.
+ * 소켓을 열지 않고 {@code GET /api/v1/rooms}로 <b>오래된 방부터 처음 30개</b>를 물어 온다. 내 검색 채널·
+ * 검색어·방송 필터·버전 숨기기를 질문에 실어 서버가 가려 주고, 채널은 내 검색 채널(입력 순) 다음에 미지정 방이 온다.
  * 화면 끝까지 스크롤하면 {@link #loadMore()}로 70개씩 늘린다 — 갱신은 5초마다 같은 질문을 {@code If-None-Match}로 다시 물어 바뀐 게
  * 없으면 서버가 304 한 줄만 준다.
  * <p>
@@ -59,7 +59,7 @@ public final class PublicRoomBrowser {
     /** 공개 방 하나의 표시 정보. channel/version/차단 필터링은 여기서 하지 않는다 —
      * 클래스 주석 참고, RoomListScreen이 매 tick 다시 걸러서 즉시 반응하게 한다.
      * hostUuid/bannedHashes는 개인 차단(=밴) 기능용(P2PBanManager 클래스 주석 참고). */
-    public record RoomEntry(String code, String title, String hostNickname, String channel, boolean channelAnd,
+    public record RoomEntry(String code, String title, String hostNickname, String channel,
                              int currentPlayers, int maxPlayers, String version, String hostUuid,
                              String bannedHashes, long hostRttMs, long openedAtMs, boolean official, boolean discordOnly) {
         // official·discordOnly 는 서버가 계산해 붙인다(official = 방장이 warden 에서 고른 디스코드 역할로 인증됨 — 방 목록의 Maker 표시, discordOnly = 그 방의 랑데부 acl) — 공지 내용이 아니다.
@@ -254,10 +254,12 @@ public final class PublicRoomBrowser {
                 String title = FAKE_TITLES[i % FAKE_TITLES.length];
                 // 셋에 하나는 방송 허용, 그중 둘에 하나는 허용 스트리머까지 단다 — 방 목록의 방송 표시·툴팁 확인용
                 // (공지 문자열 형식은 P2PConfig.announcedChannel 참고).
-                String fakeChannel = channel + (i % 3 == 0 ? ",broadcast" : "")
+                List<String> mine = P2PConfig.getWatchChannels(); // 검색 채널마다 하나씩, 그다음 미지정
+                int slot = i % (mine.size() + 1);
+                String fakeChannel = (slot < mine.size() ? mine.get(slot) : "") + (i % 3 == 0 ? ",broadcast" : "")
                         + (i % 6 == 0 ? ",streamer=테스트방송" + (i / 6 % 3 + 1) + ",streamer=FakeStreamer" : "");
                 // 다섯 개마다 하나는 다른 버전으로 — 회색 표시·버전 숨기기 확인용(그 앞 칸은 방장이 ViaVersion 을 쓰는 낮은 버전 방).
-                all.add(new RoomEntry(String.format("FAKE%06d", i), title, "Dummy" + i, fakeChannel, false,
+                all.add(new RoomEntry(String.format("FAKE%06d", i), title, "Dummy" + i, fakeChannel,
                         1 + i % 8, 8, i % 5 == 4 ? "1.21.1" : i % 5 == 3 ? "1.21.1+" : P2PConfig.MC_VERSION,
                         "00000000-0000-0000-0000-" + String.format("%012d", i),
                         "", new long[]{15, 90, 200, 450, 800, 1500, -1}[i % 7], i,
@@ -396,14 +398,9 @@ public final class PublicRoomBrowser {
     private String queryString() {
         StringBuilder q = new StringBuilder("/api/v1/rooms?v=").append(P2PConfig.modVersionTag())
                 .append("&limit=").append(this.limit);
-        if (!P2PConfig.seesAllRooms()) {
-            for (String t : P2PConfig.effectiveChannels(P2PConfig.getWatchChannels(), P2PConfig.isWatchAnd())) {
-                q.append("&t=").append(URLEncoder.encode(t, StandardCharsets.UTF_8));
-            }
-            for (String s : P2PConfig.getWatchStreamerChannels()) {
-                q.append("&s=").append(URLEncoder.encode(s, StandardCharsets.UTF_8));
-            }
-        }
+        // rule=ch: 서버가 내 채널(입력 순) → 채널 미지정 순으로 정렬한 뒤 limit 를 자른다(roomindex.go). 1.10 까지는 안 보내 옛 규칙을 받는다.
+        q.append("&rule=ch");
+        for (String t : P2PConfig.getWatchChannels()) q.append("&t=").append(URLEncoder.encode(t, StandardCharsets.UTF_8));
         if (!this.search.isEmpty()) q.append("&q=").append(URLEncoder.encode(this.search, StandardCharsets.UTF_8));
         switch (P2PConfig.getBroadcastFilter()) {
             case ALLOWED_ONLY -> q.append("&bc=only");
@@ -488,7 +485,7 @@ public final class PublicRoomBrowser {
         if (code.isEmpty()) return null;
         return new RoomEntry(code,
                 clean(str(o, "title"), 100), clean(str(o, "nickname"), 40),
-                clean(str(o, "channel"), 200), o.has("channel_and") && o.get("channel_and").getAsBoolean(),
+                clean(str(o, "channel"), 200),
                 (int) num(o, "current", 0), (int) num(o, "max", 0), clean(str(o, "version"), 24),
                 canonicalUuid(str(o, "host_uuid")), str(o, "banned_hashes"),
                 num(o, "host_rtt_ms", -1), num(o, "opened_at_ms", Long.MAX_VALUE),

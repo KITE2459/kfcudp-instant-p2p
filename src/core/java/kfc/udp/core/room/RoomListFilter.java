@@ -15,7 +15,7 @@ public final class RoomListFilter {
 
     /** 걸려 있는 조건의 수(필터 버튼에 표시) — 채널, 방송, 다른 버전 숨기기. */
     public static int activeCount() {
-        return (P2PConfig.seesAllRooms() ? 0 : 1)
+        return (P2PConfig.getWatchChannels().isEmpty() ? 0 : 1)
                 + (P2PConfig.getBroadcastFilter() != P2PConfig.BroadcastFilter.ALL ? 1 : 0)
                 + (P2PConfig.isHideOtherVersions() ? 1 : 0);
     }
@@ -25,21 +25,20 @@ public final class RoomListFilter {
         return !query.isBlank() || P2PConfig.getBroadcastFilter() != P2PConfig.BroadcastFilter.ALL || P2PConfig.isHideOtherVersions();
     }
 
-    /** 열린 순서(같으면 코드) — 새로 받아도 자리가 흔들리지 않게. */
+    /** 내 채널(입력 순) → 채널 미지정, 그 안에서는 열린 순서(같으면 코드) — 새로 받아도 자리가 흔들리지 않게. */
     public static List<RoomEntry> sorted(Collection<RoomEntry> rooms) {
-        return rooms.stream().sorted(Comparator.comparingLong(RoomEntry::openedAtMs).thenComparing(RoomEntry::code)).toList();
+        List<String> mine = P2PConfig.getWatchChannels();
+        return rooms.stream().sorted(Comparator.<RoomEntry>comparingInt(r -> P2PConfig.channelRank(r.channel(), mine))
+                .thenComparingLong(RoomEntry::openedAtMs).thenComparing(RoomEntry::code)).toList();
     }
 
     public static List<RoomEntry> filter(List<RoomEntry> all, String query, String myUuid) {
         String q = query.trim().toLowerCase(Locale.ROOT);
         List<String> mine = P2PConfig.getWatchChannels();
-        boolean mineAnd = P2PConfig.isWatchAnd();
-        boolean seesAll = P2PConfig.seesAllRooms(); // 기본 채널뿐 = 태그 없음 → 모든 태그의 방
-        List<String> myStreamer = P2PConfig.getWatchStreamerChannels();
         boolean hideOtherVersions = P2PConfig.isHideOtherVersions();
         P2PConfig.BroadcastFilter broadcast = P2PConfig.getBroadcastFilter();
         return all.stream()
-                .filter(r -> seesAll || P2PConfig.roomVisible(r.channel(), r.channelAnd(), mine, mineAnd, myStreamer))
+                .filter(r -> P2PConfig.channelRank(r.channel(), mine) >= 0)
                 .filter(r -> !hideOtherVersions || r.joinable())
                 .filter(r -> switch (broadcast) {
                     case ALL -> true;

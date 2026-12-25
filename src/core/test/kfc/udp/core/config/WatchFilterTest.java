@@ -23,43 +23,33 @@ class WatchFilterTest {
     @AfterEach
     void clear() {
         P2PConfig.setChannels("");
-        P2PConfig.setChannelAnd(false);
         P2PConfig.setStreamerChannel("");
-        P2PConfig.setWatch("", false, "");
+        P2PConfig.setWatch("");
     }
 
     @Test
-    void 방에_태그를_달아도_필터는_그대로다() {
-        P2PConfig.setChannels("minigame");
-        P2PConfig.setChannelAnd(true);
+    void 방에_채널을_달아도_필터는_그대로다() {
+        P2PConfig.setChannels("minigame,second");
         P2PConfig.setStreamerChannel("someStreamer");
 
-        assertTrue(P2PConfig.seesAllRooms(), "필터가 비어 있으니 모든 방이 보여야 한다");
+        assertEquals("minigame", P2PConfig.getChannel(), "방의 채널은 첫 번째 하나만");
         assertEquals(List.of(), P2PConfig.getWatchChannels());
-        assertEquals(List.of(), P2PConfig.getWatchStreamerChannels());
-        assertFalse(P2PConfig.isWatchAnd());
-        assertEquals("", P2PConfig.getWatchKey().replace("|", ""));
+        assertEquals("", P2PConfig.getWatchKey());
     }
 
     @Test
-    void 필터를_바꿔도_내_방_태그는_그대로다() {
+    void 필터를_바꿔도_내_방_채널은_그대로다() {
         P2PConfig.setChannels("minigame");
-        P2PConfig.setStreamerChannel("someStreamer");
-        P2PConfig.setWatch("a,b", true, "x");
+        P2PConfig.setWatch("a b, AB ,c");
 
         assertEquals("minigame", P2PConfig.getChannel());
-        assertEquals("someStreamer", P2PConfig.getStreamerChannel());
-        assertFalse(P2PConfig.isChannelAnd());
-        assertEquals("a,b", P2PConfig.getWatchChannel());
-        assertTrue(P2PConfig.isWatchAnd());
-        assertEquals("x", P2PConfig.getWatchStreamerChannel());
-        assertFalse(P2PConfig.seesAllRooms());
+        assertEquals("a b,c", P2PConfig.getWatchChannel(), "띄어쓰기·대소문자만 다르면 같은 채널");
     }
 
     @Test
     void 저장_위치가_다르다() throws Exception {
         P2PConfig.setChannels("hostTag");
-        P2PConfig.setWatch("watchTag", false, "");
+        P2PConfig.setWatch("watchTag");
         Path dir = Path.of("config", "instant-p2p");
         String room = Files.readString(dir.resolve("room.json"));
         String settings = Files.readString(dir.resolve("settings.json"));

@@ -41,7 +41,6 @@ public final class WizardForm {
     public boolean publicRoom = last.publicRoom();
     public String title = last.title();
     public final List<String> tags = new ArrayList<>(P2PConfig.getChannels());
-    public boolean tagsAnd = P2PConfig.isChannelAnd();
     public final List<Streamer> streamers = new ArrayList<>();
     public int mode = Math.max(0, MODES.indexOf(last.gameMode())); // 게임 모드 번호: 0 서바이벌 · 1 크리에이티브 · 2 모험(기본) · 3 관전
     public int maxPlayers = HostRoom.parseMaxPlayers(String.valueOf(last.maxPlayers())) > 0 ? last.maxPlayers() : 8;
@@ -150,7 +149,7 @@ public final class WizardForm {
         out.add(new SumRow(tr.t("instant-p2p.wizard.confirm.title"), !this.publicRoom ? tr.t("instant-p2p.wizard.confirm.no_title")
                 : this.title.isBlank() ? this.defaultTitle : this.title.trim(), Step.ROOM));
         out.add(new SumRow(tr.t("instant-p2p.wizard.confirm.tags"), !this.publicRoom ? tr.t("instant-p2p.wizard.confirm.no_tags")
-                : this.tags.isEmpty() ? none : String.join(", ", this.tags) + " · " + tr.t(this.tagsAnd ? "instant-p2p.wizard.tags.rule.and" : "instant-p2p.wizard.tags.rule.or"),
+                : this.tags.isEmpty() ? none : String.join(", ", this.tags),
                 this.publicRoom ? Step.TAGS : Step.ROOM));
         List<String> names = new ArrayList<>();
         for (Streamer s : this.streamers) names.add(s.name());
@@ -167,7 +166,6 @@ public final class WizardForm {
     public void applyToConfig() {
         if (this.publicRoom) {
             P2PConfig.setChannels(String.join(",", this.tags));
-            P2PConfig.setChannelAnd(this.tagsAnd);
         }
         List<String> names = new ArrayList<>();
         for (Streamer s : this.streamers) names.add(s.name());

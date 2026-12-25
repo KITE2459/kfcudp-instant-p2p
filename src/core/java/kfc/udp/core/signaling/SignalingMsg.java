@@ -42,7 +42,7 @@ public final class SignalingMsg {  // QUIC 전송도 같은 시그널링을 쓴�
     /** mc-signaling 전용 확장 — 공개 방 정보 하나(PublicRoomAnnouncer 클래스 주석 참고). 서버는
      * 내용을 해석하지 않고 같은 로비의 다른 peer에게 그대로 중계한다. 보낸 peer 이름이 릴레이에
      * 안 실리므로 code를 본문에 직접 담는다. */
-    public static String roomUpdate(String code, String title, String nickname, String channel, boolean channelAnd,
+    public static String roomUpdate(String code, String title, String nickname, String channel,
                               int currentPlayers, int maxPlayers, String version, String hostUuid,
                               String bannedHashes, long hostRttMs, long openedAtMs) {
         return "{\"room_update\":{"
@@ -50,7 +50,6 @@ public final class SignalingMsg {  // QUIC 전송도 같은 시그널링을 쓴�
                 + "\"title\":\"" + escape(title) + "\","
                 + "\"nickname\":\"" + escape(nickname) + "\","
                 + "\"channel\":\"" + escape(channel) + "\","
-                + "\"channel_and\":" + channelAnd + ","
                 + "\"current\":" + currentPlayers + ","
                 + "\"max\":" + maxPlayers + ","
                 + "\"version\":\"" + escape(version) + "\","

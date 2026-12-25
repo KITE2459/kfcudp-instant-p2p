@@ -25,7 +25,7 @@ class JoinableRoomTest {
     private static final String BEFORE = P2PConfig.MC_VERSION;
 
     private static RoomEntry room(String version) {
-        return new RoomEntry("C", "t", "h", "", false, 1, 8, version, "u", "", 0, 0, false, false);
+        return new RoomEntry("C", "t", "h", "", 1, 8, version, "u", "", 0, 0, false, false);
     }
 
     private static boolean joinable(String version) {

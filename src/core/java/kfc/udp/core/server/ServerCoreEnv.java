@@ -114,7 +114,6 @@ final class ServerCoreEnv implements CoreEnv {
     @Override public PublicRoomEnv publicRoom() {
         return new PublicRoomEnv() {
             @Override public String announcedChannel() { return cfg.announcedChannel(); }
-            @Override public boolean channelAnd() { return cfg.channelAnd; }
             // 서버의 밴 목록(banned-players.json)을 해시로 — 밴당한 사람의 방 목록에서 이 방이 빠지고, 운영 화면(hostbans)에 누가 누구를 밴했는지 뜬다
             @Override public String bannedPlayerHashes(String roomCode) {
                 return kfc.udp.core.moderation.BanHash.encode(roomCode, ServerBans.uuids(java.nio.file.Path.of("banned-players.json"), java.time.OffsetDateTime.now()));
