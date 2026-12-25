@@ -79,25 +79,13 @@ class WizardFormTest {
         }
         assertFalse(f.addStreamer(new StreamerPicker.Row("하나더", "z", 1, true), TR));
         assertTrue(f.streamerError.contains("instant-p2p.wizard.streamers.err.full"));
-        f.removeChip(true, 0);
+        f.removeStreamer(0);
         assertEquals("", f.streamerError);
         assertEquals(P2PConfig.MAX_STREAMER_CHANNELS - 1, f.streamers.size());
     }
 
     @Test
-    void 태그를_더하고_뺀다() {
-        WizardForm f = new WizardForm();
-        f.tags.clear();
-        f.addTags("야생", TR);
-        assertEquals("", f.tagError);
-        assertTrue(f.hasTag("야생"));
-        f.removeChip(false, 0);
-        assertFalse(f.hasTag("야생"));
-        assertEquals("", f.tagError);
-    }
-
-    @Test
-    void 초대방_요약은_제목과_태그를_안_쓴다() {
+    void 초대방_요약은_제목과_채널을_안_쓴다() {
         WizardForm f = new WizardForm();
         f.publicRoom = false;
         var rows = f.summary(TR, i -> "모험");
@@ -113,7 +101,7 @@ class WizardFormTest {
         f.publicRoom = true;
         f.defaultTitle = "내 방";
         f.title = "  ";
-        f.tags.clear();
+        f.channel = "";
         var rows = f.summary(TR, i -> "모험");
         assertEquals("내 방", rows.get(1).value());
         assertEquals("instant-p2p.wizard.confirm.none", rows.get(2).value());

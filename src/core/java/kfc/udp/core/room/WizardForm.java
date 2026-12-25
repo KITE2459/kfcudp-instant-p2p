@@ -40,7 +40,7 @@ public final class WizardForm {
     private final P2PConfig.LastRoom last = P2PConfig.lastRoom();
     public boolean publicRoom = last.publicRoom();
     public String title = last.title();
-    public final List<String> tags = new ArrayList<>(P2PConfig.getChannels());
+    public String channel = P2PConfig.getChannel();
     public final List<Streamer> streamers = new ArrayList<>();
     public int mode = Math.max(0, MODES.indexOf(last.gameMode())); // 게임 모드 번호: 0 서바이벌 · 1 크리에이티브 · 2 모험(기본) · 3 관전
     public int maxPlayers = HostRoom.parseMaxPlayers(String.valueOf(last.maxPlayers())) > 0 ? last.maxPlayers() : 8;
@@ -51,28 +51,13 @@ public final class WizardForm {
     public boolean approvalGate = P2PConfig.isApprovalGate();
     public boolean discordOnly = P2PConfig.isDiscordOnly();
 
-    public String tagTyped = "", streamerTyped = "";
-    public String tagError = "", streamerError = "", maxError = "";
+    public String streamerTyped = "";
+    public String streamerError = "", maxError = "";
     public String defaultTitle = "Room";
 
-    public boolean hasTag(String t) {
-        return TagInput.has(this.tags, t);
-    }
-
-    /** 쉼표로 이어 쓴 태그를 더한다 — 오류는 {@link #tagError} 에 번역해서 둔다. */
-    public void addTags(String raw, Tr tr) {
-        TagInput.Error err = TagInput.add(this.tags, raw);
-        this.tagError = err == null ? "" : tr.t(err.key(), err.arg());
-    }
-
-    public void removeChip(boolean streamer, int index) {
-        if (streamer) {
-            this.streamers.remove(index);
-            this.streamerError = "";
-        } else {
-            this.tags.remove(index);
-            this.tagError = "";
-        }
+    public void removeStreamer(int index) {
+        this.streamers.remove(index);
+        this.streamerError = "";
     }
 
     public boolean isAdded(String name) {
@@ -149,7 +134,7 @@ public final class WizardForm {
         out.add(new SumRow(tr.t("instant-p2p.wizard.confirm.title"), !this.publicRoom ? tr.t("instant-p2p.wizard.confirm.no_title")
                 : this.title.isBlank() ? this.defaultTitle : this.title.trim(), Step.ROOM));
         out.add(new SumRow(tr.t("instant-p2p.wizard.confirm.tags"), !this.publicRoom ? tr.t("instant-p2p.wizard.confirm.no_tags")
-                : this.tags.isEmpty() ? none : String.join(", ", this.tags),
+                : this.channel.isEmpty() ? none : this.channel,
                 this.publicRoom ? Step.TAGS : Step.ROOM));
         List<String> names = new ArrayList<>();
         for (Streamer s : this.streamers) names.add(s.name());
@@ -165,7 +150,7 @@ public final class WizardForm {
     /** 방을 열기 전에 고른 값을 설정에 적는다(공개 방이면 태그도). */
     public void applyToConfig() {
         if (this.publicRoom) {
-            P2PConfig.setChannels(String.join(",", this.tags));
+            P2PConfig.setChannels(this.channel);
         }
         List<String> names = new ArrayList<>();
         for (Streamer s : this.streamers) names.add(s.name());
