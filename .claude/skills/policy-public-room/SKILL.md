@@ -14,6 +14,14 @@ Decided in the meeting of 2026-10-25..11-04. Rooms in code: skills `signaling-cl
   (paid entry, donor-only rooms, items/permissions/ranks for donations) and asking for donations in titles, signs or
   chat. Allowed = the donations a streamer normally gets on the streaming platform, and thanking donors. Same split
   as the server's `금전유도` (demand/condition) and `후원언급` (mention, admin priority only) tags.
+- **Maker donations (owner, 2026-12-26):** a Maker may receive donations in their own public rooms. The Minecraft EULA and
+  usage guidelines are mandatory: nothing that only donors can use; rewards for every player when a goal is met are fine.
+  Entry fees, sales and donation text in titles stay banned. A confirmed violation means the Maker title is revoked and
+  the account is permanently banned; refunds and disputes are the Maker's. Details:
+  `operations-policy/references/decisions.md`, "Rules remake, second pass".
+- **A room's Discord (owner, 2026-12-26):** a Discord server a host set up is run by that host; operators do not step in.
+  It is promoted only in the official Discord's 공방 홍보 channel, by the host, with a form and without pre-approval. A post
+  is no endorsement and comes down for a crime or a Discord-guideline violation there.
 - **The action is manual**, not automatic (e.g. ask to rename or remove from the list).
 - **AI-assisted donation monitoring is to be trialled** by 꼴드; if it works, extend to grooming/profanity.
 - **Detection vs action (꼴드, 2026-11-05):** detection is done by a custom agent that uses the Claude API; a person
@@ -26,8 +34,8 @@ Decided in the meeting of 2026-10-25..11-04. Rooms in code: skills `signaling-cl
 - **Automatic detection scope (owner 카이트; titles and chat decided by 꼴드 2026-11-11):** public-room titles: all
   12 tags the code checks are the rule (`금전유도` is acted on by a person, see below). Chat: the automatic strict
   filter for child-targeted sexual approaches, drug deals and scams, in every room. Korean patterns, no LLM. Chat
-  profanity: banned in public rooms since 2026-12-12 (terms 2.0 4-3; the AI review rule B3 detects it and a person acts); invite rooms leave it
-  to the host.
+  profanity: the host's call since 2026-12-26 (terms 2.1 rule 14: banned in public rooms unless the host says otherwise);
+  the AI review rule B3 still flags it until its change is deployed.
 - **Invite rooms: no proactive human checks; the automatic filter is the stated exception (꼴드, 2026-11-11).**
   People never look into invite rooms ahead of a report. The automatic strict filter (host-PC chat filter, server
   check on signs/books) runs in every room. Rule wording: "사람은 초방을 들여다보지 않는다. 아동 대상 성범죄·마약·사기
@@ -45,10 +53,10 @@ Decided in the meeting of 2026-10-25..11-04. Rooms in code: skills `signaling-cl
 - **Money inside invite rooms (Q09, 꼴드 2026-11-15):** trading accounts or in-game goods for real money is banned
   in every room, invite rooms included; the draft's "allow private settlement" was not adopted. Invite rooms are
   still handled only on report.
-- **Swearing, hate and sexual harassment in public rooms (꼴드 2026-11-15, widened 2026-12-12):** public rooms ban
-  swearing in chat, signs and books, hateful speech and incitement, and sexual harassment (the last two in whispers
-  too). The writer is responsible; the host only for their own text and the room settings. Invite rooms: swearing is
-  the host's call. Details: `operations-policy/references/decisions.md`, "Rules remake".
+- **Hate and sexual harassment in public rooms (꼴드 2026-11-15, widened 2026-12-12):** public rooms ban hateful speech and
+  incitement and sexual harassment, whispers included, and operators act. The writer is responsible; the host only for
+  their own text and the room settings. General swearing left this rule on 2026-12-26 and is the host's call; titles still
+  ban it. Details: `operations-policy/references/decisions.md`, "Rules remake" and "Rules remake, second pass".
 - **Brokerage principle (2026-12-09):** the public list is a brokerage platform. In every room, operators act only on
   crimes and service abuse (terms 3-1) plus the public-room rules of section 4; harassment, griefing, spam, cheats and
   the host's own kicks/bans are the host's (3-2). Cheats get a global ban only when one account is caught in several

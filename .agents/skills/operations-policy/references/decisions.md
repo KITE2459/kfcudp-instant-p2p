@@ -51,6 +51,9 @@ was decided from what was left open. "Code today" points to `enforced-today.md`.
   donations in room titles, signs or chat. Allowed: the donations a streamer normally receives on the streaming
   platform, and thanking donors. This is the same split the server already makes between `금전유도` (demand or
   condition phrases) and the weak `후원언급` tag (admin priority only). The action stays manual.
+- Later owner decision (2026-12-26, goldfrosch account): Makers are an exception. A Maker may receive donations in their
+  own public rooms as long as the Minecraft EULA and usage guidelines are followed; a confirmed violation means the Maker
+  title is revoked and the account is permanently banned. See "Rules remake, second pass".
 
 ## D6 - automatic detection scope (`meeting.md:16`)
 - Decided (as the current scope, owned by 카이트): public-room title profanity detection and chat grooming detection,
@@ -68,6 +71,9 @@ was decided from what was left open. "Code today" points to `enforced-today.md`.
   books), which replaces the flexible handling of chat profanity there. Hate rules widen from incitement to hateful
   speech, and hateful speech and sexual harassment count in whispers too. Swearing in invite rooms is the host's call.
   See "Rules remake".
+- Later owner decision (2026-12-26, goldfrosch account): general swearing in public rooms is the host's call again - banned
+  by default, the host may allow it. Hateful speech and sexual harassment stay with operators, whispers included, and
+  titles still ban swearing. See "Rules remake, second pass".
 
 ## D7 - infrastructure (`meeting.md:17`)
 - Decided: P2P relay runs only on our own relay server; early bot attacks are absorbed by capacity; a per-user bandwidth
@@ -201,6 +207,8 @@ D4, D5, D6 and D11.
   today: `gui/room/RoomListScreen` draws it from the server's `official` row flag (warden `/설정 공식역할` picks the role).
   Later (2026-12-12): the title goes to people the operators pick (for example the 1st-place 공방잼 team's representative), has no end date, and is revoked
   for 3-1/section-4 breaks, a Discord ban or fraud in the event it came from ("Rules remake").
+  Later (2026-12-26): it is given on application after a check of self-made work, and its one perk is receiving donations
+  under the Minecraft EULA ("Rules remake, second pass").
 
 ## Brokerage principle - problems inside a room stay in the room (2026-12-09, owner in a coding session, goldfrosch account)
 The owner's aim: "서버 내부에서 일어난 문제는 욬만해서는 서버 내에서 해결하고 공방은 중개 플랫폼임을 더 확실하게". Four
@@ -250,6 +258,9 @@ choices were picked from the agent's recommended options:
   `p2p-lookup dau` (skill `signaling-server`, references/admin-and-ops.md).
 
 ## Rules remake (2026-12-12, owner in a coding session, goldfrosch account)
+Partly replaced on 2026-12-26 - general swearing, the Maker title, promotion and donations, the form of the Discord rules:
+see "Rules remake, second pass" below.
+
 The owner asked to remake the mod rules and the Discord rules: public rooms mostly follow their own rules, and only
 common crimes, donations and swearing are platform-wide; the Discord keeps minimal rules plus operator judgment and
 says the rules cannot list every case. Settled through question-tool answers and a comparison page
@@ -324,3 +335,38 @@ says the rules cannot list every case. Settled through question-tool answers and
   - Discord posts are kept short (owner): 서버 규칙 = an intro paragraph (gaps, operator judgment) + six numbered rules +
     short paragraphs on actions, the Maker title and the mod; the Discord 공방 규칙 post is a summary that points to the
     full terms in the mod, which may stay long. 공방잼 notices are rewritten after the owner describes the event.
+
+## Rules remake, second pass (2026-12-26, owner in a coding session, goldfrosch account)
+Input: the meeting of 2026-12-20 (`meeting----20261220-1529.md`, local) and the rules on Discord at the time (서버 규칙
+2026-11-15, 공방 규칙 2026-11-20; originals in `temp-docs/디스코드_규칙_현행_202611.md`, local). The owner's aim: the official
+Discord is a community for the people who make public rooms, users' own room Discords are promoted in the 공방 홍보 channel,
+and responsibility for breaking a room's own rules must not come to us. The answers came through the question tool and chat.
+- Responsibility: a room and its Discord (a server the host set up) are run by the host. Operators do not judge or punish
+  what happens there, except what the terms give to operators (3-1 and section 4). A promotion post is no endorsement; it
+  comes down for a crime or a Discord-guideline violation at the promoted place, or when the post itself breaks our rules.
+  A disclaimer alone does not protect us, so posts are not picked or approved beforehand and confirmed illegal posts are
+  removed (Supreme Court 2008다53812, 약관규제법 art. 7; not checked by a lawyer, Q13).
+- Promotion: any host, one post per room, with a form (linked Minecraft account, responsible person, room rules, room
+  Discord). No pre-approval.
+- Swearing: general swearing in public rooms is a room rule (terms 3-2 rule 14), banned unless the host says otherwise.
+  Terms 4-3 keeps hateful speech and sexual harassment, whispers included. Titles still ban swearing (4-1).
+- Maker: given on application after operators check self-made work in a room that runs (by playing it, or by video or map
+  file). Headcount is only a reference, a room that is only vanilla survival does not qualify, and the 1st-place 공방잼
+  team's representative gets it without applying.
+- Maker perk: a Maker may receive donations in their own public rooms. Following the Minecraft EULA is mandatory, and a
+  confirmed violation means the Maker title is revoked and the account is permanently banned; a person decides. The usage
+  guidelines allow asking for donations only when donors are not offered something only they can use; server-wide rewards
+  for a donation goal are fine (https://www.minecraft.net/en-us/usage-guidelines, "Servers and hosting", read 2026-12-26).
+  Limits written by the agent: entry fees and sales stay banned for Makers, donations stay out of titles, and refunds and
+  disputes are the Maker's.
+- Main chat: channels for making things come first; small talk goes in one channel.
+- The Discord rules keep the chapter and number format of the posted ones; the six-rule summary of 2026-12-12 was never
+  posted. 서버 규칙 chapters 1-5 keep their numbers and 6-9 are new. Each 공방 규칙 chapter title says which rooms it covers
+  and who acts.
+- 공방잼 judging and the vote ratio stay out of the rules; they are written in each month's forum. warden copies the
+  guidelines of the previous forum to the new one, so fixed rules written there once carry over.
+- Code today: terms 2.1 in `resources/assets/instant-p2p/terms/{ko_kr,en_us}.txt` and two lines in the 1.11 release notes
+  (nothing collected changed, so `ConsentStore.REV` stays 4). The `minor/` 1.8.x terms carry the same text. Discord posts are in
+  `temp-docs/공지_디스코드_규칙_20261226.md` (local), to be posted by hand on the 1.11 release day. Titles with donation phrases
+  are delisted for every host (`titleBlockTags`), Makers included. The AI review rules still flag general swearing (B3).
+  Neither AI windows nor reports show that a host is a Maker; the admin user screen shows a Maker badge.

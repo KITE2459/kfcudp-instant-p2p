@@ -1,6 +1,6 @@
 # Instant P2P Player Rules and Terms of Use
 
-> Effective: 2026-11-15 · Revised: 2026-12-12 · Version 2.0 · Operator: Team.GB
+> Effective: 2026-11-15 · Revised: 2026-12-26 · Version 2.1 · Operator: Team.GB
 > You must agree to this document to use this mod's multiplayer (invite-code rooms and public rooms). Singleplayer works without agreeing.
 > The consent form shown the first time you open the Create Room screen or the room list is a short version of this document.
 
@@ -52,7 +52,7 @@ Hosts can announce their room rules with a join message, signs, Discord and so o
 
 12. **No bullying.** Repeated insults and mockery, or keeping on after someone asks you to stop.
 13. **No griefing or stream disruption.** Following people to get in their way, destroying others' builds, or crowding in to ruin a stream.
-14. **No impersonating other players, no spam.** Pretending to be another player, or spamming chat.
+14. **No swearing, impersonating other players or spam.** Swearing in a public room's chat, signs or books, pretending to be another player, or spamming chat.
 15. **Respect the broadcast setting.** A room with Allow Broadcast on must tell joiners they may appear on a stream. Do not stream secretly in a room where broadcasting is not allowed.
 
 **Room rules the host cannot change:** the host handles them, but they are the same in every room.
@@ -60,7 +60,7 @@ Hosts can announce their room rules with a join message, signs, Discord and so o
 16. **No sexual harassment.** Sexual remarks someone does not want. In public rooms, operators act on it under 4-3.
 17. **No hacks or macros without permission.** Hacked clients, cheat mods, macros, auto-clickers, X-ray and similar programs or mods that give an unfair advantage may only be used when the host of that room (public or invite) allows them. Using them without permission is handled by that room's host. If the same account is caught again and again in several rooms, the operators can give a global ban: no access to any room of this mod.
 
-> Swearing in invite-code rooms is up to that room's host. Swearing is not allowed in public rooms (4-3).
+> Swearing is up to each room's host. In a public room it is not allowed unless the host says otherwise (rule 14).
 
 ## 4. Public room rules
 
@@ -77,17 +77,24 @@ Do not put the following in a public room title. A room whose title breaks these
 - Asking for money or making money a condition
 
 ### 4-2. No for-profit or donation-driven rooms
-Public rooms cannot be used to make money with this service.
+Public rooms cannot be used to make money with this service. Donations to a Maker are the only exception.
 
 - **Not allowed:** entry fees, donor-only rooms, giving items, permissions or ranks for donations, and asking for donations in titles, signs, books or chat.
 - **Allowed:** the donations a streamer normally receives on their streaming platform, and thanking donors.
 - Keeping a room open 24 hours is not a violation by itself.
 - This is a rule of this mod. Following the Minecraft EULA is required separately, in 3-1, rule 11.
 
-### 4-3. No swearing, hate or sexual harassment
+**Donations to a Maker:** a Maker is someone confirmed as a creator on the official Discord. A Maker may receive donations in the public rooms they open, under these conditions.
+
+- **Follow the EULA:** the Minecraft EULA and usage guidelines must be followed. Do not give donors items, permissions, ranks or areas that only they can use. Rewards for every player when a donation goal is met are fine. Full guidelines: https://www.minecraft.net/en-us/usage-guidelines
+- **Where to mention it:** on signs, in books and in chat inside the room, and on the Maker's own Discord. Not in the public room title (4-1).
+- **Entry fees and sales:** not allowed for Makers either.
+- **Responsibility:** a donation is between the Maker and the donor. The Maker handles refunds and disputes. Operators do not receive or hold donations.
+- **Violations:** if a Maker is confirmed to have broken the EULA or the usage guidelines, the Maker title is revoked and the account is permanently banned.
+
+### 4-3. No hate or sexual harassment
 In public rooms you may not do the following, even if the host allows it.
 
-- **Swearing:** swearing in chat, signs, books or other text that several people in the room can see. Swear words disguised with abbreviations, symbols or spacing count too.
 - **Hateful speech and hate incitement:** words that belittle people or stir up hatred because of their region, gender, disability, race, religion, sexual orientation and so on. Whispers count too.
 - **Sexual harassment and sexual insults:** sexual remarks or insults someone does not want. Whispers count too.
 
@@ -183,6 +190,7 @@ Take a kick or ban by a host in their own room up with that host. Operators do n
 
 ## 10. Other
 
-- This mod is a brokerage tool that helps you connect. Arguments or losses inside a room are settled by the host and the people involved; operators are not responsible for them.
+- This mod is a brokerage tool that helps you connect. Arguments or losses inside a room are settled by the host and the people involved; operators are not responsible for them unless they come from the operators' own intent or gross negligence.
+- Spaces outside the mod, such as a Discord server a host has set up, are run by that host. The host handles their rules, sanctions and disputes, and operators do not step in.
 - This is an unofficial mod, not affiliated with Minecraft or Mojang.
 - Contact: official Discord https://discord.gg/q4D3BjGSKy

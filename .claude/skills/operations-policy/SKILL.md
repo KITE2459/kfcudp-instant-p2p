@@ -32,13 +32,14 @@ human decision. Do not copy draft numbers (SLA hours, retention days, sanction l
 
 - Brokerage platform (2026-12-09): the mod and the public list connect players and rooms; order inside a room is the
   host's. Operators act only on crimes and service abuse (terms 3-1) and the public-room rules (section 4: titles,
-  for-profit, and since 2026-12-12 swearing, hate and sexual harassment); everything else follows the host's room
+  for-profit, hate and sexual harassment; general swearing went back to the host on 2026-12-26); everything else follows the host's room
   rules (3-2), defaults the host may change except sexual harassment and cheats. `references/decisions.md`,
   "Brokerage principle" and "Rules remake".
 - Users and clients are not trusted. Reports and anomalies are signals for the admin; user reports never sanction or
   delist anything by themselves. The automatic actions that exist are listed in `references/enforced-today.md`.
 - No real-time human monitoring to punish people (D4); activity is logged (D3).
-- Public rooms (공방) are checked: automatic detection and the ban on donation/for-profit servers (D5, D6, D11).
+- Public rooms (공방) are checked: automatic detection and the ban on donation/for-profit servers (D5, D6, D11). Only a
+  Maker may receive donations, under the Minecraft EULA (2026-12-26).
   Invite rooms (초방) are not checked proactively by people; they are logged and handled when someone reports from
   outside (D11). The stated exception (꼴드, 2026-11-11): the automatic strict filter (child-targeted sexual
   approaches, drug deals, scams) runs in every room.
@@ -67,7 +68,9 @@ banned in every room, invite rooms included (Q09), and hate incitement is banned
 (`references/decisions.md` D11, D6). Later (2026-12-12, goldfrosch account): the rules remake - terms 2.0 (three layers,
 public-room swearing ban) and new Discord rules with a discretion clause and the Maker title; the AI review rules B3/B1 catch public-room
 swearing and sexual harassment, and mod crime sanctions also apply on Discord
-(`references/decisions.md`, "Rules remake").
+(`references/decisions.md`, "Rules remake"). Later (2026-12-26, goldfrosch account): the second pass - terms 2.1, general
+swearing back to the host, Maker on application with EULA-bound donations, promotion of rooms' own Discords and the
+responsibility boundary (`references/decisions.md`, "Rules remake, second pass").
 
 ## People and change flow
 

@@ -61,16 +61,27 @@ section 5 (Q), review B and review C section 7.
 - 2026-11-15, 꼴드, while writing the player rules: Q09 (cash trading banned in every room, `decisions.md` D11)
   and hate incitement (banned in public rooms only, D6).
 - 2026-12-12, goldfrosch account (rules remake): chat profanity in public rooms is banned, so the room-creation
-  profanity option is no longer needed for public rooms (`decisions.md` D6, "Rules remake").
+  profanity option is no longer needed for public rooms (`decisions.md` D6, "Rules remake"). Changed on 2026-12-26: general
+  swearing is the host's call again.
 - 2026-12-12, second round: swearing is caught by the AI review rules (B3, B1); 공방잼 (the contest) stays out of the rules and
   the owner sets rewards per round; public-room promotion is separate from 공방잼; the owner manages warden escalation;
   mod crime sanctions also apply on Discord, done by hand with no automation (`decisions.md`, "Rules remake").
+- 2026-12-26, goldfrosch account (rules remake, second pass): terms 2.1 ship with mod 1.11 and the Discord rules are posted
+  that day; Makers may receive donations under the Minecraft EULA; 공방잼 judging stays out of the rules (`decisions.md`,
+  "Rules remake, second pass").
+
+## Raised 2026-12-26 (rules remake, second pass)
+- Whether anyone other than a Maker may ever take donations (the "후원 가능 서버" item of the 2026-12-20 meeting).
+- How operators check a Maker's donations: nothing records money, and AI windows and reports do not say that a host is a
+  Maker (server change; 카이트).
+- A warden role for linked accounts, so that only linked hosts can write in the promotion forum.
+- Terms 3-1 rule 11 calls every paid item that affects gameplay an EULA break, while the current usage guidelines allow
+  sales that give no competitive advantage. Whether to reword it.
 
 ## Raised 2026-12-12 (rules remake)
-- When the Discord 공방 규칙 post takes effect: players see terms 2.0 only after the next mod release, and terms
-  section 9 promises to announce important changes on Discord before they take effect.
 - The AI rule change (B1, B3 and the same-rule merge in `server/ai-worker/worker.py`) waits for the owner's final
-  review (`temp-docs/AI규칙_변경_정리_20261212.md`, local); after that the test worker, then production.
+  review (`temp-docs/AI규칙_변경_정리_20261212.md`, local); after that the test worker, then production. B3 narrows to hateful
+  speech because general swearing went back to the host on 2026-12-26 (diff: `temp-docs/규정개선_반영안_20261226.md`, local).
 - Whether using Discord-link data for sanctions needs more than the terms 6-3 sentence (consent text; add to Q13).
 - A warden 공방잼 feature (planned by the owner, 2026-12-12): entry registration with a description, linked-account
   voting and the weighted tally. Until it exists, each round notice fills in the user-rating method by hand.
