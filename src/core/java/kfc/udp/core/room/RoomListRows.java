@@ -9,6 +9,9 @@ public final class RoomListRows {
 
     private RoomListRows() {}
 
+    /** 제목 줄 표지 — 화면이 번역해 그린다. 이름에는 제어 문자가 못 들어가서 태그·채널 이름과 겹치지 않는다. */
+    public static final String NO_MATCH = "\n", UNSPECIFIED = "\n\n";
+
     /** header 가 null 이면 방 줄, 아니면 제목 줄("" = 미지정 구분선, 글자 없이 선만). */
     public record Line(String header, List<RoomEntry> rooms) {
         public boolean isHeader() {
@@ -17,8 +20,8 @@ public final class RoomListRows {
     }
 
     /**
-     * {@link RoomListFilter#filter} 순서의 방을 줄로 나눈다. 방이 없는 항목은 제목도 없다. 미지정 구분선은 위에 제목 묶음이 있을 때만 둔다
-     * (필터가 비었으면 선을 긋지 않는다).
+     * {@link RoomListFilter#filter} 순서의 방을 줄로 나눈다. 방이 없는 항목은 제목도 없다. 필터가 비었으면 선을 긋지 않는다.
+     * 필터에 걸리는 방이 하나도 없이 미지정 방만 있으면 그렇다는 안내 줄과 이름 붙은 선을 먼저 둔다(걸린 것처럼 보이지 않게).
      */
     public static List<Line> build(List<RoomEntry> rooms, List<String> tags, List<String> streamers, int cols) {
         List<Line> out = new ArrayList<>();
@@ -33,6 +36,9 @@ public final class RoomListRows {
                 headed = true;
             } else if (group > named && headed) {
                 out.add(new Line("", List.of()));
+            } else if (group > named && named > 0) {
+                out.add(new Line(NO_MATCH, List.of()));
+                out.add(new Line(UNSPECIFIED, List.of()));
             }
             for (; i < end; i += cols) out.add(new Line(null, rooms.subList(i, Math.min(end, i + cols))));
             i = end;

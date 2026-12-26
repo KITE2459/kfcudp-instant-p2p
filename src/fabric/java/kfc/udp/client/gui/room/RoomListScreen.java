@@ -1008,9 +1008,16 @@ public class RoomListScreen extends Screen {
     /*private void drawHeaders(GuiGraphicsExtractor context) {
         for (var h : this.headers) {
             int x = this.listX(), y = h.getValue(), textW = 0;
-            if (!h.getKey().isEmpty()) {
-                context.text(this.font, h.getKey(), x, y + 2, 0xFFFFFFFF);
-                textW = this.textW(h.getKey()) + 4;
+            String label = h.getKey();
+            if (label.equals(kfc.udp.core.room.RoomListRows.NO_MATCH)) { // 선 없이 가운데 안내
+                String s = Component.translatable("instant-p2p.room_list.no_filter_match").getString();
+                context.text(this.font, s, x + (this.listW() - this.textW(s)) / 2, y + 2, 0xFFA0A0A0);
+                continue;
+            }
+            if (label.equals(kfc.udp.core.room.RoomListRows.UNSPECIFIED)) label = Component.translatable("instant-p2p.room_list.unspecified").getString();
+            if (!label.isEmpty()) {
+                context.text(this.font, label, x, y + 2, 0xFFFFFFFF);
+                textW = this.textW(label) + 4;
             }
             context.fill(x + textW, y + 6, x + this.listW(), y + 7, ROW_BORDER_COLOR);
         }
@@ -1019,9 +1026,16 @@ public class RoomListScreen extends Screen {
     private void drawHeaders(DrawContext context) {
         for (var h : this.headers) {
             int x = this.listX(), y = h.getValue(), textW = 0;
-            if (!h.getKey().isEmpty()) {
-                context.drawTextWithShadow(this.textRenderer, h.getKey(), x, y + 2, 0xFFFFFFFF);
-                textW = this.textW(h.getKey()) + 4;
+            String label = h.getKey();
+            if (label.equals(kfc.udp.core.room.RoomListRows.NO_MATCH)) { // 선 없이 가운데 안내
+                String s = Text.translatable("instant-p2p.room_list.no_filter_match").getString();
+                context.drawTextWithShadow(this.textRenderer, s, x + (this.listW() - this.textW(s)) / 2, y + 2, 0xFFA0A0A0);
+                continue;
+            }
+            if (label.equals(kfc.udp.core.room.RoomListRows.UNSPECIFIED)) label = Text.translatable("instant-p2p.room_list.unspecified").getString();
+            if (!label.isEmpty()) {
+                context.drawTextWithShadow(this.textRenderer, label, x, y + 2, 0xFFFFFFFF);
+                textW = this.textW(label) + 4;
             }
             context.fill(x + textW, y + 6, x + this.listW(), y + 7, ROW_BORDER_COLOR);
         }

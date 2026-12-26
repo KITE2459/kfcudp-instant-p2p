@@ -87,6 +87,8 @@
   "instant-p2p.room_list.filter_tags": "태그·채널",
   "instant-p2p.room_list.filter_broadcast": "방송",
   "instant-p2p.room_list.no_match": "조건에 맞는 방이 없습니다",
+  "instant-p2p.room_list.no_filter_match": "필터에 해당하는 방이 없습니다",
+  "instant-p2p.room_list.unspecified": "태그·채널 없는 방",
   "instant-p2p.room_list.reset_filters": "조건 초기화",
   "instant-p2p.room_list.refresh": "새로 고침",
   "instant-p2p.room_list.loading": "목록을 불러오는 중",

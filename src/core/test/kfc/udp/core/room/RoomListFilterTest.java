@@ -45,6 +45,11 @@ class RoomListFilterTest {
             assertEquals(List.of("하나", "둘", "x", "y", ""), RoomListRows.build(out, P2PConfig.getWatchChannels(), P2PConfig.getWatchStreamerChannels(), 2)
                     .stream().filter(RoomListRows.Line::isHeader).map(RoomListRows.Line::header).toList());
 
+            P2PConfig.setWatch("없음", ""); // 걸리는 방이 없으면 안내와 이름 붙은 선
+            assertEquals(List.of(RoomListRows.NO_MATCH, RoomListRows.UNSPECIFIED),
+                    RoomListRows.build(RoomListFilter.filter(all, "", "me"), P2PConfig.getWatchChannels(), List.of(), 2)
+                            .stream().filter(RoomListRows.Line::isHeader).map(RoomListRows.Line::header).toList());
+
             P2PConfig.setWatch("x", ""); // 지정자 전용 방은 태그만 맞아서는 안 보인다
             assertEquals(List.of("F", "G", "A"), codes(RoomListFilter.filter(all, "", "me")));
         } finally {

@@ -87,6 +87,8 @@
   "instant-p2p.room_list.filter_tags": "Tags",
   "instant-p2p.room_list.filter_broadcast": "Broadcast",
   "instant-p2p.room_list.no_match": "No rooms match your filters",
+  "instant-p2p.room_list.no_filter_match": "No rooms match your tags or channels",
+  "instant-p2p.room_list.unspecified": "Rooms with no tag or channel",
   "instant-p2p.room_list.reset_filters": "Reset Filters",
   "instant-p2p.room_list.refresh": "Refresh",
   "instant-p2p.room_list.loading": "Loading rooms",
