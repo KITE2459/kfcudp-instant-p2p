@@ -69,6 +69,8 @@ public class ChannelScreen extends Screen {
     private static final Component STREAMER_HINT_TEXT = Component.translatable("instant-p2p.channel.streamer.hint");
     private static final Component STREAMER_TOOLTIP_TEXT = Component.translatable("instant-p2p.channel.streamer.tooltip");
     private static final Component MINE_PREFIX_TEXT = Component.translatable("instant-p2p.channel.streamer.mine");
+    private static final Component ONLY_TEXT = Component.translatable("instant-p2p.channel.streamer.only");
+    private static final Component ONLY_TOOLTIP_TEXT = Component.translatable("instant-p2p.channel.streamer.only_tooltip");
     private static final Component MINE_LACK_TEXT = Component.translatable("instant-p2p.channel.streamer.lack").withStyle(ChatFormatting.RED);
     private static final Component MINE_COPY_TEXT = Component.translatable("instant-p2p.channel.streamer.copy");
     private static final Component MINE_COPIED_TEXT = Component.translatable("instant-p2p.channel.streamer.copied");
@@ -82,6 +84,8 @@ public class ChannelScreen extends Screen {
     private static final Text STREAMER_HINT_TEXT = Text.translatable("instant-p2p.channel.streamer.hint");
     private static final Text STREAMER_TOOLTIP_TEXT = Text.translatable("instant-p2p.channel.streamer.tooltip");
     private static final Text MINE_PREFIX_TEXT = Text.translatable("instant-p2p.channel.streamer.mine");
+    private static final Text ONLY_TEXT = Text.translatable("instant-p2p.channel.streamer.only");
+    private static final Text ONLY_TOOLTIP_TEXT = Text.translatable("instant-p2p.channel.streamer.only_tooltip");
     private static final Text MINE_LACK_TEXT = Text.translatable("instant-p2p.channel.streamer.lack").formatted(Formatting.RED);
     private static final Text MINE_COPY_TEXT = Text.translatable("instant-p2p.channel.streamer.copy");
     private static final Text MINE_COPIED_TEXT = Text.translatable("instant-p2p.channel.streamer.copied");
@@ -92,18 +96,22 @@ public class ChannelScreen extends Screen {
     private final boolean watch;
     private String text;
     private String streamerText;
+    /** 방장 화면에만 있는 "채널 지정자에게만 보이기". */
+    private boolean streamerOnly = P2PConfig.isStreamerOnly();
     //? if >=26.1 {
     /*private EditBox field;
     private EditBox streamerField;
     private Button doneButton;
     private Button cancelButton;
     private PlainTextButton mineButton;
+    private net.minecraft.client.gui.components.Checkbox onlyBox;
     *///?} else {
     private TextFieldWidget field;
     private TextFieldWidget streamerField;
     private ButtonWidget doneButton;
     private ButtonWidget cancelButton;
     private PressableTextWidget mineButton;
+    private net.minecraft.client.gui.widget.CheckboxWidget onlyBox;
     //?}
 
     /** 마지막으로 위젯을 만든 "내 채널" 상태 — roles 응답이 늦게 도착해 바뀌면 tick 에서 화면을 다시 짠다. */
@@ -112,7 +120,7 @@ public class ChannelScreen extends Screen {
     private int rowsTags = 1, rowsStreamer = 1, descLines = 4;
 
     // computeLayout 이 채우는 세로 위치(위에서부터 차례로).
-    private int titleY, descY, tagsLabelY, fieldY, chipsY, streamerLabelY, streamerFieldY, streamerChipY, buttonsY;
+    private int titleY, descY, tagsLabelY, fieldY, chipsY, streamerLabelY, streamerFieldY, streamerChipY, onlyY, buttonsY;
 
     // ---- 스트리머 검색 목록(StreamerDropdown — 방 만들기 마법사와 같이 쓴다) ----
     private final StreamerDropdown drop = new StreamerDropdown(this::isAdded, this::chooseStreamer);
@@ -150,11 +158,11 @@ public class ChannelScreen extends Screen {
     /** 위에서부터: 제목, 설명, 태그 제목줄, 태그 입력란, 태그 칸, [스트리머 채널 제목줄 ··· 내 채널], 입력란, 칸, 완료/취소. */
     private void computeLayout() {
         int[] ys = layoutFrom(8);
-        int bottom = ys[8] + 20;
+        int bottom = ys[9] + 20;
         int shift = Math.min(0, Math.max(-6, this.height - bottom - 4)); // 낮은 창에서 아래가 잘리지 않게(제목이 밖으로 나가지 않는 선까지만)
         if (shift != 0) ys = layoutFrom(8 + shift);
         titleY = ys[0]; descY = ys[1]; tagsLabelY = ys[2]; fieldY = ys[3]; chipsY = ys[4];
-        streamerLabelY = ys[5]; streamerFieldY = ys[6]; streamerChipY = ys[7]; buttonsY = ys[8];
+        streamerLabelY = ys[5]; streamerFieldY = ys[6]; streamerChipY = ys[7]; onlyY = ys[8]; buttonsY = ys[9];
     }
 
     private int[] layoutFrom(int top) {
@@ -175,7 +183,9 @@ public class ChannelScreen extends Screen {
         c += 20 + 3;
         int sChip = c;
         c += rowsHeight(this.rowsStreamer) + 6;
-        return new int[]{title, desc, tLabel, field, chips, sLabel, sField, sChip, c};
+        int only = c;
+        if (!this.watch) c += 17 + 6; // 바닐라 체크박스 높이 17
+        return new int[]{title, desc, tLabel, field, chips, sLabel, sField, sChip, only, c};
     }
 
     private static int rowsHeight(int rows) {
@@ -205,6 +215,7 @@ public class ChannelScreen extends Screen {
         this.field.setY(this.fieldY);
         this.streamerField.setY(this.streamerFieldY);
         if (this.mineButton != null) this.mineButton.setY(this.streamerLabelY);
+        if (this.onlyBox != null) this.onlyBox.setY(this.onlyY);
         this.doneButton.setY(this.buttonsY);
         this.cancelButton.setY(this.buttonsY);
     }
@@ -213,6 +224,7 @@ public class ChannelScreen extends Screen {
     private void saveHost() {
         P2PConfig.setChannels(this.text);
         P2PConfig.setStreamerChannel(this.streamerText);
+        P2PConfig.setStreamerOnly(this.streamerOnly);
         //? if >=26.1 {
         /*assert this.minecraft != null;
         kfc.udp.client.room.RoomHosting.republishForChannelChange(this.minecraft);
@@ -327,6 +339,13 @@ public class ChannelScreen extends Screen {
             this.mineButton = new PlainTextButton(x + w - mw, this.streamerLabelY, mw, 9, shown, b -> this.copyMine(mine), this.font);
             this.mineButton.setTooltip(Tooltip.create(MINE_COPY_TEXT));
             this.addRenderableWidget(this.mineButton);
+        }
+
+        if (!this.watch) {
+            this.onlyBox = net.minecraft.client.gui.components.Checkbox.builder(ONLY_TEXT, this.font).maxWidth(w)
+                    .pos(x, this.onlyY).selected(this.streamerOnly).onValueChange((cb, v) -> this.streamerOnly = v).build();
+            this.onlyBox.setTooltip(Tooltip.create(ONLY_TOOLTIP_TEXT));
+            this.addRenderableWidget(this.onlyBox);
         }
 
         this.doneButton = Button.builder(CommonComponents.GUI_DONE, b -> this.apply())
@@ -487,6 +506,13 @@ public class ChannelScreen extends Screen {
             this.mineButton = new PressableTextWidget(x + w - mw, this.streamerLabelY, mw, 9, shown, b -> this.copyMine(mine), this.textRenderer);
             this.mineButton.setTooltip(Tooltip.of(MINE_COPY_TEXT));
             this.addDrawableChild(this.mineButton);
+        }
+
+        if (!this.watch) {
+            this.onlyBox = net.minecraft.client.gui.widget.CheckboxWidget.builder(ONLY_TEXT, this.textRenderer).maxWidth(w)
+                    .pos(x, this.onlyY).checked(this.streamerOnly).callback((cb, v) -> this.streamerOnly = v).build();
+            this.onlyBox.setTooltip(Tooltip.of(ONLY_TOOLTIP_TEXT));
+            this.addDrawableChild(this.onlyBox);
         }
 
         this.doneButton = ButtonWidget.builder(ScreenTexts.DONE, b -> this.apply())

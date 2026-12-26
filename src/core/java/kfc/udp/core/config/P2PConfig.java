@@ -454,6 +454,7 @@ public final class P2PConfig {
     public static String announcedChannel() {
         List<String> parts = new ArrayList<>(channels);
         for (String s : streamerChannels) parts.add(STREAMER_TAG_PREFIX + s);
+        if (streamerOnly && !streamerChannels.isEmpty()) parts.add(STREAMER_ONLY_TAG);
         if (allowBroadcast) parts.add(BROADCAST_TAG);
         return String.join(",", parts);
     }
@@ -469,6 +470,57 @@ public final class P2PConfig {
     public static final int MAX_STREAMER_CHANNELS = 5;
 
     private static volatile List<String> streamerChannels = loadStreamerChannels();
+
+    /** 방장 설정 "채널 지정자에게만 보이기" — 공지에 붙는 예약 태그. 스트리머 채널이 없는 방에서는 뜻이 없다. */
+    private static final String STREAMER_ONLY_TAG = "streameronly";
+    private static volatile boolean streamerOnly = loadStreamerOnly();
+
+    public static boolean isStreamerOnly() {
+        return streamerOnly;
+    }
+
+    public static void setStreamerOnly(boolean value) {
+        if (streamerOnly == value) return;
+        streamerOnly = value;
+        updateRoomFile(o -> o.addProperty("streamerOnly", value));
+    }
+
+    private static boolean loadStreamerOnly() {
+        JsonObject o = readRoomFile();
+        return o != null && o.has("streamerOnly") && o.get("streamerOnly").getAsBoolean();
+    }
+
+    /** 받은 방이 "채널 지정자에게만" 인지. */
+    public static boolean isStreamerOnlyRoom(String channelStr) {
+        if (channelStr == null || streamerTagsOf(channelStr).isEmpty()) return false;
+        for (String part : channelStr.split(",")) if (part.trim().equalsIgnoreCase(STREAMER_ONLY_TAG)) return true;
+        return false;
+    }
+
+    /** 내가 지정한 스트리머 채널 중 이 방과 겹치는 첫 번째의 순번(작을수록 위에 보인다) — 없으면 MAX_VALUE. */
+    public static int streamerRank(String channelStr, List<String> myStreamers) {
+        List<String> host = streamerTagsOf(channelStr);
+        for (int i = 0; i < myStreamers.size(); i++) {
+            String mine = myStreamers.get(i);
+            if (host.stream().anyMatch(h -> sameStreamerChannel(h, mine))) return i;
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    /** 내 태그 중 이 방의 태그·스트리머 채널과 겹치는 첫 번째의 순번 — 없으면 MAX_VALUE. */
+    public static int tagRank(String channelStr, List<String> myTags) {
+        List<String> host = new ArrayList<>(parseChannels(stripBroadcastTag(channelStr)));
+        host.addAll(streamerTagsOf(channelStr));
+        for (int i = 0; i < myTags.size(); i++) {
+            if (host.stream().anyMatch(myTags.get(i)::equalsIgnoreCase)) return i;
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    /** 태그도 스트리머 채널도 없는 방 — 필터와 상관없이 보이고 목록 맨 아래에 온다. */
+    public static boolean isUnspecifiedRoom(String channelStr) {
+        return parseChannels(stripBroadcastTag(channelStr)).isEmpty() && streamerTagsOf(channelStr).isEmpty();
+    }
 
     public static List<String> getStreamerChannels() {
         return streamerChannels;
@@ -561,7 +613,7 @@ public final class P2PConfig {
         if (channelStr == null) return null;
         StringBuilder out = new StringBuilder();
         for (String part : channelStr.split(",", -1)) {
-            if (part.trim().equalsIgnoreCase(BROADCAST_TAG)) continue;
+            if (part.trim().equalsIgnoreCase(BROADCAST_TAG) || part.trim().equalsIgnoreCase(STREAMER_ONLY_TAG)) continue;
             if (part.trim().regionMatches(true, 0, STREAMER_TAG_PREFIX, 0, STREAMER_TAG_PREFIX.length())) continue;
             if (out.length() > 0) out.append(',');
             out.append(part);
@@ -648,7 +700,7 @@ public final class P2PConfig {
 
     /** 채널 목록 + 규칙을 한 문자열로 — 방 설정이 바뀌었는지 비교할 때 쓴다. */
     public static String getChannelKey() {
-        return getChannel() + "|" + (streamerChannels.isEmpty() ? "" : "#s" + getStreamerChannel());
+        return getChannel() + "|" + (streamerChannels.isEmpty() ? "" : "#s" + getStreamerChannel() + (streamerOnly ? "!" : ""));
     }
 
     /** 내 방 목록 필터(접속자용)에 태그도 스트리머 채널도 없으면 방 목록이 모든 태그의 방을 한꺼번에 본다(서버가 모아 준다). */
@@ -690,16 +742,10 @@ public final class P2PConfig {
         updateRoomFile(o -> o.addProperty("channels", String.join(",", parsed)));
     }
 
-    /** 이 방이 내게 보이는지 — 태그가 하나라도 겹치면(항상 or). 대소문자 구분 없음.
-     * hostChannels 는 공지 문자열 그대로(방송·스트리머 표지는 여기서 뗀다). 방의 스트리머 채널이 내 태그·스트리머 채널 중 하나와 같거나,
-     * 내 스트리머 채널이 방의 일반 태그 중 하나여도 보인다. */
+    /** 이 방이 내 필터에 걸리는지 — 태그가 하나라도 겹치거나(항상 or) 방의 스트리머 채널을 내가 지정했으면. 대소문자 구분 없음.
+     * hostChannels 는 공지 문자열 그대로(방송·스트리머 표지는 여기서 뗀다). */
     public static boolean roomVisible(String hostChannels, List<String> mine, List<String> myStreamers) {
-        List<String> host = parseChannels(stripBroadcastTag(hostChannels));
-        if (host.stream().anyMatch(h -> mine.stream().anyMatch(h::equalsIgnoreCase))) return true;
-        for (String hs : streamerTagsOf(hostChannels)) {
-            if (mine.stream().anyMatch(hs::equalsIgnoreCase) || myStreamers.stream().anyMatch(m -> sameStreamerChannel(hs, m))) return true;
-        }
-        return myStreamers.stream().anyMatch(m -> host.stream().anyMatch(m::equalsIgnoreCase));
+        return tagRank(hostChannels, mine) != Integer.MAX_VALUE || streamerRank(hostChannels, myStreamers) != Integer.MAX_VALUE;
     }
 
     private static List<String> loadChannels() {

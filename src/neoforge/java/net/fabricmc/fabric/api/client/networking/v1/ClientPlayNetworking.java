@@ -22,6 +22,9 @@ public final class ClientPlayNetworking {
     }
 
     public static void send(CustomPacketPayload payload) {
+        // 서버가 이 채널을 모르면(Paper·바닐라) 보내지 않는다 — NeoForge 는 예외(Payload may not be sent to the server)를 던지고, 접속 처리 중이면 연결이 끊긴다.
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null || !connection.hasChannel(payload.type().id())) return;
         //? if >=1.21.7 {
         /*ClientPacketDistributor.sendToServer(payload);
         *///?} else {

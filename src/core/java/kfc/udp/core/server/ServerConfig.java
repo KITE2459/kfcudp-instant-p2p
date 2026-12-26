@@ -49,6 +49,8 @@ public final class ServerConfig {
     public boolean discordOnly = false;
     /** 스트리머 채널 태그(쉼표로 여러 개) — 그 스트리머를 찾는 사람의 목록에 보인다. */
     public String streamerChannel = "";
+    /** 켜면 공개 방 목록에서 위 스트리머 채널을 지정한 사람에게만 보인다. */
+    public boolean streamerOnly = false;
     /** 방 정원 표시(공개 방 목록) — 0 이면 어댑터가 서버의 정원을 쓴다. */
     public int maxPlayers = 0;
     /** 시험용 — 정품 로그인 없이 서버의 오프라인 예외 목록(offline-hosts.json)에 올라 있는 닉네임을 쓴다. 비우면 정품 계정이어야 한다. */
@@ -69,7 +71,7 @@ public final class ServerConfig {
     /** room.json 의 키와 그 값이 들어가는 필드 이름(1.8 까지의 p2p-server.json 키). */
     private static final String[][] ROOM_KEYS = {
             {"publicRoom", "publicRoom"}, {"title", "title"}, {"channels", "channel"},
-            {"streamerChannel", "streamerChannel"}, {"allowBroadcast", "allowBroadcast"}, {"discordOnly", "discordOnly"},
+            {"streamerChannel", "streamerChannel"}, {"streamerOnly", "streamerOnly"}, {"allowBroadcast", "allowBroadcast"}, {"discordOnly", "discordOnly"},
             {"maxPlayers", "maxPlayers"},
     };
 
@@ -151,7 +153,9 @@ public final class ServerConfig {
         java.util.List<String> parts = new java.util.ArrayList<>();
         String tags = P2PConfig.stripBroadcastTag(channel == null ? "" : channel); // 태그 칸의 broadcast·streamer= 는 버린다(아래 설정만 본다)
         if (!tags.isBlank()) parts.add(tags);
-        for (String s : P2PConfig.parseStreamerChannels(streamerChannel)) parts.add("streamer=" + s);
+        java.util.List<String> names = P2PConfig.parseStreamerChannels(streamerChannel);
+        for (String s : names) parts.add("streamer=" + s);
+        if (streamerOnly && !names.isEmpty()) parts.add("streameronly");
         if (allowBroadcast) parts.add("broadcast");
         return String.join(",", parts);
     }

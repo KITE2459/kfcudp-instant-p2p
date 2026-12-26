@@ -257,6 +257,11 @@ public class RoomListScreen extends Screen {
     private String searchQuery = "";
     /** 검색어까지 반영된 현재 목록 — 화면에 보이는 칸, 스크롤 범위, Enter로 들어갈 고른 방 찾기에 쓴다. */
     private List<PublicRoomBrowser.RoomEntry> filteredRooms = List.of();
+    /** filteredRooms 를 채널 제목 줄·방 줄로 나눈 것 — 스크롤 단위(scrollRow)가 이 줄이다. */
+    private List<kfc.udp.core.room.RoomListRows.Line> lines = List.of();
+    /** 지금 화면에 보이는 채널 제목 줄 — 글자("" = 미지정 구분선)와 y. */
+    private final List<java.util.Map.Entry<String, Integer>> headers = new java.util.ArrayList<>();
+    private static final int HEADER_H = 12;
     /** 고른 방의 초대 코드 — 클릭으로 고르고 더블클릭·Enter로 들어간다(onRowClicked). 칸이 밀려도 코드로 따라간다. */
     @Nullable private String selectedCode;
     /** 마지막으로 칸을 누른 시각 — 같은 칸을 DOUBLE_CLICK_MS 안에 다시 누르면 더블클릭이다. */
@@ -665,6 +670,8 @@ public class RoomListScreen extends Screen {
         if (all != this.filterSource || !channel.equals(this.filterChannel)
                 || !this.searchQuery.equals(this.filterQuery) || banVersion != this.filterBanVersion) {
             this.filteredRooms = kfc.udp.core.room.RoomListFilter.filter(all, this.searchQuery, this.myUuid());
+            this.lines = kfc.udp.core.room.RoomListRows.build(this.filteredRooms, kfc.udp.core.config.P2PConfig.getWatchChannels(),
+                    kfc.udp.core.config.P2PConfig.getWatchStreamerChannels(), COLS);
             this.filterSource = all;
             this.filterChannel = channel;
             this.filterQuery = this.searchQuery;
@@ -673,32 +680,28 @@ public class RoomListScreen extends Screen {
         List<PublicRoomBrowser.RoomEntry> rooms = this.filteredRooms;
 
         // 목록이 줄어들면(필터 변경 등) 스크롤 위치를 범위 안으로 당긴다.
-        int maxRow = Math.max(0, this.totalRows() - this.rows);
+        int maxRow = this.maxScrollRow();
         if (this.scrollRow > maxRow) this.scrollRow = maxRow;
         // 끝까지(또는 한 줄 전까지) 스크롤했고 서버에 더 있으면 70개를 더 받아 온다.
         if (this.scrollRow >= maxRow - 1 && this.browser.hasMore()) this.browser.loadMore();
 
-        // 줄 우선 배치 — 화면 1줄에 scrollRow번째 줄의 방들(왼쪽→오른쪽), 2줄에 그다음 줄의 방들.
+        // 위에서부터 줄을 놓는다 — 방 줄은 왼쪽→오른쪽 두 칸, 채널 제목 줄은 낮게. 제목만 남고 방이 안 들어가면 제목도 뺀다.
         int listX = this.listX();
-        for (int i = 0; i < this.rowRoom.length; i++) {
-            int row = i / COLS, col = i % COLS;
-            int idx = (this.scrollRow + row) * COLS + col;
-            var btn = this.rowButtons.get(i);
-            this.rowX[i] = listX + col * (this.cellW + CELL_GAP);
-            this.rowY[i] = this.listTop + row * this.rowStep;
-            btn.setX(this.rowX[i]);
-            btn.setY(this.rowY[i]);
-            if (idx < rooms.size()) {
-                PublicRoomBrowser.RoomEntry room = rooms.get(idx);
-                this.rowRoom[i] = room;
-                this.rowRemoved[i] = this.isRemoved(room.code());
-                kfc.udp.client.gui.WidgetVis.visible(btn, true);
-            } else {
-                this.rowRoom[i] = null;
-                this.rowRemoved[i] = false;
-                kfc.udp.client.gui.WidgetVis.visible(btn, false);
+        int y = this.listTop, bottom = this.listTop + this.rows * this.rowStep, slot = 0;
+        this.headers.clear();
+        for (int l = this.scrollRow; l < this.lines.size(); l++) {
+            var line = this.lines.get(l);
+            if (line.isHeader()) {
+                if (y + HEADER_H + this.rowStep > bottom) break;
+                this.headers.add(java.util.Map.entry(line.header(), y));
+                y += HEADER_H;
+                continue;
             }
+            if (y + this.rowStep > bottom || slot + COLS > this.rowRoom.length) break;
+            for (int col = 0; col < COLS; col++) this.placeSlot(slot++, col < line.rooms().size() ? line.rooms().get(col) : null, listX + col * (this.cellW + CELL_GAP), y);
+            y += this.rowStep;
         }
+        while (slot < this.rowRoom.length) this.placeSlot(slot++, null, listX, this.listTop);
 
         // 빈 목록 안내 — 서버가 공방을 닫아 뒀으면 목록이 비는 게 정상이다. "방이 없다"로 두면 고장으로
         // 읽힌다(PublicRoomBrowser.publicRoomsEnabled 주석). 초대코드는 그대로 된다. 조건 때문에 비었으면 그렇다고
@@ -721,6 +724,17 @@ public class RoomListScreen extends Screen {
             kfc.udp.client.gui.WidgetVis.visible(this.resetFiltersButton, rooms.isEmpty() && publicOn && !failed && !loading && this.resettableFilterActive());
         }
         if (this.filterButton != null) this.filterButton.setMessage(this.filterLabel());
+    }
+
+    private void placeSlot(int i, PublicRoomBrowser.RoomEntry room, int x, int y) {
+        var btn = this.rowButtons.get(i);
+        this.rowX[i] = x;
+        this.rowY[i] = y;
+        btn.setX(x);
+        btn.setY(y);
+        this.rowRoom[i] = room;
+        this.rowRemoved[i] = room != null && this.isRemoved(room.code());
+        kfc.udp.client.gui.WidgetVis.visible(btn, room != null);
     }
 
     /** 방 칸 클릭 = 고르기, 같은 칸을 빨리 한 번 더 누르면(더블클릭) 들어간다 — 옆 '서버 목록' 탭(바닐라 서버 목록)과
@@ -964,7 +978,7 @@ public class RoomListScreen extends Screen {
         // 휠을 굴렸는데 안 보이는 방 목록이 넘어가버리는 건 직관적이지 않다.
         if (!this.inListArea(mouseX, mouseY))
             return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-        int maxRow = Math.max(0, this.totalRows() - this.rows);
+        int maxRow = this.maxScrollRow();
         if (maxRow <= 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
         // 휠 아래 = 한 줄 아래로, 위 = 한 줄 위로. 넘길 때 "삭제됨" 방도 정리한다.
         int newRow = Math.max(0, Math.min(maxRow, this.scrollRow - (int) Math.signum(verticalAmount)));
@@ -984,10 +998,35 @@ public class RoomListScreen extends Screen {
     /** 스크롤바 두께 — 바닐라 서버 목록 스크롤바와 같은 6px(차단 목록 화면은 가로로 눕혀 같이 쓴다). */
     public static final int SCROLLBAR_W = 6;
 
-    /** 방 목록 전체의 줄 수(줄마다 cols개씩). */
-    private int totalRows() {
-        return (this.filteredRooms.size() + COLS - 1) / COLS;
+    /** 끝까지 내렸을 때의 첫 줄 — 0 이면 전부 한 화면에 들어온다. */
+    private int maxScrollRow() {
+        return kfc.udp.core.room.RoomListRows.maxScroll(this.lines, this.rows * this.rowStep, HEADER_H, this.rowStep);
     }
+
+    // 채널 제목 줄 — "채널 ───". 채널 미지정은 글자 없이 선만.
+    //? if >=26.1 {
+    /*private void drawHeaders(GuiGraphicsExtractor context) {
+        for (var h : this.headers) {
+            int x = this.listX(), y = h.getValue(), textW = 0;
+            if (!h.getKey().isEmpty()) {
+                context.text(this.font, h.getKey(), x, y + 2, 0xFFFFFFFF);
+                textW = this.textW(h.getKey()) + 4;
+            }
+            context.fill(x + textW, y + 6, x + this.listW(), y + 7, ROW_BORDER_COLOR);
+        }
+    }
+    *///?} else {
+    private void drawHeaders(DrawContext context) {
+        for (var h : this.headers) {
+            int x = this.listX(), y = h.getValue(), textW = 0;
+            if (!h.getKey().isEmpty()) {
+                context.drawTextWithShadow(this.textRenderer, h.getKey(), x, y + 2, 0xFFFFFFFF);
+                textW = this.textW(h.getKey()) + 4;
+            }
+            context.fill(x + textW, y + 6, x + this.listW(), y + 7, ROW_BORDER_COLOR);
+        }
+    }
+    //?}
 
     /** 칸 폭 — 좌우 여백(오른쪽 여백에 세로 스크롤바가 들어간다)을 뺀 폭을 두 칸이 나눠 쓴다(최대 CELL_W). */
     private void layoutCols() {
@@ -1020,7 +1059,7 @@ public class RoomListScreen extends Screen {
 
     /** 한 화면(rows줄)에 다 들어오면 — 화면에 안 보이는 줄이 생기기 전까지는 — 그리지도, 드래그를 받지도 않는다. */
     private boolean hasScrollbar() {
-        return this.totalRows() > this.rows;
+        return this.maxScrollRow() > 0;
     }
 
     /** 방 칸들이 차지하는 전체 폭. */
@@ -1049,7 +1088,7 @@ public class RoomListScreen extends Screen {
     }
 
     private kfc.udp.core.ui.Scrollbar scrollbar() {
-        return new kfc.udp.core.ui.Scrollbar(this.listTop, this.trackH(), this.totalRows(), this.rows, this.scrollRow);
+        return new kfc.udp.core.ui.Scrollbar(this.listTop, this.trackH(), this.lines.size(), this.lines.size() - this.maxScrollRow(), this.scrollRow);
     }
 
     /** 트랙 안의 Y 위치(클릭/드래그)를 scrollRow로 환산 — 썸 중심이 그 Y에 오도록. */
@@ -1302,6 +1341,7 @@ public class RoomListScreen extends Screen {
     }
 
     private void renderRows(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        this.drawHeaders(context);
         int hoveredBlock = this.blockButtonAt(mouseX, mouseY);
         int hoveredBadge = -1, hoveredMaker = -1, hoveredDiscordOnly = -1;
         for (int i = 0; i < this.rowRoom.length; i++) {
@@ -1412,6 +1452,7 @@ public class RoomListScreen extends Screen {
     }
 
     private void renderRows(DrawContext context, int mouseX, int mouseY) {
+        this.drawHeaders(context);
         int hoveredBlock = this.blockButtonAt(mouseX, mouseY);
         int hoveredBadge = -1, hoveredMaker = -1, hoveredDiscordOnly = -1;
         for (int i = 0; i < this.rowRoom.length; i++) {
@@ -1522,6 +1563,7 @@ public class RoomListScreen extends Screen {
     }
 
     private void renderRows(DrawContext context, int mouseX, int mouseY) {
+        this.drawHeaders(context);
         int hoveredBlock = this.blockButtonAt(mouseX, mouseY);
         int hoveredBadge = -1, hoveredMaker = -1, hoveredDiscordOnly = -1;
         for (int i = 0; i < this.rowRoom.length; i++) {

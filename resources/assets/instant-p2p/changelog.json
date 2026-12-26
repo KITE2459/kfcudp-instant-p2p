@@ -4,12 +4,16 @@
       "version": "1.11",
       "date": "",
       "ko": [
+        "**NeoForge 클라이언트가 Paper 서버에 접속할 때 \"네트워크 프로토콜 오류\"로 끊기던 문제**를 고쳤습니다.",
+        "**방 목록이 내가 지정한 스트리머 채널, 태그 순서로 묶여 보입니다.** 태그·채널이 없는 방은 늘 맨 아래에 있습니다. 방장은 \"이 채널을 지정한 사람에게만 보이기\"를 켤 수 있습니다(초대 코드로는 누구나 입장).",
         "**방 태그 검색은 항상 '하나라도 일치(or)'입니다.** '전부 일치(and)' 규칙 버튼을 없앴습니다.",
         "**버전 호환은 바닐라와 ViaVersion 계열을 그대로 따릅니다.** 프로토콜이 같은 버전(예: 1.21.7·1.21.8)은 바로 들어가고, 방장의 ViaVersion·ViaBackwards 나 내 ViaFabricPlus 가 있으면 위아래 버전 모두 들어갑니다.",
         "**중계(Relay) 연결에서 약 1초마다 지연이 튀던 문제**를 고쳤습니다.",
         "서버사이드 플러그인(Paper)의 버전 표기를 점검하는 검사를 빌드에 넣었습니다(1.10 플러그인이 버전을 1.1로 알려 공방이 안 뜨던 문제의 재발 방지)."
       ],
       "en": [
+        "Fixed **NeoForge** clients being disconnected with \"Network Protocol Error\" when joining a Paper server.",
+        "**The room list is now grouped by your streamer channels, then your tags.** Rooms with no tag or channel always stay at the bottom. Hosts can turn on \"Only list for people who picked these channels\" (the invite code still works for anyone).",
         "**Room tag search is now always \"match any (or)\".** The \"match all (and)\" rule button is gone.",
         "**Version compatibility now simply follows vanilla and the ViaVersion family.** Versions with the same protocol (e.g. 1.21.7 and 1.21.8) join directly, and with ViaVersion/ViaBackwards on the host or ViaFabricPlus on your side you can join both newer and older rooms.",
         "Fixed a lag spike about once a second on **Relay** connections.",

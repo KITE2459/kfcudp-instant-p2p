@@ -50,6 +50,7 @@ public final class WizardForm {
     public boolean allowBroadcast = P2PConfig.isAllowBroadcast();
     public boolean approvalGate = P2PConfig.isApprovalGate();
     public boolean discordOnly = P2PConfig.isDiscordOnly();
+    public boolean streamerOnly = P2PConfig.isStreamerOnly();
 
     public String tagTyped = "", streamerTyped = "";
     public String tagError = "", streamerError = "", maxError = "";
@@ -153,7 +154,9 @@ public final class WizardForm {
                 this.publicRoom ? Step.TAGS : Step.ROOM));
         List<String> names = new ArrayList<>();
         for (Streamer s : this.streamers) names.add(s.name());
-        out.add(new SumRow(tr.t("instant-p2p.wizard.confirm.streamers"), names.isEmpty() ? none : String.join(", ", names), Step.STREAMERS));
+        String joined = String.join(", ", names);
+        out.add(new SumRow(tr.t("instant-p2p.wizard.confirm.streamers"), names.isEmpty() ? none
+                : this.publicRoom && this.streamerOnly ? tr.t("instant-p2p.wizard.confirm.streamers_only", joined) : joined, Step.STREAMERS));
         out.add(new SumRow(tr.t("instant-p2p.wizard.confirm.game"),
                 tr.t("instant-p2p.wizard.confirm.game_value", modeName.apply(this.mode), this.maxPlayers), Step.GAME));
         List<String> on = new ArrayList<>();
@@ -166,6 +169,7 @@ public final class WizardForm {
     public void applyToConfig() {
         if (this.publicRoom) {
             P2PConfig.setChannels(String.join(",", this.tags));
+            P2PConfig.setStreamerOnly(this.streamerOnly);
         }
         List<String> names = new ArrayList<>();
         for (Streamer s : this.streamers) names.add(s.name());

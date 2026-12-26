@@ -581,6 +581,14 @@ public class RoomWizardScreen extends Screen {
         this.dropAnchorY = y + 2;
         y = this.lines(g, x, y + 4, tr("instant-p2p.wizard.streamers.hint"), C_MUTED);
         if (!this.form.streamerError.isEmpty()) y = this.lines(g, x, y, this.form.streamerError, C_ERR);
+        if (this.form.publicRoom) { // 방 목록에 안 뜨는 초대 코드 방에는 뜻이 없다
+            y += 4;
+            boolean on = this.form.streamerOnly, hover = inside(mx, my, x, y, COL_W, CHECK);
+            g.sprite(checkboxSprite(on, hover), x, y, CHECK, CHECK);
+            g.text(this.ellipsis(tr("instant-p2p.channel.streamer.only"), COL_W - CHECK - 4), x + CHECK + 4, y + (CHECK - 8) / 2 + 1, C_LABEL);
+            this.hit(x, y, x + COL_W, y + CHECK, () -> this.form.streamerOnly = !this.form.streamerOnly);
+            y += CHECK;
+        }
         y += GAP - 4;
         // 안내 상자(왼쪽 하늘색 띠 — 스트리머 보호 경고와 같은 §b) — 문구는 꼴드가 나중에 다듬는다
         List<String> info = this.wrap(tr("instant-p2p.wizard.streamers.info"), COL_W - 12);
