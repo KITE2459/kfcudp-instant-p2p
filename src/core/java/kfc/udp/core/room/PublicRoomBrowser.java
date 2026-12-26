@@ -246,7 +246,7 @@ public final class PublicRoomBrowser {
         Snapshot real = this.current.get();
         if (FAKE_ROOMS <= 0) return real;
         // 참조가 같으면 내용도 같다는 약속을 지키려고, 실제 답·채널이 그대로면 같은 합본을 돌려준다.
-        String channel = P2PConfig.getWatchChannel();
+        String channel = P2PConfig.getWatchKey();
         int b = this.baseline;
         if (real != fakeSource || !channel.equals(fakeChannel) || b != fakeBaseline) {
             List<RoomEntry> all = new ArrayList<>(real.rooms());
@@ -254,8 +254,7 @@ public final class PublicRoomBrowser {
                 String title = FAKE_TITLES[i % FAKE_TITLES.length];
                 // 셋에 하나는 방송 허용, 그중 둘에 하나는 허용 스트리머까지 단다 — 방 목록의 방송 표시·툴팁 확인용
                 // (공지 문자열 형식은 P2PConfig.announcedChannel 참고).
-                String fakeChannel = channel + (i % 3 == 0 ? ",broadcast" : "")
-                        + (i % 6 == 0 ? ",streamer=테스트방송" + (i / 6 % 3 + 1) + ",streamer=FakeStreamer" : "");
+                String fakeChannel = fakeChannelOf(i) + (i % 3 == 0 ? ",broadcast" : "");
                 // 다섯 개마다 하나는 다른 버전으로 — 회색 표시·버전 숨기기 확인용(그 앞 칸은 방장이 ViaVersion 을 쓰는 낮은 버전 방).
                 all.add(new RoomEntry(String.format("FAKE%06d", i), title, "Dummy" + i, fakeChannel,
                         1 + i % 8, 8, i % 5 == 4 ? "1.21.1" : i % 5 == 3 ? "1.21.1+" : P2PConfig.MC_VERSION,
@@ -271,6 +270,20 @@ public final class PublicRoomBrowser {
             fakeBaseline = b;
         }
         return fakeSnapshot;
+    }
+
+    /** 가짜 방의 태그·채널 — 내 필터에 맞춰 섞는다(채널만·채널+태그·태그·미지정·안 걸리는 방). 필터가 비었으면 시험용 이름을 쓴다. */
+    private static String fakeChannelOf(int i) {
+        List<String> s = P2PConfig.getWatchStreamerChannels(), t = P2PConfig.getWatchChannels();
+        String streamer = s.isEmpty() ? "테스트방송" + (i / 6 % 3 + 1) : s.get(i / 6 % s.size());
+        String tag = t.isEmpty() ? "야생" : t.get(i / 6 % t.size());
+        return switch (i % 6) {
+            case 0 -> "streamer=" + streamer;
+            case 1 -> tag + ",streamer=" + streamer;
+            case 2, 3 -> tag;
+            case 4 -> "";
+            default -> "안걸리는태그,streamer=FakeStreamer";
+        };
     }
 
     /** 지금 질문의 기준 번호 — 화면은 이 번호의 답만 목록에 반영한다(클래스 주석). */

@@ -591,7 +591,7 @@ public class RoomWizardScreen extends Screen {
         }
         y += GAP - 4;
         // 안내 상자(왼쪽 하늘색 띠 — 스트리머 보호 경고와 같은 §b) — 문구는 꼴드가 나중에 다듬는다
-        List<String> info = this.wrap(tr("instant-p2p.wizard.streamers.info"), COL_W - 12);
+        List<String> info = this.wrap(tr(this.form.publicRoom ? "instant-p2p.wizard.streamers.info" : "instant-p2p.wizard.streamers.info_invite"), COL_W - 12);
         int h = info.size() * LINE_H + 6;
         box(g, x, y, COL_W, h, C_BOX, C_DIVIDER);
         g.fill(x, y, x + 2, y + h, C_AQUA);

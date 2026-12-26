@@ -61,7 +61,8 @@ public class ChannelScreen extends Screen {
 
     //? if >=26.1 {
     /*private static final Component TITLE_TEXT = Component.translatable("instant-p2p.channel.title");
-    private static final Component DESC_TEXT = Component.translatable("instant-p2p.channel.desc");
+    private static final Component HOST_DESC_TEXT = Component.translatable("instant-p2p.channel.desc");
+    private static final Component WATCH_DESC_TEXT = Component.translatable("instant-p2p.channel.desc_watch");
     private static final Component TAGS_LABEL_TEXT = Component.translatable("instant-p2p.channel.tags.label");
     private static final Component MAX_HINT_TEXT = Component.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_CHANNELS);
     private static final Component STREAMER_MAX_HINT_TEXT = Component.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_STREAMER_CHANNELS);
@@ -76,7 +77,8 @@ public class ChannelScreen extends Screen {
     private static final Component MINE_COPIED_TEXT = Component.translatable("instant-p2p.channel.streamer.copied");
     *///?} else {
     private static final Text TITLE_TEXT = Text.translatable("instant-p2p.channel.title");
-    private static final Text DESC_TEXT = Text.translatable("instant-p2p.channel.desc");
+    private static final Text HOST_DESC_TEXT = Text.translatable("instant-p2p.channel.desc");
+    private static final Text WATCH_DESC_TEXT = Text.translatable("instant-p2p.channel.desc_watch");
     private static final Text TAGS_LABEL_TEXT = Text.translatable("instant-p2p.channel.tags.label");
     private static final Text MAX_HINT_TEXT = Text.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_CHANNELS);
     private static final Text STREAMER_MAX_HINT_TEXT = Text.translatable("instant-p2p.channel.max_hint", P2PConfig.MAX_STREAMER_CHANNELS);
@@ -310,7 +312,7 @@ public class ChannelScreen extends Screen {
     protected void init() {
         int x = this.panelX();
         int w = this.panelW();
-        this.descLines = this.font.split(DESC_TEXT, w).size();
+        this.descLines = this.font.split(this.watch ? WATCH_DESC_TEXT : HOST_DESC_TEXT, w).size();
         this.rowsTags = this.chipRows(this.chips());
         this.rowsStreamer = this.chipRows(this.streamerChips());
         this.computeLayout();
@@ -385,7 +387,7 @@ public class ChannelScreen extends Screen {
         int x = this.panelX();
         int w = this.panelW();
         context.centeredText(this.font, this.title, this.width / 2, this.titleY, 0xFFFFFFFF);
-        this.drawWrapped(context, DESC_TEXT, x, this.descY, 0xFFA0A0A0);
+        this.drawWrapped(context, this.watch ? WATCH_DESC_TEXT : HOST_DESC_TEXT, x, this.descY, 0xFFA0A0A0);
         // 제목줄 — "라벨 최대 N개" 가 두 칸에서 같은 방식이다(오른쪽 끝은 스트리머 줄은 내 채널).
         this.drawHeading(context, TAGS_LABEL_TEXT, MAX_HINT_TEXT, this.chips().size() >= P2PConfig.MAX_CHANNELS, x, this.tagsLabelY);
         this.drawChips(context, this.chips(), x, this.chipsY);
@@ -477,7 +479,7 @@ public class ChannelScreen extends Screen {
     protected void init() {
         int x = this.panelX();
         int w = this.panelW();
-        this.descLines = this.textRenderer.wrapLines(DESC_TEXT, w).size();
+        this.descLines = this.textRenderer.wrapLines(this.watch ? WATCH_DESC_TEXT : HOST_DESC_TEXT, w).size();
         this.rowsTags = this.chipRows(this.chips());
         this.rowsStreamer = this.chipRows(this.streamerChips());
         this.computeLayout();
@@ -544,7 +546,7 @@ public class ChannelScreen extends Screen {
         int x = this.panelX();
         int w = this.panelW();
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, this.titleY, 0xFFFFFFFF);
-        this.drawWrapped(context, DESC_TEXT, x, this.descY, 0xFFA0A0A0);
+        this.drawWrapped(context, this.watch ? WATCH_DESC_TEXT : HOST_DESC_TEXT, x, this.descY, 0xFFA0A0A0);
         // 제목줄 — "라벨 최대 N개" 가 두 칸에서 같은 방식이다(오른쪽 끝은 스트리머 줄은 내 채널).
         this.drawHeading(context, TAGS_LABEL_TEXT, MAX_HINT_TEXT, this.chips().size() >= P2PConfig.MAX_CHANNELS, x, this.tagsLabelY);
         this.drawChips(context, this.chips(), x, this.chipsY);
