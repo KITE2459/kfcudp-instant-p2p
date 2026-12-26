@@ -32,8 +32,3 @@ jobs:
         run: chmod +x ./gradlew
       - name: build ${{ matrix.minecraft }}
         run: ./gradlew ":${{ matrix.minecraft }}:build"
-      - name: capture build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: Artifacts-${{ matrix.minecraft }}
-          path: versions/${{ matrix.minecraft }}/build/libs/
