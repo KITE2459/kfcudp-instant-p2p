@@ -57,8 +57,15 @@ public final class ServerConfig {
     /** 방 목록에 알릴 마인크래프트 버전 — 비우면 어댑터가 정한 값(Velocity 는 프록시가 지원하는 가장 새 버전). 같은 버전이 아닌 방은 목록에서 "다른 버전" 으로 보인다. */
     public String mcVersion = "";
     public String offlineName = "";
-    /** 운영자 정품 로그인(`p2p login`)에 쓰는 Azure 앱 client ID — 비우면 로그인을 못 한다. */
+    /** 운영자 정품 로그인(`p2p login`)에 쓰는 Azure 앱 client ID — 비우면 우리 앱(아래 기본값)을 쓴다. */
     public String msClientId = "";
+    /** 우리가 등록해 Mojang 승인을 받은 Azure 앱 "instant p2p" — 공개 식별자라 비밀이 아니다. */
+    private static final String DEFAULT_MS_CLIENT_ID = "961af968-6f9a-4595-aedf-26b8fdc8381e";
+
+    /** 로그인에 실제로 쓰는 ID — 파일에 빈 값이 저장된 기존 설정도 기본값을 따른다. */
+    public String msClientId() {
+        return msClientId == null || msClientId.isBlank() ? DEFAULT_MS_CLIENT_ID : msClientId.trim();
+    }
     public String signaling = "wss://kite-private-cloud.kro.kr";
     public String stun = "stun:kite-private-cloud.kro.kr:3490";
     public String turn = "turn:kite-private-cloud.kro.kr:3490";

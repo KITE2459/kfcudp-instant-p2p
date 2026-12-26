@@ -217,7 +217,7 @@ public final class ServerRoomService implements P2pService {
 
     private ServerAccount account() {
         ServerCoreEnv e = env;
-        return e != null ? e.account() : new ServerAccount(platform.configDir(), ServerConfig.load(configFile).serverId, () -> ServerConfig.load(configFile).msClientId);
+        return e != null ? e.account() : new ServerAccount(platform.configDir(), ServerConfig.load(configFile).serverId, () -> ServerConfig.load(configFile).msClientId());
     }
 
     private String accountLine(ServerConfig c) {
@@ -230,11 +230,9 @@ public final class ServerRoomService implements P2pService {
     public List<String> loginStart() {
         if (backend) return BACKEND_NOTE;
         ServerConfig c = ServerConfig.load(configFile);
-        if (c.msClientId == null || c.msClientId.isBlank())
-            return List.of("로그인할 수 없다: " + configFile.getFileName() + " 의 msClientId(Azure 앱 client ID)가 비어 있다");
         try {
-            MsLogin.Device d = MsLogin.begin(c.msClientId);
-            Thread t = new Thread(() -> loginWait(c.msClientId, d), "instant-p2p-login");
+            MsLogin.Device d = MsLogin.begin(c.msClientId());
+            Thread t = new Thread(() -> loginWait(c.msClientId(), d), "instant-p2p-login");
             t.setDaemon(true);
             Thread old = loginThread;
             loginThread = t;

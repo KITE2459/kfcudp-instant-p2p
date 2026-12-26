@@ -42,7 +42,7 @@ final class ServerCoreEnv implements CoreEnv {
             platform.log("WARN", "IP 밴 목록을 열지 못했다(IP 밴 기능이 꺼진다): " + e.getMessage());
         }
         this.bans = b;
-        this.account = new ServerAccount(platform.configDir(), cfg.serverId, () -> cfg.msClientId);
+        this.account = new ServerAccount(platform.configDir(), cfg.serverId, cfg::msClientId);
         McSession session = devSession != null ? devSession : new McSession() {   // 로그인해 둔 정품 계정이 있으면 그걸, 없으면 시험용 오프라인 이름(서버의 예외 목록만 통과)
             @Override public UUID uuid() { return account.loggedIn() ? account.uuid() : null; }
             @Override public String accessToken() { return account.loggedIn() ? account.accessToken() : null; }
