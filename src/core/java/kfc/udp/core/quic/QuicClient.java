@@ -460,7 +460,7 @@ public final class QuicClient {
         if (viaRelay) agent.forceRelay();
         List<QuicIce.Candidate> mine = QuicIce.advertised(gathered, viaRelay);
         if (mine.isEmpty()) {
-            throw new IOException("중계 연결이 필요한데 중계 서버를 쓸 수 없습니다 (정품 인증 상태를 확인하세요)");
+            throw new IOException(failure("err.need_relay", 'T', viaRelay, agent));
         }
         WebSocketClient pairNow = pairSession;
         if (pairNow != null) {
@@ -514,10 +514,9 @@ public final class QuicClient {
         }
 
         if (picked == null) {
+            String why = failure(viaRelay ? "err.no_relay_path" : "err.no_path", 'P', viaRelay, agent);
             agent.close();
-            throw new IOException(viaRelay
-                    ? "중계 경로를 열지 못했습니다"
-                    : "경로를 뚫지 못했습니다 (양쪽이 대칭 NAT면 중계 통신 강제를 켜보세요)");
+            throw new IOException(why);
         }
         // 여기서 반드시 손을 떼야 한다. 우리 루프와 kwik 루프가 같이 돌면 패킷을 서로 훔쳐간다.
         agent.stopOwnLoop();
@@ -563,8 +562,24 @@ public final class QuicClient {
                         cand.type(), e.getMessage());
             }
         }
+        String why = failure("err.handshake", 'Q', viaRelay, agent);
         agent.close();
-        throw last != null ? last : new IOException(kfc.udp.core.Core.env().t("err.handshake"));
+        throw new IOException(why, last);
+    }
+
+    /** 접속 실패 문구 — 제보만으로 어디서 막혔는지 좁힐 수 있게 진단 코드를 붙인다. */
+    private static String failure(String key, char stage, boolean viaRelay, QuicIce agent) {
+        return kfc.udp.core.Core.env().t(key) + " [" + failCode(stage, viaRelay, agent.remoteSummary(), agent.hasTurn()) + "]";
+    }
+
+    /**
+     * 예: {@code P-A-h1s1r1-t1} — 단계(T 중계를 못 씀, P 경로를 못 뚫음, Q 핸드셰이크 실패) · A 자동/R 중계 ·
+     * 받은 방장 후보 수(host/srflx/relay) · 내 중계 자리(t1/t0). 주소는 넣지 않는다.
+     */
+    static String failCode(char stage, boolean viaRelay, String remoteSummary, boolean hasTurn) {
+        return stage + "-" + (viaRelay ? 'R' : 'A') + "-"
+                + remoteSummary.replace("host ", "h").replace("srflx ", "s").replace("relay ", "r").replace(" / ", "")
+                + "-t" + (hasTurn ? 1 : 0);
     }
 
     /**

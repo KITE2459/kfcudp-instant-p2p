@@ -1,6 +1,6 @@
 # Instant P2P Player Rules and Terms of Use
 
-> Effective: 2026-11-15 · Revised: 2026-12-26 · Version 2.1 · Operator: Team.GB
+> Effective: 2026-11-15 · Revised: 2026-12-27 · Version 2.1 · Operator: Team.GB
 > You must agree to this document to use this mod's multiplayer (invite-code rooms and public rooms). Singleplayer works without agreeing.
 > The consent form shown the first time you open the Create Room screen or the room list is a short version of this document.
 
@@ -17,7 +17,7 @@
 
 - **Public rooms:** rooms shown in the public room list. The public room rules below (section 4) also apply.
 - **Invite-code rooms:** rooms only people with the invite code can join.
-- **Connection type:** with a Direct connection the host can see your IP. If the host turns on Force Relay, they cannot. If you do not trust the host, join only rooms that use Relay.
+- **Connection type:** with a Direct connection the host can see your IP. If the host or you turn on Force Relay, they cannot. If you do not trust the host, turn on Force Relay before joining.
 
 ## 3. Rules for every room
 
@@ -120,6 +120,7 @@ The person who writes it is responsible. The host is responsible only for what t
 | Connection log (who opened and joined rooms, and when) | 30 days |
 | Reports | 30 days (except cases kept as evidence) |
 | Consent records | 1 year |
+| Value used for a host's IP ban (the IP turned into a form that cannot be read back) | Until the ban is lifted; deleted if the host opens no room for 30 days |
 
 ### 5-3. Why we collect, and how we use it
 Scams, harassment and crimes against children can happen in rooms. We keep records so we can check what happened when they do.
