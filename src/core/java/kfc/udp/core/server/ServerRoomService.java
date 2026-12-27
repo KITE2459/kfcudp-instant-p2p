@@ -309,7 +309,7 @@ public final class ServerRoomService implements P2pService {
         }
     }
 
-    // ── IP 밴(클라이언트 모드와 같은 수준: 메모리에서만 IP 를 쓰고, 디스크엔 HMAC, 화면·로그엔 태그) ──
+    // ── IP 밴(클라이언트 모드와 같다: 계정만 적고, 어느 IP 를 막을지는 시그널링 서버가 정한다) ──
 
     /** 터널 접속자의 로그인을 막아야 하면 거절 문구, 아니면 null. 어댑터가 로그인 시점에 부른다 — 인자는 마인크래프트 서버가 본 접속자의 로컬 포트. */
     public String loginCheck(int localPort) {
@@ -321,26 +321,28 @@ public final class ServerRoomService implements P2pService {
         return "Your IP is banned from this server.";
     }
 
+    /** 접속 중이 아니어도 된다 — 모장에서 계정을 찾는다(콘솔 명령이라 잠깐 막혀도 된다). */
     public List<String> ipBan(String player) {
         ServerCoreEnv e = env;
         if (e == null || e.bans == null) return List.of("IP 밴을 쓸 수 없다(방이 닫혔거나 키 파일을 못 만들었다)");
-        Integer port = platform.playerLocalPort(player);
-        String ip = port == null ? null : e.tunnelIps.get(port);
-        if (ip == null) return List.of("접속 중인 P2P(터널) 접속자 중에 '" + player + "' 가 없다 — 정확한 이름을 쓴다 (직접 포트 접속·중계 접속자는 IP 를 알 수 없어 UUID 밴으로 다룬다)"
-                + (port == null ? " [서버에서 그 이름의 접속을 못 찾았다]" : " [포트 " + port + ", 매핑 " + e.tunnelIps.size() + "건]"));
+        var account = kfc.udp.core.signaling.MojangLookup.byName(player).orElse(null);
+        if (account == null) return List.of("'" + player + "' 라는 계정을 찾지 못했다(이름만 쓴다 — IP 는 받지 않는다)");
         try {
-            String tag = e.bans.ban(ip, player);
-            return List.of("IP 밴 — 태그 " + tag + " (" + player + "). 다음 접속부터 막힌다. 지금 접속 중이면 kick 으로 내보내라");
+            if (!e.bans.ban(account.uuid(), account.name())) return List.of("이미 IP 밴한 계정이다: " + account.name());
+            kfc.udp.core.HostBridge.aclChanged();
+            return List.of("IP 밴: " + account.name() + " — 다음 접속부터 막힌다. 지금 접속 중이면 kick 으로 내보내라");
         } catch (java.io.IOException ex) {
             return List.of("저장하지 못했다: " + ex.getMessage());
         }
     }
 
-    public List<String> ipUnban(String tag) {
+    public List<String> ipUnban(String nameOrTag) {
         ServerCoreEnv e = env;
         if (e == null || e.bans == null) return List.of("IP 밴을 쓸 수 없다(방이 닫혔거나 키 파일을 못 만들었다)");
         try {
-            return List.of(e.bans.unban(tag) ? "태그 " + tag + " 의 IP 밴을 풀었다" : "그 태그의 IP 밴이 없다");
+            if (!e.bans.unban(nameOrTag)) return List.of("'" + nameOrTag + "' 의 IP 밴이 없다");
+            kfc.udp.core.HostBridge.aclChanged();
+            return List.of("IP 밴을 풀었다: " + nameOrTag);
         } catch (java.io.IOException ex) {
             return List.of("저장하지 못했다: " + ex.getMessage());
         }
@@ -352,8 +354,8 @@ public final class ServerRoomService implements P2pService {
         List<IpBanList.Entry> all = e.bans.list();
         if (all.isEmpty()) return List.of("IP 밴 없음");
         List<String> out = new java.util.ArrayList<>();
-        out.add("IP 밴 " + all.size() + "건(IP 는 보관하지 않는다 — 태그로 관리):");
-        for (IpBanList.Entry x : all) out.add(x.tag() + "  " + x.name() + "  " + java.time.Instant.ofEpochMilli(x.at()));
+        out.add("IP 밴 " + all.size() + "건:");
+        for (IpBanList.Entry x : all) out.add((x.uuid() != null ? x.name() : x.tag() + " (예전 방식, " + x.name() + ")") + "  " + java.time.Instant.ofEpochMilli(x.at()));
         return out;
     }
 }

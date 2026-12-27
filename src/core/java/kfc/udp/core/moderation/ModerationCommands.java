@@ -3,7 +3,6 @@ package kfc.udp.core.moderation;
 import static kfc.udp.core.moderation.BanList.*;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import kfc.udp.core.game.GamePlayer;
@@ -91,26 +90,17 @@ public final class ModerationCommands {
         return 1;
     }
 
-    public int banIp(Reply out, String target, String reason) {
+    /** 이름만 받는다 — 방장은 IP 를 모른다. 어느 IP 를 막을지는 시그널링 서버가 정한다({@link BanList#banIpPlayer}). */
+    public int banIp(Reply out, String name, String reason) {
         if (!server.hosting()) return notHosting(out);
-        // 플레이어 이름이면 IP 로 바꾸고, 아니면 입력을 IP 로 본다
-        String ip = target;
-        Optional<GamePlayer> p = server.playerByName(target);
-        if (p.isPresent()) {
-            if (server.isHost(p.get().id(), p.get().name())) return no(out, "cmd.ban_owner", "§cYou cannot ban the room owner.");
-            // 터널 때문에 게임이 보는 IP 는 항상 127.0.0.1 → 로그인 때 기록한 실제 IP 를 쓴다
-            ip = realIpOf(p.get().id());
-            if (ip == null || ip.startsWith("127.")) return no(out, "cmd.ip_unresolved", "§cCannot resolve the real IP of %s.", target);
-        }
-        if (isIpBanned(ip)) return no(out, "cmd.ip_ban_already", "§cNothing changed. That IP is already banned");
+        ModerationServer.Profile p = server.lookupProfile(name).orElse(null);
+        if (p == null) return notFound(out, name);
+        if (server.isHost(p.id(), p.name())) return no(out, "cmd.ban_owner", "§cYou cannot ban the room owner.");
+        if (isIpBannedPlayer(p.id().toString())) return no(out, "cmd.ip_ban_already", "§cNothing changed. That player is already IP banned");
         String r = reason != null ? reason : DEFAULT_BAN_REASON;
-        BanList.banIp(ip, r);
-        for (GamePlayer sp : server.players()) {
-            if (server.isHost(sp.id(), sp.name())) continue;
-            if (ip.equals(realIpOf(sp.id()))) server.kick(sp, "msg.disc_ip_banned", "§cYour IP has been banned: %s", r);
-        }
-        if (p.isPresent()) out.reply("cmd.ip_banned_player", "§aBanned the IP of %s (tag %s)", target, ipTag(ip));
-        else out.reply("cmd.ip_banned", "§aBanned IP: %s", ip);
+        banIpPlayer(p.id().toString(), p.name(), r);
+        server.player(p.id()).ifPresent(online -> server.kick(online, "msg.disc_ip_banned", "§cYour IP has been banned: %s", r));
+        out.reply("cmd.ip_banned_player", "§aIP banned %s", p.name());
         return 1;
     }
 
@@ -123,11 +113,14 @@ public final class ModerationCommands {
         return 1;
     }
 
-    public int pardonAddress(Reply out, String ip) {
-        String banned = resolveBannedIp(ip);
-        if (!isIpBanned(banned)) return no(out, "cmd.pardon_ip_none", "§cNothing changed. That IP is not banned");
-        pardonIp(banned);
-        out.reply("cmd.ip_unbanned", "§aUnbanned IP: %s", ip); // 사용자가 친 값(표식 또는 IP)만 되돌려 준다
+    /** 이름, 또는 예전에 IP 로 걸어 둔 밴의 표식·IP. */
+    public int pardonAddress(Reply out, String target) {
+        if (!pardonIpPlayer(target)) {
+            String banned = resolveBannedIp(target);
+            if (!isIpBanned(banned)) return no(out, "cmd.pardon_ip_none", "§cNothing changed. There is no such IP ban");
+            pardonIp(banned);
+        }
+        out.reply("cmd.ip_unbanned", "§aRemoved the IP ban: %s", target); // 사용자가 친 값만 되돌려 준다
         return 1;
     }
 

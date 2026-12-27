@@ -31,11 +31,6 @@ public interface HostHooks {
      */
     boolean relayOnlyNow();
 
-    /**
-     * 접속자의 실제 IP → 직결/중계 여부. 방장 화면의 "참여했습니다" 메시지 접미사에 쓰인다
-     * ({@code PlayerJoinMessageMixin}) — 이게 없으면 방장은 접속자의 연결 방식을 볼 수 없다.
-     */
-    void registerConnectionType(String realIp, boolean usesRelay);
 
     /**
      * 입장 전 확인(RoomMembersProbe)에 돌려줄 접속자 해시 — 방 코드로 솔팅돼 있어 받는 쪽은
@@ -96,7 +91,6 @@ public interface HostHooks {
         @Override public boolean relayOnlyNow() { return false; }
         @Override public void registerTunnelPort(int localPort, String realIp) {}
         @Override public void unregisterTunnelPort(int localPort) {}
-        @Override public void registerConnectionType(String realIp, boolean usesRelay) {}
         @Override public String onlinePlayerHashes(String roomId) { return ""; }
     };
 }

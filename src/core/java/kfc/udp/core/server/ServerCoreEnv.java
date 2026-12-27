@@ -53,14 +53,13 @@ final class ServerCoreEnv implements CoreEnv {
             @Override public boolean relayOnlyNow() { return false; }   // 서버는 중계 강제를 못 한다(접속자가 스스로 고르는 중계는 받는다)
             @Override public void registerTunnelPort(int localPort, String realIp) { if (realIp != null && !realIp.isEmpty()) tunnelIps.put(localPort, realIp); }
             @Override public void unregisterTunnelPort(int localPort) { tunnelIps.remove(localPort); }
-            @Override public void registerConnectionType(String realIp, boolean usesRelay) {}
             @Override public String onlinePlayerHashes(String roomId) { return ""; }
             @Override public String chatWindow(long fromMs, long toMs, String room) { return kfc.udp.core.hostlog.HostEventLog.chatWindowJson(fromMs, toMs); } // 신고 교차 확인 — 서버가 받은 채팅(프록시 뒤는 백엔드가 전달한 것)
             @Override public String authToken() { return auth.ensureToken(); }
             @Override public void authRejected() { auth.invalidate(); }
             @Override public String clientInfo() { return ServerCoreEnv.this.clientInfo(); }
             @Override public String roomInfo() { return ServerCoreEnv.this.roomInfo(); }
-            @Override public String roomAcl() { return cfg.aclJson(); }
+            @Override public String roomAcl() { return cfg.aclJson(bans == null ? java.util.List.of() : bans.uuids()); }
             @Override public void onSignaling(boolean up, String reason) {
                 platform.log(up ? "INFO" : "WARN", up ? "시그널링 연결 복구" : "시그널링 연결 끊김: " + reason);
             }

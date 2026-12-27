@@ -46,6 +46,11 @@ public final class MojangLookup {
         return f.isDone() ? f.getNow(Optional.empty()).orElse(null) : null;
     }
 
+    /** 지금 바로 찾는다(블로킹, 최대 6초) — 서버 콘솔 명령용. */
+    public static Optional<BanList.BannedEntry> byName(String name) {
+        return NAME.matcher(name).matches() ? lookup(name).join() : Optional.empty();
+    }
+
     private static CompletableFuture<Optional<BanList.BannedEntry>> lookup(String name) {
         HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.mojang.com/users/profiles/minecraft/" + name))
                 .timeout(Duration.ofSeconds(6)).GET().build();

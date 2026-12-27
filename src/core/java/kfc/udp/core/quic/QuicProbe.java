@@ -79,7 +79,6 @@ public final class QuicProbe {
                 @Override public boolean relayOnlyNow() { return RELAY_ONLY; }
                 @Override public void registerTunnelPort(int p, String ip) {}
                 @Override public void unregisterTunnelPort(int p) {}
-                @Override public void registerConnectionType(String ip, boolean relay) {}
                 @Override public String onlinePlayerHashes(String r) { return ""; } @Override public String authToken() { return kfc.udp.core.Core.env().auth().ensureToken(); } @Override public String clientInfo() { return "v=" + System.getProperty("kfcudp.probe.version", "1.8") + "&mc=probe&j=" + Runtime.version() + "&jf=1"; }
             };
         }
@@ -120,7 +119,6 @@ public final class QuicProbe {
                         @Override public boolean relayOnlyNow() { return RELAY_ONLY; }
                         @Override public void registerTunnelPort(int p, String ip) {}
                         @Override public void unregisterTunnelPort(int p) {}
-                        @Override public void registerConnectionType(String ip, boolean relay) {}
                         @Override public String onlinePlayerHashes(String r) { return ""; } @Override public String authToken() { return kfc.udp.core.Core.env().auth().ensureToken(); } @Override public String clientInfo() { return "v=" + System.getProperty("kfcudp.probe.version", "1.8") + "&mc=probe&j=" + Runtime.version() + "&jf=1"; }
                     });
             host.start();
@@ -144,7 +142,6 @@ public final class QuicProbe {
                         @Override public boolean relayOnlyNow() { return RELAY_ONLY; }
                         @Override public void registerTunnelPort(int p, String ip) {}
                         @Override public void unregisterTunnelPort(int p) {}
-                        @Override public void registerConnectionType(String ip, boolean relay) {}
                         @Override public String onlinePlayerHashes(String r) { return ""; } @Override public String authToken() { return kfc.udp.core.Core.env().auth().ensureToken(); } @Override public String clientInfo() { return "v=" + System.getProperty("kfcudp.probe.version", "1.8") + "&mc=probe&j=" + Runtime.version() + "&jf=1"; }
                     });
             host.start();

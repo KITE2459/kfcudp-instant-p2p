@@ -22,7 +22,7 @@ class ModerationCommandsTest {
         BanList.load();
         for (BanList.BannedEntry e : BanList.listBannedPlayers()) BanList.pardonPlayerByUuid(e.uuid());
         BanList.pardonIp("203.0.113.5");
-        BanList.uuidToRealIp.clear();
+        for (String n : List.of("Alice", "Offline")) BanList.pardonIpPlayer(n);
         OpList.load();
         for (String n : List.copyOf(OpList.ops.keySet())) OpList.remove(n);
         AdmitList.pending.clear();
@@ -75,28 +75,26 @@ class ModerationCommandsTest {
     }
 
     @Test
-    void IP_밴은_실제_IP로_하고_같은_IP_접속자를_모두_내보낸다() {
-        FakeGame.P a = g.add("Alice", 0, 0, 0), b = g.add("Bob", 0, 0, 0), c = g.add("Carol", 0, 0, 0);
-        BanList.uuidToRealIp.put(a.id, "203.0.113.5");
-        BanList.uuidToRealIp.put(b.id, "203.0.113.5");
-        BanList.uuidToRealIp.put(c.id, "198.51.100.7");
-        BanList.uuidToRealIp.put(g.host, "203.0.113.5");
+    void IP_밴은_이름만_받고_그_사람만_내보낸다() {
+        FakeGame.P a = g.add("Alice", 0, 0, 0);
+        g.add("Bob", 0, 0, 0);
         assertEquals(1, cmd.banIp(out, "Alice", null));
-        assertTrue(BanList.isIpBanned("203.0.113.5"));
-        assertEquals(List.of("Alice:msg.disc_ip_banned", "Bob:msg.disc_ip_banned"), g.kicks, "방장과 다른 IP 는 남는다");
+        assertTrue(BanList.isIpBannedPlayer(a.id.toString()));
+        assertEquals(List.of("Alice:msg.disc_ip_banned"), g.kicks);
         assertEquals("cmd.ip_banned_player", last());
-        assertEquals(0, cmd.banIp(out, "203.0.113.5", null));
+        assertEquals(0, cmd.banIp(out, "Alice", null));
         assertEquals("cmd.ip_ban_already", last());
+        g.account("Offline");
+        assertEquals(1, cmd.banIp(out, "Offline", null), "접속 중이 아니어도 된다");
     }
 
     @Test
-    void 실제_IP를_모르면_IP_밴을_거절() {
-        FakeGame.P a = g.add("Alice", 0, 0, 0);
-        assertEquals(0, cmd.banIp(out, "Alice", null));
-        assertEquals("cmd.ip_unresolved", last());
-        BanList.uuidToRealIp.put(a.id, "127.0.0.1");
-        assertEquals(0, cmd.banIp(out, "Alice", null));
-        assertEquals("cmd.ip_unresolved", last());
+    void IP_밴에_없는_이름이나_IP_주소는_거절() {
+        assertEquals(0, cmd.banIp(out, "Nobody", null));
+        assertEquals(0, cmd.banIp(out, "203.0.113.5", null));
+        assertEquals(List.of("cmd.player_not_found", "cmd.player_not_found"), replies);
+        assertEquals(0, cmd.banIp(out, "Host", null));
+        assertEquals("cmd.ban_owner", last());
     }
 
     @Test
@@ -109,8 +107,10 @@ class ModerationCommandsTest {
         assertEquals("cmd.unbanned", last());
         assertEquals(0, cmd.pardonAddress(out, "203.0.113.5"));
         assertEquals("cmd.pardon_ip_none", last());
-        cmd.banIp(out, "203.0.113.5", null);
-        assertEquals(1, cmd.pardonAddress(out, BanList.ipTag("203.0.113.5")), "표식으로도 해제한다");
+        cmd.banIp(out, "Offline", null);
+        assertEquals(1, cmd.pardonAddress(out, "offline"));
+        BanListTest.legacyIpBan("203.0.113.5");
+        assertEquals(1, cmd.pardonAddress(out, BanList.ipTag("203.0.113.5")), "예전 항목은 표식으로 해제한다");
         assertFalse(BanList.isIpBanned("203.0.113.5"));
     }
 

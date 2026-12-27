@@ -109,8 +109,8 @@ class P2pConsoleTest {
     @Test
     void IP_밴_명령은_인자를_요구한다() {
         Fake f = new Fake();
-        assertEquals(List.of("사용법: p2p ipban <접속자 이름>"), run(f, "ipban").lines);
-        assertEquals(List.of("사용법: p2p ipunban <태그>"), run(f, "ipunban").lines);
+        assertEquals(List.of("사용법: p2p ipban <이름>"), run(f, "ipban").lines);
+        assertEquals(List.of("사용법: p2p ipunban <이름>"), run(f, "ipunban").lines);
         assertEquals(List.of("밴 Alice"), run(f, "ipban", "Alice").lines);
         assertEquals(List.of("해제 Zq9"), run(f, "ipunban", "Zq9").lines);
         assertEquals(List.of("목록"), run(f, "iplist").lines);

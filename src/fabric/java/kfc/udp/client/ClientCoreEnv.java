@@ -47,7 +47,6 @@ public final class ClientCoreEnv implements CoreEnv {
         @Override public void registerTunnelPort(int localPort, String realIp) { BanList.registerTunnelPort(localPort, realIp); }
         @Override public void unregisterTunnelPort(int localPort) { BanList.unregisterTunnelPort(localPort); }
         @Override public void registerTunnelType(int localPort, java.util.function.Supplier<Boolean> relayed) { BanList.registerTunnelType(localPort, relayed); }
-        @Override public void registerConnectionType(String realIp, boolean usesRelay) { BanList.registerConnectionType(realIp, usesRelay); }
         @Override public String onlinePlayerHashes(String roomId) { return BanList.encodeOnlinePlayerHashes(roomId); }
     };
 

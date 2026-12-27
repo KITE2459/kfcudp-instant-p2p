@@ -168,8 +168,10 @@ public final class ServerConfig {
     }
 
     /** 랑데부에 보내는 접근 제어 — 서버의 밴·화이트리스트는 마크 서버가 직접 하므로 비워 둔다. 끈 값도 보내야 앞서 켠 것이 풀린다. */
-    public String aclJson() {
-        return "{\"banned\":[],\"allow\":null,\"discordOnly\":" + discordOnly + "}";
+    public String aclJson(java.util.List<String> ipBanned) {
+        String ids = ipBanned.isEmpty() ? "" : "\"" + String.join("\",\"", ipBanned) + "\"";
+        // banned 에도 싣는다 — ipBanned 를 모르는 서버에서도 그 계정은 막힌다
+        return "{\"banned\":[" + ids + "],\"ipBanned\":[" + ids + "],\"allow\":null,\"discordOnly\":" + discordOnly + "}";
     }
 
     /** JVM 속성으로 주소를 바꾼다(시험 서버용) — 클라이언트와 같은 이름(-Dkfcudp.signaling 등). */

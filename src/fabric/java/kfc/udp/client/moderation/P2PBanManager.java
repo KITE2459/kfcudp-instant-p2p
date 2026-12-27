@@ -83,7 +83,7 @@ import static net.minecraft.server.command.CommandManager.literal;
  * </ul>
  * 후자는 서버가 강제하는 게 아니라 각 클라이언트가 스스로 지키는 방식이라 완벽한
  * 보안 경계는 아니지만(악의적으로 이 모드를 고쳐 쓰면 무시할 수 있음), "서로 안
- * 보고 싶다"는 사회적 기능 목적에는 충분하다. IP 밴({@link #bannedIps})은 이
+ * 보고 싶다"는 사회적 기능 목적에는 충분하다. IP 밴은 이
  * 통합 대상이 아니다 — 방 목록 차단은 어디까지나 UUID(플레이어) 단위 취향이고,
  * IP 밴은 더 강한 별도의 수동 조치로 남겨둔다.
  */
@@ -639,13 +639,13 @@ public class P2PBanManager {
                         .executes(ctx -> executePardon(ctx.getSource(),
                                 StringArgumentType.getString(ctx, "player")))));
 
-        // pardon-ip <ip>
+        // pardon-ip <이름>
         dispatcher.register(literal("pardon-ip")
                 .requires(kfc.udp.server.Perm.of(requireAdminOrHost()))
-                .then(argument("ip", kfc.udp.server.Args.word())
+                .then(argument("target", kfc.udp.server.Args.word())
                         .suggests(BANNED_IPS_LIST)
                         .executes(ctx -> executePardonIp(ctx.getSource(),
-                                StringArgumentType.getString(ctx, "ip")))));
+                                StringArgumentType.getString(ctx, "target")))));
 
         // /kick 은 바닐라 것을 쓴다(선택자·사유, 방장은 바닐라가 보호). 바닐라는 권한 레벨 3 을 요구하므로 아래 forceRequirement 로 방장·우리 OP 에게 연다.
 

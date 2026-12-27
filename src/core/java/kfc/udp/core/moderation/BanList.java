@@ -40,21 +40,18 @@ public final class BanList {
     private static final Path BANNED_IPS     = CONFIG_DIR.resolve("banned-ips.json");
 
     private static final Map<String, JsonObject> bannedPlayers = new LinkedHashMap<>();
-    private static final Map<String, JsonObject> bannedIps     = new LinkedHashMap<>();
+    private static final Map<String, JsonObject> bannedIps     = new LinkedHashMap<>(); // 예전 방식: IP 로 건 밴
+    private static final Map<String, JsonObject> ipBannedPlayers = new LinkedHashMap<>(); // UUID → IP 밴(IP 는 서버가 안다)
 
     /**
      * 터널을 지나면 모든 조인자가 127.0.0.1 로 보이기 때문에
      * MC 가 보는 로컬 포트 → 실제 원격 IP 매핑을 QuicHost 가 등록해 준다.
      */
     public static final Map<Integer, String> tunnelPortToIp = new ConcurrentHashMap<>();
-    /** 로그인 시점에 확정된 UUID → 실제 원격 IP (ban-ip 명령에서 사용) */
-    public static final Map<UUID, String>    uuidToRealIp   = new ConcurrentHashMap<>();
     // 직결/중계 표시는 IP 가 아니라 <b>터널 포트</b>로 찾는다 — 중계 접속자는 전원이 우리 TURN 서버 주소로 보여서 IP 로는 구분이 안 되고(IP 밴 매핑도 일부러 안 한다),
     // 그러면 중계 접속자의 참여 메시지에 (중계 통신)이 안 붙었다. 값은 연결의 현재 상태를 읽는 함수라 2초 뒤 정정도 따라온다.
     public static final Map<Integer, java.util.function.Supplier<Boolean>> tunnelPortType = new ConcurrentHashMap<>();
     public static final Map<UUID, java.util.function.Supplier<Boolean>>     uuidToType     = new ConcurrentHashMap<>();
-    /** QuicHost가 QUIC 연결 성사 시 등록 — 실제 IP → 직결/중계 여부 (참여 메시지 접미사용) */
-    private static final Map<String, Boolean> connectionTypeByIp = new ConcurrentHashMap<>();
 
     // 재입장 도배 막기 — 나갔다 들어오기를 반복하면 "들어왔습니다/나갔습니다" 메시지가 모두에게 쌓이고 방장의 로그인 처리가 계속 돈다.
     // 누구에게나 같은 기준: 한 계정이 60초에 6번 넘게 로그인을 시도하면 2분 동안 로그인을 거절한다(거절된 시도도 센다 — 계속 두드리면 계속 막힌다).
@@ -94,11 +91,12 @@ public final class BanList {
         return names;
     }
 
-    /** 밴된 IP */
+    /** IP 밴 — 이름(지금 방식)과, 예전에 IP 로 걸어 둔 항목의 표식. 실제 IP 는 띄우지 않는다. */
     public static synchronized List<String> bannedIpList() {
-        List<String> tags = new ArrayList<>();
-        for (String ip : bannedIps.keySet()) tags.add(ipTag(ip)); // 자동완성에 실제 IP 를 띄우지 않는다 — 방장이 OP 에게 접속자 IP 를 보여 주는 셈이 된다
-        return tags;
+        List<String> out = new ArrayList<>();
+        for (JsonObject o : ipBannedPlayers.values()) out.add(o.get("name").getAsString());
+        for (String ip : bannedIps.keySet()) out.add(ipTag(ip));
+        return out;
     }
 
     /** 밴된 IP 의 짧은 표식(SHA-256 앞 4바이트 hex) — {@code /pardon-ip} 이 이 표식이나 실제 IP 를 받는다. */
@@ -131,7 +129,9 @@ public final class BanList {
         bannedPlayers.clear();
         bannedIps.clear();
         loadMap(BANNED_PLAYERS, bannedPlayers, "uuid");
+        ipBannedPlayers.clear();
         loadMap(BANNED_IPS,     bannedIps,     "ip");
+        loadMap(BANNED_IPS,     ipBannedPlayers, "uuid");
         banListVersion++;
     }
 
@@ -178,23 +178,64 @@ public final class BanList {
             banListVersion++;
             save(BANNED_PLAYERS, bannedPlayers);
         }
+        kfc.udp.core.HostBridge.aclChanged(); // 서버가 협상 전에 막는다 — 안 보내면 방을 다시 열 때까지 밴한 상대가 방장 주소를 받는다
         // 내가 지금 공개 방을 열고 있으면 새 밴 목록을 즉시 재공지 — 그래야 밴한
         // 상대에게 내 방이 곧장 안 보인다(재접속/코드 재생성을 기다리지 않고).
         kfc.udp.core.HostBridge.republishPublicRoomIfActive();
         kfc.udp.core.Core.env().hideChat(uuid, true); // 바닐라 "채팅에서 숨기기"도 같이
     }
 
-    public static void banIp(String ip, String reason) {
+    /**
+     * IP 밴은 <b>계정(UUID·이름)만</b> 적는다 — 방장은 상대 IP 를 받지도 저장하지도 않는다. 그 계정이 접속했던 IP 는 시그널링 서버가
+     * 해시로 기억해 막는다(acl 의 ipBanned, 서버 hostipban.go).
+     */
+    public static void banIpPlayer(String uuid, String name, String reason) {
         JsonObject o = new JsonObject();
-        o.addProperty("ip", ip);
+        o.addProperty("uuid", uuid);
+        o.addProperty("name", name);
         o.addProperty("created", FMT.format(Instant.now()));
         o.addProperty("source", "instant-p2p");
         o.addProperty("expires", "forever");
         o.addProperty("reason", reason != null ? reason : "Banned by operator.");
         synchronized (BanList.class) {
-            bannedIps.put(ip, o);
-            save(BANNED_IPS, bannedIps);
+            ipBannedPlayers.put(uuid, o);
+            saveIps();
         }
+        kfc.udp.core.HostBridge.aclChanged();
+        kfc.udp.core.HostBridge.republishPublicRoomIfActive();
+        kfc.udp.core.Core.env().hideChat(uuid, true);
+    }
+
+    public static synchronized boolean isIpBannedPlayer(String uuid) {
+        return ipBannedPlayers.containsKey(uuid);
+    }
+
+    public static synchronized String getIpBanPlayerReason(String uuid) {
+        return reasonOf(ipBannedPlayers.get(uuid));
+    }
+
+    public static boolean pardonIpPlayer(String name) {
+        List<String> removed = new ArrayList<>();
+        synchronized (BanList.class) {
+            ipBannedPlayers.entrySet().removeIf(e -> {
+                boolean match = e.getValue().get("name").getAsString().equalsIgnoreCase(name);
+                if (match) removed.add(e.getKey());
+                return match;
+            });
+            if (!removed.isEmpty()) saveIps();
+        }
+        if (removed.isEmpty()) return false;
+        kfc.udp.core.HostBridge.aclChanged();
+        kfc.udp.core.HostBridge.republishPublicRoomIfActive();
+        removed.forEach(uuid -> kfc.udp.core.Core.env().hideChat(uuid, false));
+        return true;
+    }
+
+    private static void saveIps() {
+        JsonArray arr = new JsonArray();
+        bannedIps.values().forEach(arr::add);       // 예전 방식(IP) — 새로 만들지 않고 해제만 된다
+        ipBannedPlayers.values().forEach(arr::add);
+        JsonFiles.writeAtomic(BANNED_IPS, arr);
     }
 
     public static void pardonPlayer(String name) {
@@ -213,6 +254,7 @@ public final class BanList {
             }
         }
         if (removedUuids.isEmpty()) return;
+        kfc.udp.core.HostBridge.aclChanged();
         kfc.udp.core.HostBridge.republishPublicRoomIfActive();
         removedUuids.forEach(uuid -> kfc.udp.core.Core.env().hideChat(uuid, false)); // 바닐라 숨기기도 같이 해제
     }
@@ -224,9 +266,15 @@ public final class BanList {
     public static String aclJson() {
         JsonObject o = new JsonObject();
         JsonArray banned = new JsonArray();
+        JsonArray ipBanned = new JsonArray();
         synchronized (BanList.class) {
             for (String u : bannedPlayers.keySet()) banned.add(u.replace("-", ""));
+            for (String u : ipBannedPlayers.keySet()) {
+                banned.add(u.replace("-", "")); // ipBanned 를 모르는 서버에서도 그 계정은 막힌다
+                ipBanned.add(u.replace("-", ""));
+            }
         }
+        o.add("ipBanned", ipBanned);
         o.add("banned", banned);
         java.util.List<String> allow = WhiteList.allowListOrNull();
         if (allow == null) {
@@ -285,7 +333,8 @@ public final class BanList {
      * 방마다 솔트가 달라 다른 방 목록과 대조해 같은 사람을 추적할 수도 없다. 단, 특정 UUID를 이미
      * 알면 "이 방장이 그 사람을 차단했나"는 확인된다 — 받는 쪽이 스스로 확인하는 구조상 불가피하다. */
     public static synchronized String encodeBannedPlayerHashes(String roomCode) {
-        return String.join(",", bannedPlayers.keySet().stream().map(uuid -> banHash(roomCode, uuid)).toList());
+        return String.join(",", java.util.stream.Stream.concat(bannedPlayers.keySet().stream(), ipBannedPlayers.keySet().stream())
+                .distinct().map(uuid -> banHash(roomCode, uuid)).toList());
     }
 
     /** 다른 방장의 payload에서 온 해시 목록에 내가 있는지 — "그 방장이 나를 밴했는지" 확인용. */
@@ -379,24 +428,10 @@ public final class BanList {
         return isa.getAddress() != null ? isa.getAddress().getHostAddress() : null;
     }
 
-    /** 로그인 시 기록해 둔 실제 IP (없으면 null) */
-    public static String realIpOf(UUID uuid) {
-        return uuidToRealIp.get(uuid);
-    }
-
-    public static void registerConnectionType(String realIp, boolean usesRelay) {
-        if (realIp != null) connectionTypeByIp.put(realIp, usesRelay);
-    }
-
     /** 참여 메시지에 (직결 통신)/(중계 통신) 접미사를 붙일 때 사용. null이면 QUIC 터널이 아니거나 아직 모름. */
     public static Boolean connectionTypeOf(UUID uuid) {
         java.util.function.Supplier<Boolean> type = uuidToType.get(uuid);
-        if (type != null) {
-            Boolean b = type.get();
-            if (b != null) return b;
-        }
-        String ip = realIpOf(uuid);
-        return ip != null ? connectionTypeByIp.get(ip) : null;
+        return type != null ? type.get() : null;
     }
 
     public static void setRoomMaxPlayers(int max) {

@@ -18,6 +18,32 @@ class BanListTest {
         BanList.load(); // 파일에서 읽는다 — 이전 시험이 남긴 밴은 지운다
         for (BanList.BannedEntry e : BanList.listBannedPlayers()) BanList.pardonPlayerByUuid(e.uuid());
         BanList.pardonIp("203.0.113.9");
+        BanList.pardonIpPlayer("Alice");
+    }
+
+    /** 예전 버전이 남긴 IP 밴 파일 — 이제 모드는 이런 항목을 만들지 않는다. */
+    static void legacyIpBan(String ip) {
+        try {
+            java.nio.file.Path f = java.nio.file.Path.of("config", "instant-p2p", "banned-ips.json");
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, "[{\"ip\":\"" + ip + "\",\"reason\":\"r\"}]");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        BanList.load();
+    }
+
+    @Test
+    void IP_밴은_계정만_적고_서버_acl_로_보낸다() {
+        BanList.banIpPlayer(U1, "Alice", "x");
+        BanList.load();
+        assertTrue(BanList.isIpBannedPlayer(U1));
+        assertTrue(BanList.bannedIpList().contains("Alice"));
+        var acl = com.google.gson.JsonParser.parseString(BanList.aclJson()).getAsJsonObject();
+        assertTrue(acl.getAsJsonArray("ipBanned").toString().contains(U1.replace("-", "")));
+        assertTrue(acl.getAsJsonArray("banned").toString().contains(U1.replace("-", "")));
+        assertTrue(BanList.pardonIpPlayer("alice"));
+        assertFalse(BanList.isIpBannedPlayer(U1));
     }
 
     @Test
@@ -57,8 +83,8 @@ class BanListTest {
     }
 
     @Test
-    void IP_밴은_실제_IP로_찾고_표식으로_해제한다() {
-        BanList.banIp("203.0.113.9", "사유");
+    void 예전_IP_밴은_계속_적용되고_표식으로_해제한다() {
+        legacyIpBan("203.0.113.9");
         assertTrue(BanList.isIpBanned("203.0.113.9"));
         assertFalse(BanList.isIpBanned("203.0.113.10"));
         String tag = BanList.ipTag("203.0.113.9");

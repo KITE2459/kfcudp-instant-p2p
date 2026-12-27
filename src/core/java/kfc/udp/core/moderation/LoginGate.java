@@ -42,8 +42,6 @@ public final class LoginGate {
         // 방장(싱글플레이 오너)은 어떤 경우에도 막지 않는다
         if (room.isHost(id, name)) return null;
 
-        String realIp = resolveRealIp(address);
-        if (realIp != null) uuidToRealIp.put(id, realIp);
         if (address instanceof InetSocketAddress isa) { // 이 접속자의 통신 방식 — 터널 포트로 찾는다
             Supplier<Boolean> type = tunnelPortType.get(isa.getPort());
             if (type != null) uuidToType.put(id, type);
@@ -66,6 +64,11 @@ public final class LoginGate {
             LOG.info("[instant-p2p] login refused (not whitelisted): {}", name);
             return Refusal.plain("instant-p2p.msg.not_whitelisted");
         }
+        if (isIpBannedPlayer(uuid)) {
+            LOG.info("[instant-p2p] login refused (ip banned): {}", name);
+            return Refusal.of("msg.login_ip_banned", "§cYour IP is banned: %s", getIpBanPlayerReason(uuid));
+        }
+        String realIp = resolveRealIp(address); // 예전에 IP 로 걸어 둔 밴만 여기서 본다(직결 접속자만 안다)
         if (realIp != null && isIpBanned(realIp)) {
             LOG.info("[instant-p2p] login refused (ip banned): {}", name);
             return Refusal.of("msg.login_ip_banned", "§cYour IP is banned: %s", getIpBanReason(realIp));

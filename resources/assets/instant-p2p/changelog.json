@@ -4,6 +4,8 @@
       "version": "1.11",
       "date": "",
       "ko": [
+        "**IP 밴(`ban-ip`)을 이름으로 겁니다.** 방장은 상대 IP 를 받지도 저장하지도 않고, 중계 서버가 대신 막습니다. 중계(Relay) 접속자와 지금 접속해 있지 않은 사람도 밴할 수 있습니다.",
+        "**`/ban` 이 방을 다시 열기 전까지 중계 서버에 전해지지 않던 문제**를 고쳤습니다.",
         "**NeoForge 클라이언트가 Paper 서버에 접속할 때 \"네트워크 프로토콜 오류\"로 끊기던 문제**를 고쳤습니다.",
         "**방 목록이 내가 지정한 스트리머 채널, 태그 순서로 묶여 보입니다.** 태그·채널이 없는 방은 늘 맨 아래에 있습니다. 방장은 \"이 채널을 지정한 사람에게만 보이기\"를 켤 수 있습니다(초대 코드로는 누구나 입장).",
         "**서버사이드의 정품 로그인(`p2p login`)을 설정 없이 바로 쓸 수 있습니다.** (Mojang 승인 완료)",
@@ -13,6 +15,8 @@
         "서버사이드 플러그인(Paper)의 버전 표기를 점검하는 검사를 빌드에 넣었습니다(1.10 플러그인이 버전을 1.1로 알려 공방이 안 뜨던 문제의 재발 방지)."
       ],
       "en": [
+        "**IP bans (`ban-ip`) now take a name.** The host never receives or stores anyone's IP; the signaling server blocks it instead. Relay players and players who are not online can be banned too.",
+        "Fixed **`/ban` not reaching the signaling server** until the room was reopened.",
         "Fixed **NeoForge** clients being disconnected with \"Network Protocol Error\" when joining a Paper server.",
         "**The room list is now grouped by your streamer channels, then your tags.** Rooms with no tag or channel always stay at the bottom. Hosts can turn on \"Only list for people who picked these channels\" (the invite code still works for anyone).",
         "**Server-side account login (`p2p login`) now works out of the box**, with no app ID to set up (approved by Mojang).",

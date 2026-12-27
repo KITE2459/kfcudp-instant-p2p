@@ -34,9 +34,9 @@ class ServerConfigTest {
     @Test
     void 디스코드_인증자만은_끈_값도_보낸다() {
         ServerConfig c = new ServerConfig();
-        assertEquals("{\"banned\":[],\"allow\":null,\"discordOnly\":false}", c.aclJson());
+        assertEquals("{\"banned\":[],\"ipBanned\":[],\"allow\":null,\"discordOnly\":false}", c.aclJson(java.util.List.of()));
         c.discordOnly = true;
-        assertEquals("{\"banned\":[],\"allow\":null,\"discordOnly\":true}", c.aclJson());
+        assertEquals("{\"banned\":[],\"ipBanned\":[],\"allow\":null,\"discordOnly\":true}", c.aclJson(java.util.List.of()));
     }
 
     @Test

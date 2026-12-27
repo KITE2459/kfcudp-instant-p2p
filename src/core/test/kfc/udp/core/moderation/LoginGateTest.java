@@ -31,6 +31,7 @@ class LoginGateTest {
         BanList.load();
         for (BanList.BannedEntry e : BanList.listBannedPlayers()) BanList.pardonPlayerByUuid(e.uuid());
         BanList.pardonIp("203.0.113.8");
+        BanList.pardonIpPlayer("Bob");
         BanList.setRoomMaxPlayers(0);
         BanList.unregisterTunnelPort(40123);
     }
@@ -69,10 +70,17 @@ class LoginGateTest {
     }
 
     @Test
-    void 터널_포트의_실제_IP로_IP_밴을_본다() {
+    void 터널_포트의_실제_IP로_예전_IP_밴을_본다() {
         BanList.registerTunnelPort(40123, "203.0.113.8");
-        BanList.banIp("203.0.113.8", "y");
+        BanListTest.legacyIpBan("203.0.113.8");
         assertEquals("msg.login_ip_banned", check(UUID.randomUUID()).key());
+    }
+
+    @Test
+    void IP_밴한_계정은_거절한다() {
+        UUID id = UUID.randomUUID();
+        BanList.banIpPlayer(id.toString(), "Bob", "y");
+        assertEquals("msg.login_ip_banned", check(id).key());
     }
 
     @Test

@@ -815,7 +815,6 @@ public final class QuicHost {
                 QuicIce agent = ice;
                 boolean relayed = isRelayAddress(peerIp)
                         || (agent != null && agent.sendsViaRelayTo(peerAddr));
-                hooks.registerConnectionType(peerIp, relayed);
                 connRelay.put(conn, relayed);
                 dropIfGone(conn);
 
@@ -828,7 +827,6 @@ public final class QuicHost {
                         QuicIce a2 = ice;
                         if (a2 != null && a2.sendsViaRelayTo(peerAddr)) {
                             LOG.debug("[quic-host] 통신방식 정정: 직결 → 중계");
-                            hooks.registerConnectionType(peerIp, true);
                             connRelay.put(conn, true);
                             dropIfGone(conn);
                             String sid = connSid.get(conn);
