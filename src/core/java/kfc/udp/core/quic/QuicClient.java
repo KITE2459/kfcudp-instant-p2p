@@ -71,6 +71,9 @@ public final class QuicClient {
     private static final long CLOSE_AFTER_MS = 2_000;
     /** 2차(중계 허용) 한도 — 예전 구현과 같은 30초. */
     private static final long RELAY_ATTEMPT_MS = 15_000;
+
+    /** 위 시간 중 방장 relay 주소로 직접 보내 보는 몫 — 되는 망이면 한 왕복에 끝난다. 나머지는 내 allocation 을 거쳐 시도한다. */
+    private static final long RAW_RELAY_MS = 3_000;
     /** 페어 세션을 열어 둘 시간의 기준 — 두 단계가 다 끝날 때까지 트리클을 받아야 한다. */
     private static final long PUNCH_MS = DIRECT_ATTEMPT_MS + RELAY_ATTEMPT_MS;
     /**
@@ -499,7 +502,14 @@ public final class QuicClient {
                     }
                 }
             }
-            picked = agent.punch(RELAY_ATTEMPT_MS, true);
+            // 먼저 방장의 relay 주소로 그냥 보내 본다(중계 1번). 답이 없으면 내 망에서 그 길이 막힌 것이니(VPN·방화벽·대칭 NAT)
+            // 내 allocation 을 거쳐 방장 relay 로 보낸다 — 자리를 잡기만 하고 안 거치면 17초 뒤에 실패할 뿐이었다.
+            boolean canDetour = !viaRelay && agent.hasTurn();
+            picked = agent.punch(canDetour ? RAW_RELAY_MS : RELAY_ATTEMPT_MS, true);
+            if (picked == null && canDetour) {
+                LOG.info("[quic-client] 방장 중계 주소로 직접 보내서는 {}ms 안에 답이 없다 — 내 중계 자리를 거쳐 다시 시도", RAW_RELAY_MS);
+                picked = agent.punchViaOwnRelay(RELAY_ATTEMPT_MS - RAW_RELAY_MS, true);
+            }
             if (picked == null) LOG.info("[quic-client] 2차(중계 허용) {}ms 안에도 안 됨 (상대 후보 {}, 중계 계정 {})", RELAY_ATTEMPT_MS, agent.remoteSummary(), turnUrl != null ? "있음" : "없음");
         }
 

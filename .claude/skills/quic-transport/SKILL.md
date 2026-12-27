@@ -28,6 +28,9 @@ description: Use when reading or changing src/core/.../core/quic/ or src/fabric/
   **IPs are exchanged only for Direct (2026-12-27):** if either side forces relay, **both** use their own TURN allocation
   (relay↔relay) and only relay candidates cross. The host treats `relay=1` on join like its own setting; the joiner sends
   no candidate until the host's first one arrives (host sends host → srflx → relay, so a relay first means relay-only).
+  In phase 2 (auto mode) the joiner sends raw to the
+  host's relay for 3s (`RAW_RELAY_MS`), then goes through its **own** allocation (`punchViaOwnRelay`) — allocating without
+  routing through it left VPN/firewalled joiners failing after 17s.
   Do not send joiner candidates on connect again. Needs coturn without `multiplex-peer`. Connection type
   shown to players is "relay if *either* side goes through TURN", rechecked 2s later.
   The socket buffers are raised to 4MB — the OS default (64KB) dropped packets under chunk bursts.

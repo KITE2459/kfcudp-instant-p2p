@@ -710,6 +710,11 @@ final class QuicIce {
         return null;
     }
 
+    /** 내 allocation 을 거쳐 상대의 relay 주소로만 뚫는다(relay→relay) — 내 망에서 상대에게 직접 보내는 길이 막혔을 때. NAT 종류와 상관없이 된다. */
+    Candidate punchViaOwnRelay(long timeoutMs, boolean ownLoop) {
+        return punch(() -> remote.stream().filter(c -> "relay".equals(c.type())).toList(), timeoutMs, ownLoop, true);
+    }
+
     /**
      * STUN 체크에 응답한 후보를 선호 순서로 전부 돌려준다.
      * <p>
