@@ -24,7 +24,11 @@ description: Use when reading or changing src/core/.../core/quic/ or src/fabric/
   kwik via `socketFactory`/`withSocket`). It intercepts STUN (RFC 7983 first-byte demux) and TURN framing so
   kwik only ever sees QUIC. Connection order is ported from the old WebRTC code: **phase 1 = direct
   candidates only for 2s** (relay candidates excluded, otherwise TURN wins the race over hole punching),
-  **phase 2 = relay allowed for 15s (`QuicClient.RELAY_ATTEMPT_MS`)**; phase 1 is skipped if *either* side forces relay. Connection type
+  **phase 2 = relay allowed for 15s (`QuicClient.RELAY_ATTEMPT_MS`)**; phase 1 is skipped if *either* side forces relay.
+  **IPs are exchanged only for Direct (2026-12-27):** if either side forces relay, **both** use their own TURN allocation
+  (relay↔relay) and only relay candidates cross. The host treats `relay=1` on join like its own setting; the joiner sends
+  no candidate until the host's first one arrives (host sends host → srflx → relay, so a relay first means relay-only).
+  Do not send joiner candidates on connect again. Needs coturn without `multiplex-peer`. Connection type
   shown to players is "relay if *either* side goes through TURN", rechecked 2s later.
   The socket buffers are raised to 4MB — the OS default (64KB) dropped packets under chunk bursts.
   **Path recovery (1.4.1, libwebrtc-style):** kwik only ever sends to the address a connection started on

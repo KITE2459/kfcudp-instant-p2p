@@ -659,19 +659,13 @@ public final class QuicHost {
         if (agent == null) return;
         // 「중계 통신 강제」를 이 접속자를 맞이하는 지금 읽는다 — 방을 연 뒤 체크박스를 켜도
         // 다음 접속자부터 먹어야 한다(HostHooks.relayOnlyNow 주석).
-        //
-        // 접속자가 켜 놓은 것과 내가 켠 것은 <b>역할이 다르다</b>:
-        //  - 내가 켰으면 내 트래픽이 내 allocation 을 거쳐야 한다(= relayNow, 내 IP 를 숨긴다).
-        //  - 접속자가 켰으면 내 트래픽은 그대로 보내도 되고, 대신 <b>내 host 후보를 알리지 않는다</b>
-        //    (사설 IP 는 상대의 allocation 에서 절대 닿을 수 없어 헛된 왕복만 된다).
-        // 둘을 OR 로 묶어 방장까지 중계로 밀었더니 relay→relay 2홉이 되어 오히려 느려졌다
-        // (실측 622ms → 7878ms). 그래서 분리한다.
-        final boolean relayNow = hooks.relayOnlyNow();
-        List<QuicIce.Candidate> mine = QuicIce.advertised(agent.withCurrentRelay(candidates), relayNow, clientRelayForced);
+        // 접속자가 켰어도 똑같이 중계로만 답한다 — IP 는 직결할 때만 주고받는다(접속자가 중계면 내 주소도 주지 않는다).
+        final boolean relayNow = hooks.relayOnlyNow() || clientRelayForced;
+        List<QuicIce.Candidate> mine = QuicIce.advertised(agent.withCurrentRelay(candidates), relayNow);
         if (mine.isEmpty()) {
             // 중계 강제인데 relay 후보가 없다(중계 계정을 못 받음 — 정품 인증 안 된 계정 등). 실주소를 대신
             // 내놓을 수는 없으니 접속자에게 바로 알린다. 예전엔 후보 0개로 접속자가 30초를 기다리다 실패했다.
-            LOG.warn("[quic-host] 중계 통신 강제인데 중계 서버를 못 쓴다(중계 계정 없음) — sid={} 를 받을 수 없다", sid);
+            LOG.warn("[quic-host] 중계가 필요한데 중계 서버를 못 쓴다(중계 계정 없음) — sid={} 를 받을 수 없다", sid);
             send(sid, SignalingMsg.description(MSG_NO_RELAY, ""));
             return;
         }

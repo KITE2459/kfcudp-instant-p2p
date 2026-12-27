@@ -441,16 +441,28 @@ public final class QuicClient {
     private QuicClientConnection connectWith(QuicIce agent) throws Exception {
         // 단계별 소요를 남긴다 — "접속이 느리다" 를 추측이 아니라 숫자로 좁히려면 이게 필요하다.
         long t0 = System.currentTimeMillis();
-        // 중계 강제일 때만 접속자도 allocation 을 잡는다 — 그래야 방장에게 내 IP 대신 coturn
-        // 주소만 알려줄 수 있다. 평소엔 방장의 relay 후보로 보내면 되므로 잡지 않는다(coturn 쿼터 절약).
+        // 중계 강제면 접속자도 allocation 을 잡는다 — 방장에게 내 IP 대신 coturn 주소만 알려준다.
         if (relayOnly) agent.enableTurn(turnUrl, turnUser, turnPass);
-        // 중계 강제면 relay 후보만 알린다 — 그게 "내 IP 를 숨긴다" 의 실제 내용이다.
-        // 방장이 중계를 쓰는지는 후보를 받아 봐야 알므로, 알리는 시점엔 모른다(false).
-        // 우리가 강제면 어차피 relay 후보만 나간다.
-        List<QuicIce.Candidate> mine = QuicIce.advertised(agent.gather(), relayOnly, false);
+        List<QuicIce.Candidate> gathered = agent.gather();
 
         long tGather = System.currentTimeMillis();
-        String expectedFp = exchange(agent, mine);
+        String expectedFp = exchange(agent);
+        // IP 는 직결할 때만 주고받는다: 방장의 후보를 보기 전에는 내 후보를 보내지 않는다. 방장은 host → srflx → relay 순으로 보내므로
+        // 첫 후보가 relay 면 방장이 중계 전용이다 — 그러면 나도 중계로만 간다(중계 2번).
+        boolean viaRelay = relayOnly || agent.awaitFirstRemoteIsRelay(PEER_WAIT_MS);
+        if (viaRelay && !relayOnly) {
+            agent.enableTurn(turnUrl, turnUser, turnPass);
+            gathered = agent.gather();
+        }
+        if (viaRelay) agent.forceRelay();
+        List<QuicIce.Candidate> mine = QuicIce.advertised(gathered, viaRelay);
+        if (mine.isEmpty()) {
+            throw new IOException("중계 연결이 필요한데 중계 서버를 쓸 수 없습니다 (정품 인증 상태를 확인하세요)");
+        }
+        WebSocketClient pairNow = pairSession;
+        if (pairNow != null) {
+            for (QuicIce.Candidate c : mine) pairNow.send(SignalingMsg.candidate(c.line(), "0"));
+        }
         long tExchange = System.currentTimeMillis();
 
         // ── 2단계 시도. 예전 WebRTC 구현의 순서를 그대로 옮겼다.
@@ -464,9 +476,8 @@ public final class QuicClient {
         // 2초를 그냥 버리는 셈이다("중계를 켜면 접속이 더 늘어진다"의 원인).
         //
         // ownLoop=true — connect 전이라 kwik이 아직 소켓을 읽지 않는다.
-        boolean skipDirect = relayOnly || agent.peerIsRelayOnly();
         QuicIce.Candidate picked = null;
-        if (!skipDirect) {
+        if (!viaRelay) {
             picked = agent.punchDirectOnly(DIRECT_ATTEMPT_MS, true);
             if (picked == null) LOG.info("[quic-client] 1차 직결 {}ms 안에 안 됨 (상대 후보 {}) — 중계 포함으로 넘어간다", DIRECT_ATTEMPT_MS, agent.remoteSummary());
         }
@@ -475,7 +486,7 @@ public final class QuicClient {
             // VPN·대칭 NAT 뒤 접속자는 광고한 후보와 실제 출처가 달라 방장이 권한을 못 걸고, 그래서
             // 방장의 relay 후보로도 못 간다 — 우리가 allocation 을 잡으면 나가는 방향만 쓰므로 그
             // 문제가 사라진다(보고: "중계 강제를 끄고 들어가니 서버 연결 실패").
-            if (!relayOnly && turnUrl != null) {
+            if (!viaRelay && turnUrl != null) {
                 // 1차에서 돌던 수신 루프를 먼저 멈춘다. allocate 는 응답을 직접 읽는데, 루프가 살아
                 // 있으면 그 응답을 가로채 버려서 "allocate 무응답"이 났다 — 즉 자동 모드에서 직결이
                 // 안 될 때 중계로 넘어가는 길이 통째로 막혀 있었다. punch 가 루프를 다시 켠다.
@@ -483,7 +494,7 @@ public final class QuicClient {
                 agent.enableTurn(turnUrl, turnUser, turnPass);
                 WebSocketClient ps = pairSession;
                 if (ps != null) {
-                    for (QuicIce.Candidate c : QuicIce.advertised(agent.gather(), true, false)) {
+                    for (QuicIce.Candidate c : QuicIce.advertised(agent.gather(), true)) {
                         ps.send(SignalingMsg.candidate(c.line(), "0"));
                     }
                 }
@@ -494,10 +505,8 @@ public final class QuicClient {
 
         if (picked == null) {
             agent.close();
-            // 중계 강제인데 못 뚫었으면 원인이 거의 정해져 있다 — 상대도 중계 강제라 양쪽 relay
-            // 후보만 오간 경우다. coturn 의 multiplex-peer 가 그 조합을 막는다(TurnAllocation 주석).
-            throw new IOException(relayOnly
-                    ? "중계 경로를 열지 못했습니다 (상대도 중계 강제면 현재 서버 설정에서는 불가)"
+            throw new IOException(viaRelay
+                    ? "중계 경로를 열지 못했습니다"
                     : "경로를 뚫지 못했습니다 (양쪽이 대칭 NAT면 중계 통신 강제를 켜보세요)");
         }
         // 여기서 반드시 손을 떼야 한다. 우리 루프와 kwik 루프가 같이 돌면 패킷을 서로 훔쳐간다.
@@ -592,14 +601,14 @@ public final class QuicClient {
     }
 
     /**
-     * 랑데부 서버를 통해 방장의 지문을 받고 후보를 주고받는다(서버 rendezvous.go).
+     * 랑데부 서버를 통해 방장의 지문과 후보를 받는다(내 후보는 부른 쪽이 방장 것을 본 뒤에 보낸다)(서버 rendezvous.go).
      * 서버가 이 연결을 방장에게만 이어 주므로, 여기로 오는 지문·후보는 방장이 보낸 것뿐이다 —
      * 예전 페어 세션처럼 제3자가 가짜 지문을 먼저 넣을 수 없다.
      * 연결은 {@code punch()} 가 끝날 때까지 열어 둔다 — 트리클로 늦게 오는 후보도 받아야 한다.
      *
      * @return 방장 인증서 지문
      */
-    private String exchange(QuicIce agent, List<QuicIce.Candidate> mine) throws Exception {
+    private String exchange(QuicIce agent) throws Exception {
         CompletableFuture<String> hostFp = new CompletableFuture<>();
 
         java.util.concurrent.atomic.AtomicInteger hostCandidates = new java.util.concurrent.atomic.AtomicInteger();
@@ -608,10 +617,7 @@ public final class QuicClient {
                 signalingUrl + "/rv/" + roomId + "/join?relay=" + (relayOnly ? 1 : 0)
                         + (authToken != null ? "&token=" + java.net.URLEncoder.encode(authToken, java.nio.charset.StandardCharsets.UTF_8) : "")
                         + (info.isEmpty() ? "" : "&" + info)) {
-            // 서버가 방장에게 join 을 먼저 알린 뒤 우리 메시지를 넘기므로 바로 보내도 된다.
-            @Override public void onConnected() {
-                for (QuicIce.Candidate c : mine) send(SignalingMsg.candidate(c.line(), "0"));
-            }
+            @Override public void onConnected() {} // 후보는 방장 것을 본 뒤에 보낸다(connectWith)
 
             @Override public void onMessage(String type, String json) {
                 String error = SignalingMsg.field(json, "error");

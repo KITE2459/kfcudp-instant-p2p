@@ -182,13 +182,12 @@ final class QuicIce {
      * 이러면 내 트래픽이 전부 내 allocation 을 거쳐 나가므로 상대는 coturn 주소만 보게 된다 —
      * 「중계 통신 강제」 체크박스의 "내 IP를 숨깁니다" 가 이걸 말한다.
      * <p>
-     * <b>상대의 relay 후보까지 쓰려고 하면 안 된다</b> — coturn 은 자기 relayed 주소를 peer 로
-     * 등록하는 요청을 400 으로 거부한다(중계 루프 방지). 즉 relay→relay 경로는 존재하지 않는다.
+     * 한쪽이 중계면 상대도 중계로 온다(relay→relay) — coturn 에 {@code multiplex-peer} 가 있으면 이 조합이 400 으로 막힌다.
      * <p>
      * 값은 {@link QuicBridge} 가 {@code P2PConfig.isRelayOnly()}(= GUI 체크박스, 설정 파일에 저장)에서
      * 넣어 준다. 여기서 직접 읽지 않는 건 이 클래스가 게임 밖에서도 돌아야 하기 때문이다.
      */
-    private final boolean relayOnly;
+    private volatile boolean relayOnly;
 
     /** @param stunUrl {@code stun:HOST:PORT}. P2PConfig 를 직접 읽지 않는 건 이 클래스가
      *                 게임 밖(독립 하니스)에서도 돌아야 하기 때문이다 — P2PConfig 는 정적
@@ -224,6 +223,9 @@ final class QuicIce {
 
     DatagramSocket socket() { return socket; }
     boolean isRelayOnly() { return relayOnly; }
+
+    /** 상대가 중계 전용인 걸 알게 된 접속자 — 이후로는 allocation 을 거치지 않는 패킷을 내보내지 않는다. */
+    void forceRelay() { relayOnly = true; }
     /** 홀펀칭 체크의 왕복 시간(ms) — QUIC 의 initialRtt 로 넘긴다. 못 재면 0. */
     long lastRttMs() { return rttMs; }
     int localPort() { return socket.getLocalPort(); }
@@ -357,24 +359,13 @@ final class QuicIce {
     /**
      * 상대에게 알릴 후보만 골라낸다. <b>수집은 항상 전부 해 두고 알릴 때 거른다</b> — 방장이 방을
      * 연 뒤 「중계 통신 강제」를 켜거나 끄면 그때그때 반영돼야 하기 때문이다(수집 단계에서 버리면
-     * 다시 켤 때 host/srflx 가 없어서 직결로 돌아갈 수 없다).
+     * 다시 켤 때 host/srflx 가 없어서 직결로 돌아갈 수 없다). 중계면 relay 후보만 — 내 IP 를 내놓지 않는다.
      */
-    static List<Candidate> advertised(List<Candidate> all, boolean relayOnly, boolean peerUsesRelay) {
-        if (relayOnly) {
-            // 내 IP 를 숨기는 게 목적이니 relay 후보만 내놓는다.
-            List<Candidate> out = new ArrayList<>();
-            for (Candidate c : all) if ("relay".equals(c.type())) out.add(c);
-            return out;
-        }
-        if (peerUsesRelay) {
-            // 상대가 자기 allocation 밖으로만 보내면 내 host 후보(사설 IP)로는 절대 닿을 수 없다 —
-            // coturn 이 site-local peer 를 거부하기 때문이다. 알려주면 상대가 헛된 왕복만 쓴다.
-            // srflx·relay 는 남긴다: srflx 로 붙으면 중계 한 홉으로 끝나고, relay 는 최후 수단이다.
-            List<Candidate> out = new ArrayList<>();
-            for (Candidate c : all) if (!"host".equals(c.type())) out.add(c);
-            return out;
-        }
-        return all;
+    static List<Candidate> advertised(List<Candidate> all, boolean relayOnly) {
+        if (!relayOnly) return all;
+        List<Candidate> out = new ArrayList<>();
+        for (Candidate c : all) if ("relay".equals(c.type())) out.add(c);
+        return out;
     }
 
     /**
@@ -624,6 +615,23 @@ final class QuicIce {
             }
         }
         return "host " + host + " / srflx " + srflx + " / relay " + relay;
+    }
+
+    /** 상대의 첫 후보가 오기를 기다려 중계 전용인지 본다. 끝내 안 오면 연결할 수 없으므로 실패 — 모른 채 내 주소를 내놓지 않는다. */
+    boolean awaitFirstRemoteIsRelay(long timeoutMs) throws java.io.IOException {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (remote.isEmpty()) {
+            if (closed.get() || System.currentTimeMillis() >= deadline) {
+                throw new java.io.IOException(kfc.udp.core.Core.env().t("err.host_silent"));
+            }
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new java.io.IOException("interrupted");
+            }
+        }
+        return peerIsRelayOnly();
     }
 
     /** 상대가 relay 후보만 내놨는지 — 그러면 저쪽이 중계 강제라 1차(직결)는 해 볼 의미가 없다. */
