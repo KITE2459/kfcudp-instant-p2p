@@ -69,7 +69,7 @@ public final class Ranks {
      * 방송인(등급 1)의 이 방 안 권한 조건: 방송 허용 + 방장이 건 스트리머 채널이 이 방송인의 채널 이름과 같다. 이름은 서버가 서명한 값이라 본인이 말한 값이 아니다.
      */
     public static boolean streamerEntitled(UUID id) {
-        return GuestRoom.isBroadcastAllowedHere() && P2PConfig.streamerListHas(GuestRoom.roomStreamerChannelHere(), Roles.streamerName(id));
+        return GuestRoom.isBroadcastAllowedHere() && Roles.isNamedIn(id, GuestRoom.roomStreamerChannelHere());
     }
 
     /** 지금 방에서 실제로 먹히는 등급 — 방장은 최상위, 권한 조건이 안 되는 방송인은 0. 화면 표시용이고 실제 차단은 방장이 다시 판정한다. */

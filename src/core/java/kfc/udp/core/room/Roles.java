@@ -103,6 +103,29 @@ public final class Roles {
         return loaded;
     }
 
+    /** 채널 이름의 해시(방송인 UUID → 값). 서버는 남의 이름을 주지 않고 이것만 준다. */
+    private static volatile java.util.Map<UUID, String> streamerNameKeys = java.util.Map.of();
+
+    /** 서버 streamerNameHash 와 같아야 한다. */
+    static String nameKey(String channelName) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(
+                    ("ip2p-streamer:" + P2PConfig.streamerKey(P2PConfig.cleanStreamerChannel(channelName)))
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 쉼표로 이어 둔 스트리머 채널 목록에 이 방송인의 채널 이름이 있는지. */
+    public static boolean isNamedIn(UUID id, String csv) {
+        String key = id == null || csv == null ? null : streamerNameKeys.get(id);
+        if (key == null) return false;
+        for (String part : csv.split(",")) if (key.equals(nameKey(part))) return true;
+        return false;
+    }
+
+    /** 내 채널 이름 — 서버는 본인 것만 준다(남의 UUID 는 null). */
     public static String streamerName(UUID id) {
         return id == null ? null : streamerNames.get(id);
     }
@@ -110,10 +133,7 @@ public final class Roles {
     /** 이 치지직 채널 이름이 서버가 서명한 방송인 목록에 있는지 — 방 목록에서 방장이 적은 허용 스트리머 이름이
      * 실제 연동된 채널인지(인증) 이름만 적은 것인지(미인증) 보여 줄 때 쓴다. 목록을 받기 전이면 false. */
     public static boolean isLinkedStreamerChannel(String channelName) {
-        for (String name : streamerNames.values()) {
-            if (P2PConfig.sameStreamerChannel(name, channelName)) return true;
-        }
-        return false;
+        return streamerNameKeys.containsValue(nameKey(channelName));
     }
 
     /** instant-p2p 방을 열거나(QuicBridge.startHost) 들어갈 때(QuicBridge.start), 그리고 방 목록 화면을 열 때
@@ -146,10 +166,16 @@ public final class Roles {
         return f.copy().completeOnTimeout(false, timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
+    /** 토큰을 실어야 내 채널 이름이 온다. 정품 확인이 안 되면 토큰 없이 받는다. */
+    private static String rolesUrl() {
+        kfc.udp.core.signaling.MojangAuth.ensureToken();
+        return kfc.udp.core.signaling.MojangAuth.withToken(P2PConfig.SIGNALING_HTTP_URL + "/api/v1/roles");
+    }
+
     /** @return 목록이 실제로 바뀌었으면 true(실패·무변화는 false). */
     private static boolean refreshNow() {
         try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(P2PConfig.SIGNALING_HTTP_URL + "/api/v1/roles"))
+            HttpRequest req = HttpRequest.newBuilder(URI.create(rolesUrl()))
                     .timeout(HTTP_TIMEOUT)
                     .GET()
                     .build();
@@ -184,12 +210,23 @@ public final class Roles {
         Set<UUID> newSupporter = parseUuids(o, "supporter");
         Set<UUID> newStreamer = parseUuids(o, "streamer");
         java.util.Map<UUID, String> newNames = parseNames(o);
-        boolean changed = !newDev.equals(dev) || !newSupporter.equals(supporter) || !newStreamer.equals(streamer)
+        java.util.Map<UUID, String> newKeys = new java.util.HashMap<>();
+        if (o.has("streamerNameKeys") && o.get("streamerNameKeys").isJsonObject()) {
+            for (var e : o.getAsJsonObject("streamerNameKeys").entrySet()) {
+                try {
+                    newKeys.put(UUID.fromString(e.getKey()), e.getValue().getAsString());
+                } catch (Exception ignored) {
+                    // 잘못된 한 줄 때문에 나머지를 버리지 않는다.
+                }
+            }
+        }
+        boolean changed = !newKeys.equals(streamerNameKeys) || !newDev.equals(dev) || !newSupporter.equals(supporter) || !newStreamer.equals(streamer)
                 || !newNames.equals(streamerNames);
         dev = newDev;
         supporter = newSupporter;
         streamer = newStreamer;
         streamerNames = newNames;
+        streamerNameKeys = java.util.Map.copyOf(newKeys);
         loaded = true;
         if (changed) {
             LOG.debug("[roles] updated: dev={} supporter={} streamer={}", dev.size(), supporter.size(), streamer.size());

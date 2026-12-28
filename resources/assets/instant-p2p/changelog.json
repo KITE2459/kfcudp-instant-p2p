@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "1.11.1",
+      "date": "",
+      "ko": [
+        "**서버가 방송인의 채널 이름을 본인에게만 알려 줍니다.** 계정과 채널이 연결된 목록을 누구나 받아 갈 수 있던 문제를 막았습니다. 1.11 이하는 방 안 방송인 권한과 채널 인증 표시가 동작하지 않으니 업데이트하세요.",
+        "**스트리머 채널 검색은 채널 이름으로만** 됩니다(ID 로는 찾지 않습니다).",
+        "**방 목록 중간에 빈칸이 생기던 문제**를 고쳤습니다."
+      ],
+      "en": [
+        "**The server now tells a streamer only their own channel name.** Anyone could previously download the list linking accounts to channels. On 1.11 and older, in-room streamer powers and the verified-channel mark stop working, so please update.",
+        "**Streamer channel search now matches channel names only** (not IDs).",
+        "Fixed **gaps in the middle of the room list**."
+      ]
+    },
+    {
       "version": "1.11",
       "date": "",
       "ko": [

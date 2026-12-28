@@ -67,3 +67,5 @@ description: "Use when changing the mod-side signaling/room code (rendezvous, P2
   list rows read server-computed `official` / `discord_only` (a `Maker` tag right after the room title / a lock badge on the second line, both with tooltips); joining a
   discordOnly room while `cached()` says unverified opens `DiscordLinkScreen(parent, true)` instead (unknown status → join
   and let the server decide). The mod never sees the Discord id.
+
+**1.11.1 (2026-12-28):** `/api/v1/roles` gives `streamerNames` only for the requester's own UUID (token); for everyone else it gives `streamerNameKeys` (uuid→SHA-256 of the normalized name; mod `Roles.isNamedIn` = server `streamerNameHash`, same fixed value in both tests). Never return other players' channel names. Streamer search matches channel names only, never ids (partial name matches are allowed by the owner).

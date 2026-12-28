@@ -27,6 +27,10 @@ public final class RoomListRows {
         List<Line> out = new ArrayList<>();
         int named = streamers.size() + tags.size(), i = 0;
         boolean headed = false;
+        if (named == 0) { // 지정한 채널·태그가 없으면 나눌 제목이 없다 — 묶음마다 줄을 끊으면 빈칸만 남는다
+            for (; i < rooms.size(); i += cols) out.add(new Line(null, rooms.subList(i, Math.min(rooms.size(), i + cols))));
+            return out;
+        }
         while (i < rooms.size()) {
             int group = RoomListFilter.group(rooms.get(i).channel(), tags, streamers);
             int end = i + 1;
@@ -36,7 +40,7 @@ public final class RoomListRows {
                 headed = true;
             } else if (group > named && headed) {
                 out.add(new Line("", List.of()));
-            } else if (group > named && named > 0) {
+            } else if (group > named) {
                 out.add(new Line(NO_MATCH, List.of()));
                 out.add(new Line(UNSPECIFIED, List.of()));
             }

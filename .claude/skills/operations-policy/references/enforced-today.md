@@ -70,3 +70,5 @@ and `signaling-client` skills.
 - Caddy 404 lists differ between the two Caddy deploy scripts in `server/`: the current one lacks `/api/v1/cooldowns`, and
   the older production copy lacks most admin paths. This is not an open door while no shared
   credential is set, but the live server's settings must be checked.
+
+**1.11.1 (2026-12-28):** `/api/v1/roles` gives `streamerNames` only for the requester's own UUID (token); for everyone else it gives `streamerNameKeys` (uuid→SHA-256 of the normalized name; mod `Roles.isNamedIn` = server `streamerNameHash`, same fixed value in both tests). Never return other players' channel names. Streamer search matches channel names only, never ids (partial name matches are allowed by the owner).

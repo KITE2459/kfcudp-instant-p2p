@@ -39,6 +39,9 @@ class RoomListFilterTest {
             assertEquals(List.of("B", "D", "E", "F", "G", "A"), codes(none));
             assertTrue(RoomListRows.build(none, List.of(), List.of(), 2).stream().noneMatch(RoomListRows.Line::isHeader));
 
+            // 지정이 없으면 태그 방과 미지정 방 사이에서 줄을 끊지 않는다
+            assertEquals((none.size() + 1) / 2, RoomListRows.build(none, List.of(), List.of(), 2).size());
+
             P2PConfig.setWatch("x,y", "하나,둘,셋");
             List<RoomEntry> out = RoomListFilter.filter(all, "", "me");
             assertEquals(List.of("C", "G", "B", "F", "E", "A"), codes(out));

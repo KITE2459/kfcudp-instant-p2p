@@ -405,7 +405,7 @@
   "instant-p2p.wizard.streamers.heading": "Playing with a streamer?",
   "instant-p2p.wizard.streamers.desc": "You can skip this step.",
   "instant-p2p.wizard.streamers.label": "Streamer channels",
-  "instant-p2p.wizard.streamers.placeholder": "Search by channel name or ID",
+  "instant-p2p.wizard.streamers.placeholder": "Search by channel name",
   "instant-p2p.wizard.streamers.hint": "Pick with ↑↓ and press Enter\nNot listed? You can add the name as typed.",
   "instant-p2p.wizard.streamers.info": "The room is listed near the top for people who entered one of these streamer channels. In rooms that allow broadcast, a streamer whose channel name matches gets streamer powers.",
   "instant-p2p.wizard.streamers.info_invite": "In rooms that allow broadcast, a streamer whose channel name matches gets streamer powers.",

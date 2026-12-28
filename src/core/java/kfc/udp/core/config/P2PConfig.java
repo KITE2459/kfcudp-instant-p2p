@@ -580,7 +580,7 @@ public final class P2PConfig {
         return false;
     }
 
-    private static String streamerKey(String s) {
+    public static String streamerKey(String s) {
         return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).trim().toLowerCase(java.util.Locale.ROOT);
     }
 
