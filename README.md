@@ -87,6 +87,75 @@ These commands are available to the host (the singleplayer world owner) and are 
 
 ---
 
+## 🖧 서버에서 쓰기 / Server-side Setup
+
+같은 jar 를 전용 서버에 넣으면, 포트 포워딩 없이 **고정 초대 코드**로 서버를 열 수 있습니다. 접속자는 모드를 켠 클라이언트에서 그 코드를 입력하면 됩니다.
+Put the same jar on a dedicated server to open it under a **fixed invite code**, with no port forwarding. Players enter that code in a client running the mod.
+
+| 서버 / Server | jar 위치 / Put it in | 설정 폴더 / Config folder |
+|---|---|---|
+| Paper | `plugins/` | `plugins/instant-p2p/` |
+| Velocity | `plugins/` | `plugins/instant-p2p/` |
+| Fabric (+ Fabric API) | `mods/` | `config/instant-p2p/` |
+| NeoForge | `mods/` | `config/instant-p2p/` |
+
+Java 21 이상이 필요합니다. Folia 는 지원하지 않습니다.
+Java 21 or newer is required. Folia is not supported.
+
+### 처음 한 번 / First run
+
+서버를 한 번 켠 뒤 **콘솔**에서 순서대로 입력합니다. (`p2p` 명령은 콘솔 전용입니다.)
+Start the server once, then type these in the **console**, in order (`p2p` commands are console only).
+
+```
+p2p login             # 안내되는 주소와 코드로 방을 열 정품 계정에 로그인 / sign in with the premium account that will host
+p2p consent           # 약관 안내 확인 / read the terms notice
+p2p consent accept    # 동의 / accept
+p2p reload            # 방 열기 / open the room
+p2p status            # 초대 코드와 상태 확인 / show the invite code and state
+```
+
+### 설정 / Settings
+
+`room.json` — 방 설정입니다. 고친 뒤 `p2p reload`.
+`room.json` holds the room settings. Run `p2p reload` after editing.
+
+| 키 / Key | 뜻 / Meaning |
+|---|---|
+| `publicRoom` | `true` 면 공개 방 목록에 올림 (`online-mode=true` 필요) / list in the public room list (needs `online-mode=true`) |
+| `title` | 방 제목 / room title |
+| `channels` | 공개 방 태그 / public room tags |
+| `maxPlayers` | 목록에 표시할 정원, `0` 이면 서버 설정값 / capacity shown in the list, `0` = the server's own |
+| `discordOnly` | 디스코드 인증자만 입장 (서버 포트로 직접 들어오는 접속은 거르지 못함) / Discord-verified players only (does not filter direct connections to the server port) |
+| `allowBroadcast` | 방송 허용 표시 / mark the room as broadcast-allowed |
+| `streamerChannel`, `streamerOnly` | 스트리머 채널 태그 / streamer channel tag |
+
+`p2p-server.json` 에는 초대 코드와 비밀 키가 들어 있으니 다른 사람에게 주지 마세요.
+`p2p-server.json` contains the invite code and secret keys; do not share it.
+
+### 명령 / Commands
+
+| 명령 / Command | 하는 일 / Does |
+|---|---|
+| `p2p status` | 상태와 초대 코드 / state and invite code |
+| `p2p open` · `p2p close` | 방 열기·닫기 / open or close the room |
+| `p2p reload` | 설정 다시 읽고 다시 열기 / reload settings and reopen |
+| `p2p regenerate` | 새 초대 코드 (옛 코드는 닫힘) / new invite code (the old one stops working) |
+| `p2p logout` | 계정 로그아웃 / sign out |
+| `p2p ipban <이름/name>` · `p2p ipunban <이름/name>` · `p2p iplist` | IP 밴 / IP bans |
+
+화이트리스트와 계정 밴은 서버의 것을 그대로 쓰면 됩니다.
+Use the server's own whitelist and account bans.
+
+### Velocity 뒤에서 / Behind Velocity
+
+- 터널은 **프록시에서만** 엽니다. 로그인과 동의도 프록시 콘솔에서 합니다.
+  The tunnel is opened by the **proxy only**; log in and accept the terms on the proxy console.
+- 백엔드에도 jar 를 넣으면 방장 기록이 프록시로 전달됩니다. Paper 는 프록시 뒤인지 자동으로 알아봅니다. Fabric·NeoForge 백엔드는 `p2p-server.json` 의 `role` 을 `"backend"` 로 바꿔 주세요.
+  Install the jar on backends too so host logs reach the proxy. Paper detects the proxy by itself; on Fabric/NeoForge backends set `role` to `"backend"` in `p2p-server.json`.
+
+---
+
 ## ⚙️ 기술 사양 / Technical Details
 
 | 항목 / Item | 내용 / Details |

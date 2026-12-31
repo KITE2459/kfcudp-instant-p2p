@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.12",
+      "date": "",
+      "ko": [
+        "**ViaFabricPlus 를 쓰면 새 블록이 옛 블록으로 보이던 문제**를 고쳤습니다. 그대로 들어갈 수 있는 방은 방이 알린 버전으로 낮추지 않고 내 버전으로 접속합니다."
+      ],
+      "en": [
+        "Fixed **new blocks showing as old ones with ViaFabricPlus**. Rooms you can join as you are no longer lower your target version to the one the room announces."
+      ]
+    },
+    {
       "version": "1.11.1",
       "date": "",
       "ko": [

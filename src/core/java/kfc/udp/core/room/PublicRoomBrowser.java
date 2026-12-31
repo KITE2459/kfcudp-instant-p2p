@@ -112,6 +112,11 @@ public final class PublicRoomBrowser {
             return o < 0 && acceptsNewer() || o > 0 && acceptsOlder();
         }
 
+        /** 내 쪽 변환기(ViaFabricPlus)의 대상 버전. 그대로 들어갈 수 있는 방이면 내 버전 — 방장이 알린 버전으로 낮추면 새 블록이 옛 블록으로 보인다. */
+        public String targetVersion() {
+            return sameVersion() || viaHosted() ? versionSpec(P2PConfig.MC_VERSION, P2PConfig.MC_PROTOCOL, false, false) : version;
+        }
+
         /** 목록에서 누를 수 있는 방인지. 아니면 회색으로 뜨고 들어갈 수 없다. */
         public boolean joinable() {
             return sameVersion() || viaHosted() || translates && !baseVersion().isBlank();

@@ -58,6 +58,14 @@ class JoinableRoomTest {
     }
 
     @Test
+    void 그대로_들어가는_방은_변환기_대상이_내_버전이다() {
+        PublicRoomBrowser.translates = true;
+        assertEquals(P2PConfig.MC_VERSION, room("1.0+").targetVersion());   // 방장 Via: 낮춰 알린 버전을 따르지 않는다
+        assertEquals(P2PConfig.MC_VERSION, room("999.0-").targetVersion()); // 방장 ViaBackwards
+        assertEquals("1.0", room("1.0").targetVersion());                   // 내 변환기로만 들어가는 방은 방 버전
+    }
+
+    @Test
     void 프로토콜이_같으면_바닐라처럼_들어가고_방향별_Via를_따른다() {
         P2PConfig.MC_PROTOCOL = 772;
         try {

@@ -780,9 +780,9 @@ public class RoomListScreen extends Screen {
     /** 접속 화면의 부모는 이 화면이다 — 접속 실패·취소·강퇴 화면의 [뒤로]가 검색어·스크롤을 그대로 두고 방 목록으로 돌아온다.
      * 예전엔 부모(바닐라 멀티플레이 화면)를 넘겨서, 실패할 때마다 서버 목록을 거쳐 방 목록을 다시 열어야 했다. */
     private void joinRoom(String code) {
-        // 목록에 있는 방이면 그 마인크래프트 버전을 알려 준다(ViaFabricPlus 대상 버전).
+        // 목록에 있는 방이면 그 마인크래프트 버전을 알려 준다(ViaFabricPlus 대상 버전). 그대로 들어갈 수 있는 방이면 내 버전이다.
         String roomVersion = this.filteredRooms.stream().filter(r -> r.code().equalsIgnoreCase(code))
-                .map(PublicRoomBrowser.RoomEntry::version).findFirst().orElse(null);
+                .map(PublicRoomBrowser.RoomEntry::targetVersion).findFirst().orElse(null);
         //? if >=26.1 {
         /*assert this.minecraft != null;
         kfc.udp.client.room.RoomJoin.joinRoomByCode(this.minecraft, this, code, roomVersion);
